@@ -63,8 +63,8 @@ markup-tool-redact = Tarjar
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Aplicar
 markup-apply-redactions = Aplicar tarjas
-markup-shape-style = Estilo da forma
-markup-border-color = Cor da borda
+markup-line-style = Estilo da linha
+markup-line-color = Cor da linha
 markup-fill-color = Cor de preenchimento
 markup-text-style = Estilo do texto
 markup-text-bold = Negrito

@@ -63,8 +63,8 @@ markup-tool-redact = 塗黑
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = 套用
 markup-apply-redactions = 套用塗黑
-markup-shape-style = 形狀樣式
-markup-border-color = 邊框顏色
+markup-line-style = 線條樣式
+markup-line-color = 線條顏色
 markup-fill-color = 填滿顏色
 markup-text-style = 文字樣式
 markup-text-bold = 粗體

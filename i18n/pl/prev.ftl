@@ -63,8 +63,8 @@ markup-tool-redact = Zaczernij
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Zastosuj
 markup-apply-redactions = Zastosuj zaczernienia
-markup-shape-style = Styl kształtu
-markup-border-color = Kolor obramowania
+markup-line-style = Styl linii
+markup-line-color = Kolor linii
 markup-fill-color = Kolor wypełnienia
 markup-text-style = Styl tekstu
 markup-text-bold = Pogrubienie

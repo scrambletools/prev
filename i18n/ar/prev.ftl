@@ -63,8 +63,8 @@ markup-tool-redact = تنقيح
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = تطبيق
 markup-apply-redactions = تطبيق التنقيحات
-markup-shape-style = نمط الشكل
-markup-border-color = لون الحد
+markup-line-style = نمط الخط
+markup-line-color = لون الخط
 markup-fill-color = لون التعبئة
 markup-text-style = نمط النص
 markup-text-bold = غامق

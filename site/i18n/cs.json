@@ -147,7 +147,7 @@
  "b8a5dc9e4e1a": "<strong>Tvary</strong>: obdélník, zaoblený obdélník, ovál, čára, šipka, hvězda, mnohoúhelník, bublina, lupa, která zvětšuje stránku pod sebou, a maska, která ztlumí vše kromě otvoru.",
  "3d014d05326a": "<strong>Zvýraznit</strong>, podtržení a přeškrtnutí vybraného textu, v pěti barvách.",
  "4a0cff4fe457": "<strong>Podepsat</strong> a <strong>Začernit</strong>, popsané níže.",
- "05fe1d0ecdfd": "Barva okraje, barva výplně, tloušťka čáry a přerušování pro tvary.",
+ "54b03ab44c0f": "Barva čáry, barva výplně, tloušťka čáry a přerušování pro tvary.",
  "db1a7e11649d": "Vložení (Ctrl+V) umístí obrázek nebo text ze schránky na aktuální stránku bez ohledu na zvolený nástroj: obrázek v jeho vlastní velikosti (menší, pokud se nevejde), text jako textové pole. Soubor obrázku zkopírovaný ve správci souborů (nebo ve Finderu) se vloží jako obrázek; v Linuxu vkládání obrázků vyžaduje wl-clipboard. Stránky zkopírované v prev se místo toho vloží jako stránky za vybranou stránku, pokud jsou tím posledním, co jste zkopírovali.",
  "35d048f43e33": "Vše se ukládá jako standardní anotace PDF, které ostatní prohlížeče zobrazí a umí upravit. Zpět a Znovu (Ctrl+Z, Ctrl+Shift+Z) pokrývají každou změnu, anotace i úpravy stránek. Jejich tlačítka jsou na panelu nástrojů, a dokud je otevřený panel Anotace, přesunou se na něj.",
  "4bec9575721b": "Formuláře",

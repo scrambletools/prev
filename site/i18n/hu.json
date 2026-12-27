@@ -147,7 +147,7 @@
  "b8a5dc9e4e1a": "<strong>Alakzatok</strong>: téglalap, lekerekített téglalap, ellipszis, vonal, nyíl, csillag, sokszög, szövegbuborék, egy nagyító, amely felnagyítja az alatta lévő oldalt, és egy maszk, amely egy lyuk kivételével mindent elhalványít.",
  "3d014d05326a": "<strong>Kiemelés</strong>, aláhúzás és áthúzás a kijelölt szövegen, öt színben.",
  "4a0cff4fe457": "<strong>Aláírás</strong> és <strong>Kitakarás</strong>, lásd alább.",
- "05fe1d0ecdfd": "Szegély színe, kitöltés színe, vonalvastagság és szaggatás az alakzatokhoz.",
+ "54b03ab44c0f": "Vonal színe, kitöltés színe, vonalvastagság és szaggatás az alakzatokhoz.",
  "db1a7e11649d": "A beillesztés (Ctrl+V) a vágólapon lévő képet vagy szöveget az aktuális oldalra teszi, bármelyik eszköz van kiválasztva: a képet saját méretében (kisebben, ha nem fér el), a szöveget szövegdobozként. A fájlkezelőben (vagy a Finderben) másolt képfájl képként illeszthető be; Linuxon a képek beillesztéséhez wl-clipboard kell. A prevben másolt oldalak viszont oldalként illeszthetők be a kijelölt oldal után, ha azok a legutóbb másolt elemek.",
  "35d048f43e33": "Minden szabványos PDF-annotációként mentődik, amelyeket más megjelenítők is megmutatnak és szerkesztenek. A visszavonás és az ismétlés (Ctrl+Z, Ctrl+Shift+Z) minden változtatásra kiterjed, a jelölésre és az oldalszerkesztésre egyaránt. Gombjaik az eszköztáron vannak, és amíg a jelölés eszközsor nyitva van, oda kerülnek át.",
  "4bec9575721b": "Űrlapok",

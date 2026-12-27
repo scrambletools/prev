@@ -63,8 +63,8 @@ markup-tool-redact = Sværte
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Anvend
 markup-apply-redactions = Anvend sværtninger
-markup-shape-style = Figurstil
-markup-border-color = Kantfarve
+markup-line-style = Linjestil
+markup-line-color = Linjefarve
 markup-fill-color = Fyldfarve
 markup-text-style = Tekststil
 markup-text-bold = Fed

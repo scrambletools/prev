@@ -14,7 +14,7 @@ settings-recognize-none = Add a language to recognise text in.
 
 ## Markup toolbar
 
-markup-border-color = Border colour
+markup-line-color = Line colour
 
 markup-fill-color = Fill colour
 

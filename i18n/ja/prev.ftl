@@ -63,8 +63,8 @@ markup-tool-redact = 墨消し
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = 適用
 markup-apply-redactions = 墨消しを適用
-markup-shape-style = 図形のスタイル
-markup-border-color = 枠線の色
+markup-line-style = 線のスタイル
+markup-line-color = 線の色
 markup-fill-color = 塗りつぶしの色
 markup-text-style = テキストのスタイル
 markup-text-bold = 太字

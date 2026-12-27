@@ -147,7 +147,7 @@
  "b8a5dc9e4e1a": "<strong>Şekiller</strong>: dikdörtgen, yuvarlatılmış dikdörtgen, oval, çizgi, ok, yıldız, çokgen, konuşma balonu, altındaki sayfayı büyüten bir büyüteç ve bir delik dışında her şeyi karartan bir maske.",
  "3d014d05326a": "Seçili metin üzerinde beş renkte <strong>Vurgula</strong>, altı çizili ve üstü çizili.",
  "4a0cff4fe457": "<strong>İmzala</strong> ve <strong>Karart</strong>, aşağıda anlatılıyor.",
- "05fe1d0ecdfd": "Şekiller için kenarlık rengi, dolgu rengi, çizgi kalınlığı ve kesik çizgiler.",
+ "54b03ab44c0f": "Şekiller için çizgi rengi, dolgu rengi, çizgi kalınlığı ve kesik çizgiler.",
  "db1a7e11649d": "Yapıştır (Ctrl+V), hangi araç seçili olursa olsun panodaki bir resmi veya metni geçerli sayfaya koyar: resmi kendi boyutunda (sığmazsa daha küçük), metni metin kutusu olarak. Dosya yöneticisinde (veya Finder'da) kopyalanan bir resim dosyası resim olarak yapıştırılır; Linux'ta resim yapıştırmak için wl-clipboard gerekir. prev'de kopyalanan sayfalar, en son kopyalanan şeyse, sayfa olarak seçili sayfanın arkasına yapıştırılır.",
  "35d048f43e33": "Her şey, diğer görüntüleyicilerin gösterip düzenleyebildiği standart PDF ek açıklamaları olarak kaydedilir. Geri al ve yinele (Ctrl+Z, Ctrl+Shift+Z) işaretleme ve sayfa düzenlemeleri dahil her değişikliği kapsar. Düğmeleri araç çubuğundadır ve işaretleme çubuğu açıkken oraya taşınır.",
  "4bec9575721b": "Formlar",
