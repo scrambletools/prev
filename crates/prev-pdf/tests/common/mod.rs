@@ -189,3 +189,79 @@ pub fn form_fixture() -> Vec<u8> {
         stream_object("/BBox [0 0 18 18]", b""),
     ])
 }
+
+/// One page of Arabic, set the way Chrome does in fonts such as Noto Naskh
+/// Arabic: a dotted letter is two glyphs, its dots and its shape, and the
+/// letter is the actual text of the two. Each line is in reading order, set
+/// leftward from `x` = 500 at 20 points, 10 points to a letter and 5 to a
+/// space.
+pub fn arabic_fixture(lines: &[&str]) -> Vec<u8> {
+    const DOTS: u32 = 1;
+    const SHAPE: u32 = 2;
+    let mut content = String::from("BT /F1 20 Tf\n");
+    let mut widths = format!("{DOTS} [0] {SHAPE} [500] 32 [250]");
+    let mut characters = String::from("<0020> <0020>\n");
+    let mut plain = vec![' '];
+    for (row, line) in lines.iter().enumerate() {
+        let y = 700 - row * 40;
+        let mut x = 500;
+        let mut glyphs = Vec::new();
+        for letter in line.chars() {
+            x -= if letter == ' ' { 5 } else { 10 };
+            let code = letter as u32;
+            if "بتثجخذزشضظغفقنية".contains(letter) {
+                glyphs.push(format!(
+                    "/Span << /ActualText <FEFF{code:04X}> >> BDC\n\
+1 0 0 1 {x} {} Tm <{DOTS:04X}> Tj\n1 0 0 1 {x} {y} Tm <{SHAPE:04X}> Tj\nEMC\n",
+                    y + 6
+                ));
+                continue;
+            }
+            glyphs.push(format!("1 0 0 1 {x} {y} Tm <{code:04X}> Tj\n"));
+            if !plain.contains(&letter) {
+                plain.push(letter);
+                widths.push_str(&format!(" {code} [500]"));
+                characters.push_str(&format!("<{code:04X}> <{code:04X}>\n"));
+            }
+        }
+        // Drawn from left to right.
+        content.extend(glyphs.into_iter().rev());
+    }
+    content.push_str("ET\n");
+
+    let to_unicode = format!(
+        "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n\
+/CMapName /Letters def /CMapType 2 def\n\
+1 begincodespacerange <0000> <FFFF> endcodespacerange\n\
+{} beginbfchar\n{characters}endbfchar\nendcmap end end\n",
+        plain.len()
+    );
+    assemble_pdf(&[
+        // 1
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        // 2
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        // 3
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+/Resources << /Font << /F1 5 0 R >> >> >>"
+            .to_vec(),
+        // 4
+        stream_object("", content.as_bytes()),
+        // 5
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Letters /Encoding /Identity-H \
+/DescendantFonts [6 0 R] /ToUnicode 8 0 R >>"
+            .to_vec(),
+        // 6
+        format!(
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Letters /FontDescriptor 7 0 R \
+/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /W [{widths}] >>"
+        )
+        .into_bytes(),
+        // 7
+        b"<< /Type /FontDescriptor /FontName /Letters /Flags 4 /FontBBox [0 -200 1000 800] \
+/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>"
+            .to_vec(),
+        // 8
+        stream_object("", to_unicode.as_bytes()),
+    ])
+}

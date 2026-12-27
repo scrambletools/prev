@@ -5,12 +5,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use mupdf::pdf::{PdfDocument, PdfObject};
-use mupdf::text_page::{TextBlockType, TextPageFlags};
+use mupdf::text_page::{TextBlockType, TextCharFlags, TextPageFlags};
 use mupdf::{
     Colorspace, DestinationKind, Device, DisplayList, IRect, Matrix, MetadataName, Pixmap,
 };
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
+use crate::arabic::{self, Letter};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget, Metadata,
     OutlineItem, PageDisplay, RemovedPage, Result,
@@ -439,6 +440,45 @@ fn offset_quad(quad: mupdf::Quad, origin: &mupdf::Rect) -> Quad {
     }
 }
 
+impl MupdfPage {
+    /// The characters of the page's horizontal lines, without the spaces
+    /// MuPDF adds.
+    fn letters(&self) -> Result<Vec<Letter>> {
+        let page = self
+            .list
+            .to_text_page(TextPageFlags::INHIBIT_SPACES)
+            .map_err(engine_error)?;
+        let mut letters = Vec::new();
+        let mut index = 0;
+        for block in page
+            .blocks()
+            .filter(|block| block.r#type() == TextBlockType::Text)
+        {
+            for line in block.lines() {
+                let start = letters.len();
+                letters.extend(line.chars().filter_map(|char| {
+                    let quad = char.quad();
+                    let upright = (quad.ll.y - quad.lr.y).abs() < 0.01 && quad.ul.y < quad.ll.y;
+                    upright.then(|| self.letter(&char, index)).flatten()
+                }));
+                arabic::level_dots(&mut letters[start..]);
+                index += 1;
+            }
+        }
+        Ok(letters)
+    }
+
+    fn letter(&self, char: &mupdf::text_page::TextChar, line: usize) -> Option<Letter> {
+        Some(Letter {
+            character: char.char()?,
+            bounds: offset_quad(char.quad(), &self.bounds).bounds(),
+            baseline: char.origin().y - self.bounds.y0,
+            size: char.size(),
+            line,
+        })
+    }
+}
+
 impl PageDisplay for MupdfPage {
     fn size(&self) -> Size {
         Size::new(self.bounds.width(), self.bounds.height())
@@ -487,9 +527,19 @@ impl PageDisplay for MupdfPage {
             .filter(|block| block.r#type() == TextBlockType::Text)
         {
             for line in block.lines() {
-                let chars: Vec<TextChar> = line
+                let (letters, added): (Vec<Letter>, Vec<bool>) = line
                     .chars()
                     .filter_map(|char| {
+                        let added = char.flags().contains(TextCharFlags::SYNTHETIC);
+                        Some((self.letter(&char, 0)?, added))
+                    })
+                    .unzip();
+                let chars: Vec<TextChar> = line
+                    .chars()
+                    .filter(|char| char.char().is_some())
+                    .zip(arabic::false_spaces(&letters, &added))
+                    .filter(|(_, is_false)| !is_false)
+                    .filter_map(|(char, _)| {
                         Some(TextChar {
                             character: char.char()?,
                             quad: offset_quad(char.quad(), &self.bounds),
@@ -519,7 +569,26 @@ impl PageDisplay for MupdfPage {
             .iter()
             .map(|quad| offset_quad(quad.clone(), &self.bounds))
             .collect();
-        Ok(whole_matches(boxes, needle.trim().chars().count()))
+        let hits = whole_matches(boxes, needle.trim().chars().count());
+        if !needle.chars().any(arabic::is_arabic) {
+            return Ok(hits);
+        }
+        let letters = self.letters()?;
+        let mut found = arabic::search(&letters, needle);
+        // MuPDF also finds what goes on over the end of a line, and text
+        // that isn't horizontal.
+        for hit in hits.iter().map(Quad::bounds) {
+            let center = hit.center();
+            if !found.iter().any(|(_, area)| area.contains(center)) {
+                let line = letters
+                    .iter()
+                    .find(|letter| letter.bounds.contains(center))
+                    .map_or(usize::MAX, |letter| letter.line);
+                found.push((line, hit));
+            }
+        }
+        found.sort_by_key(|(line, _)| *line);
+        Ok(found.into_iter().map(|(_, area)| area.into()).collect())
     }
 }
 

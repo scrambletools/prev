@@ -1,6 +1,7 @@
 //! PDF engine interface and its MuPDF implementation.
 
 pub mod annotation;
+mod arabic;
 pub mod engine;
 pub mod geometry;
 mod mupdf_annotations;
