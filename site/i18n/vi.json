@@ -148,7 +148,7 @@
  "499581862a15": "<strong>Hộp văn bản</strong> và <strong>Ghi chú</strong>, với phông chữ, cỡ chữ, màu sắc và căn lề. Trong khi bạn gõ vào hộp văn bản, thanh phía trên hộp giúp in đậm (Ctrl+B), in nghiêng (Ctrl+I) hoặc đổi sang màu khác cho văn bản đã chọn.",
  "3d014d05326a": "<strong>Tô sáng</strong>, gạch chân và gạch ngang trên văn bản đã chọn, với năm màu.",
  "4a0cff4fe457": "<strong>Ký</strong> và <strong>Che thông tin</strong>, được mô tả bên dưới.",
- "05fe1d0ecdfd": "Màu viền, màu tô, độ dày nét và nét đứt cho hình dạng.",
+ "54b03ab44c0f": "Màu đường, màu tô, độ dày nét và nét đứt cho hình dạng.",
  "db1a7e11649d": "Dán (Ctrl+V) đặt hình ảnh hoặc văn bản từ bảng nhớ tạm lên trang hiện tại, dù đang chọn công cụ nào: hình ảnh theo kích thước gốc (nhỏ hơn nếu không vừa), văn bản thành hộp văn bản. Một tệp hình ảnh được sao chép trong trình quản lý tệp (hoặc Finder) sẽ được dán thành hình ảnh; trên Linux, dán hình ảnh cần có wl-clipboard. Các trang được sao chép trong prev sẽ được dán thành trang, sau trang đang chọn, nếu chúng là thứ được sao chép gần nhất.",
  "35d048f43e33": "Mọi thứ được lưu dưới dạng chú thích PDF chuẩn mà các trình xem khác cũng hiển thị và chỉnh sửa được. Hoàn tác và làm lại (Ctrl+Z, Ctrl+Shift+Z) áp dụng cho mọi thay đổi, cả đánh dấu lẫn chỉnh sửa trang. Các nút của chúng nằm trên thanh công cụ, và chuyển sang thanh đánh dấu khi thanh này đang mở.",
  "4bec9575721b": "Biểu mẫu",

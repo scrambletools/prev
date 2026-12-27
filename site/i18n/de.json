@@ -148,7 +148,7 @@
  "499581862a15": "<strong>Textfeld</strong> und <strong>Notiz</strong>, mit Schriften, Größen, Farben und Ausrichtung. Während Sie in ein Textfeld tippen, macht eine Leiste darüber den ausgewählten Text fett (Ctrl+B), kursiv (Ctrl+I) oder andersfarbig.",
  "3d014d05326a": "<strong>Hervorheben</strong>, Unterstreichen und Durchstreichen von ausgewähltem Text, in fünf Farben.",
  "4a0cff4fe457": "<strong>Signieren</strong> und <strong>Schwärzen</strong>, siehe unten.",
- "05fe1d0ecdfd": "Rahmenfarbe, Füllfarbe, Linienstärke und Strichelung für Formen.",
+ "54b03ab44c0f": "Linienfarbe, Füllfarbe, Linienstärke und Strichelung für Formen.",
  "db1a7e11649d": "Einsetzen (Ctrl+V) legt ein Bild oder Text aus der Zwischenablage auf die aktuelle Seite, egal welches Werkzeug gewählt ist: ein Bild in seiner eigenen Größe (kleiner, wenn es nicht passt), Text als Textfeld. Eine im Dateimanager (oder Finder) kopierte Bilddatei wird als Bild eingesetzt; unter Linux braucht das Einsetzen von Bildern wl-clipboard. In prev kopierte Seiten werden stattdessen als Seiten nach der ausgewählten eingesetzt, wenn sie zuletzt kopiert wurden.",
  "35d048f43e33": "Alles wird als Standard-PDF-Anmerkungen gespeichert, die andere Programme anzeigen und bearbeiten können. Rückgängig und Wiederholen (Ctrl+Z, Ctrl+Shift+Z) umfassen jede Änderung, Markierungen wie Seitenbearbeitungen. Ihre Tasten sind in der Symbolleiste und wandern in die Markierungssymbolleiste, solange diese offen ist.",
  "4bec9575721b": "Formulare",

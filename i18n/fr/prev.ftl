@@ -63,8 +63,8 @@ markup-tool-redact = Caviarder
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Appliquer
 markup-apply-redactions = Appliquer les caviardages
-markup-shape-style = Style de forme
-markup-border-color = Couleur de bordure
+markup-line-style = Style de ligne
+markup-line-color = Couleur de ligne
 markup-fill-color = Couleur de remplissage
 markup-text-style = Style de texte
 markup-text-bold = Gras

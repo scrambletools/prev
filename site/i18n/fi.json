@@ -148,7 +148,7 @@
  "499581862a15": "<strong>Tekstiruutu</strong> ja <strong>Muistiinpano</strong> fontteineen, kokoineen, väreineen ja tasauksineen. Kun kirjoitat tekstiruutuun, sen yläpuolella oleva palkki lihavoi valitun tekstin (Ctrl+B), kursivoi sen (Ctrl+I) tai vaihtaa sen värin.",
  "3d014d05326a": "<strong>Korosta</strong>, alleviivaus ja yliviivaus valitulle tekstille viidellä värillä.",
  "4a0cff4fe457": "<strong>Allekirjoita</strong> ja <strong>Mustaa</strong>, joita kuvataan alla.",
- "05fe1d0ecdfd": "Muotojen reunan väri, täyttöväri, viivan leveys ja katkoviivat.",
+ "54b03ab44c0f": "Muotojen viivan väri, täyttöväri, viivan leveys ja katkoviivat.",
  "db1a7e11649d": "Liitä (Ctrl+V) lisää leikepöydältä kuvan tai tekstiä nykyiselle sivulle valitusta työkalusta riippumatta: kuvan sen omassa koossa (pienempänä, jos se ei mahdu) ja tekstin tekstiruutuna. Tiedostonhallinnassa (tai Finderissa) kopioitu kuvatiedosto liitetään kuvana; Linuxissa kuvien liittäminen vaatii wl-clipboardin. Sivut, jotka on kopioitu previssä, liitetään sen sijaan sivuina valitun sivun jälkeen, kun ne ovat viimeksi kopioitu asia.",
  "35d048f43e33": "Kaikki tallennetaan tavallisina PDF-huomautuksina, joita muut katseluohjelmat näyttävät ja voivat muokata. Kumoa ja tee uudelleen (Ctrl+Z, Ctrl+Shift+Z) kattavat jokaisen muutoksen, niin merkinnät kuin sivumuokkauksetkin. Niiden painikkeet ovat työkalupalkissa ja siirtyvät merkintäpalkkiin, kun se on auki.",
  "4bec9575721b": "Lomakkeet",

@@ -71,8 +71,8 @@ markup-tool-redact = रिडैक्ट करें
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = लागू करें
 markup-apply-redactions = रिडैक्शन लागू करें
-markup-shape-style = आकृति शैली
-markup-border-color = बॉर्डर का रंग
+markup-line-style = रेखा शैली
+markup-line-color = रेखा का रंग
 markup-fill-color = भरण रंग
 markup-text-style = टेक्स्ट शैली
 markup-text-bold = बोल्ड

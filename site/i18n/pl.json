@@ -147,7 +147,7 @@
  "b8a5dc9e4e1a": "<strong>Kształty</strong>: prostokąt, zaokrąglony prostokąt, owal, linia, strzałka, gwiazda, wielokąt, dymek, lupa powiększająca stronę pod sobą i maska przyciemniająca wszystko poza otworem.",
  "3d014d05326a": "<strong>Wyróżnianie</strong>, podkreślenie i przekreślenie zaznaczonego tekstu, w pięciu kolorach.",
  "4a0cff4fe457": "<strong>Podpisz</strong> i <strong>Zaczernij</strong>, opisane niżej.",
- "05fe1d0ecdfd": "Kolor obramowania, kolor wypełnienia, grubość linii i przerywane linie dla kształtów.",
+ "54b03ab44c0f": "Kolor linii, kolor wypełnienia, grubość linii i przerywane linie dla kształtów.",
  "db1a7e11649d": "Wklejanie (Ctrl+V) umieszcza obraz lub tekst ze schowka na bieżącej stronie bez względu na wybrane narzędzie: obraz w jego własnym rozmiarze (mniejszy, jeśli się nie mieści), tekst jako pole tekstowe. Plik obrazu skopiowany w menedżerze plików (lub w Finderze) wkleja się jako obraz; w Linuksie wklejanie obrazów wymaga wl-clipboard. Strony skopiowane w prev wklejają się jako strony, za zaznaczoną, jeśli to one zostały skopiowane ostatnio.",
  "35d048f43e33": "Wszystko zapisuje się jako standardowe adnotacje PDF, które inne przeglądarki pokazują i pozwalają edytować. Cofanie i ponawianie (Ctrl+Z, Ctrl+Shift+Z) obejmują każdą zmianę, zarówno oznaczenia, jak i edycję stron. Ich przyciski są na pasku narzędzi i przenoszą się na pasek oznaczeń, gdy jest otwarty.",
  "4bec9575721b": "Formularze",

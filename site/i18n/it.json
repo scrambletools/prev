@@ -148,7 +148,7 @@
  "499581862a15": "<strong>Casella di testo</strong> e <strong>Nota</strong>, con font, dimensioni, colori e allineamento. Mentre scrivi in una casella di testo, una barra sopra di essa mette il testo selezionato in grassetto (Ctrl+B), in corsivo (Ctrl+I) o in un altro colore.",
  "3d014d05326a": "<strong>Evidenzia</strong>, sottolineatura e barrato sul testo selezionato, in cinque colori.",
  "4a0cff4fe457": "<strong>Firma</strong> e <strong>Oscura</strong>, descritti più avanti.",
- "05fe1d0ecdfd": "Colore del bordo, colore di riempimento, spessore e tratteggio della linea per le forme.",
+ "54b03ab44c0f": "Colore della linea, colore di riempimento, spessore e tratteggio della linea per le forme.",
  "db1a7e11649d": "Incolla (Ctrl+V) mette un’immagine o del testo dagli appunti sulla pagina corrente, qualunque sia lo strumento scelto: un’immagine alle sue dimensioni (più piccola se non ci sta), il testo come casella di testo. Un file immagine copiato nel file manager (o nel Finder) si incolla come immagine; su Linux, per incollare immagini serve wl-clipboard. Le pagine copiate in prev si incollano invece come pagine, dopo quella selezionata, se sono l’ultima cosa copiata.",
  "35d048f43e33": "Tutto viene salvato come annotazioni PDF standard, che gli altri visualizzatori mostrano e modificano. Annulla e Ripristina (Ctrl+Z, Ctrl+Shift+Z) coprono ogni modifica, sia le annotazioni sia le modifiche alle pagine. I loro pulsanti sono nella barra degli strumenti e passano nella barra di markup quando è aperta.",
  "4bec9575721b": "Moduli",

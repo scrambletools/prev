@@ -72,8 +72,8 @@ markup-tool-redact = 가리기
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = 적용
 markup-apply-redactions = 가림 표시 적용
-markup-shape-style = 모양 스타일
-markup-border-color = 테두리 색상
+markup-line-style = 선 스타일
+markup-line-color = 선 색상
 markup-fill-color = 채우기 색상
 markup-text-style = 텍스트 스타일
 markup-text-bold = 굵게

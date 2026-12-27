@@ -147,7 +147,7 @@
  "b8a5dc9e4e1a": "<strong>Forme</strong>: dreptunghi, dreptunghi rotunjit, oval, linie, săgeată, stea, poligon, balon de dialog, o lupă care mărește pagina de sub ea și o mască ce estompează totul în afară de o deschidere.",
  "3d014d05326a": "<strong>Evidențiază</strong>, subliniere și tăiere cu o linie peste textul selectat, în cinci culori.",
  "4a0cff4fe457": "<strong>Semnează</strong> și <strong>Înnegrește</strong>, descrise mai jos.",
- "05fe1d0ecdfd": "Culoare contur, culoare umplere, grosimea liniei și linii întrerupte pentru forme.",
+ "54b03ab44c0f": "Culoare linie, culoare umplere, grosimea liniei și linii întrerupte pentru forme.",
  "db1a7e11649d": "Lipirea (Ctrl+V) pune o imagine sau un text din clipboard pe pagina curentă, indiferent de instrumentul ales: o imagine la dimensiunea ei (mai mică dacă nu încape), textul ca o casetă de text. Un fișier imagine copiat în managerul de fișiere (sau în Finder) se lipește ca imagine; pe Linux, lipirea imaginilor necesită wl-clipboard. Paginile copiate în prev se lipesc în schimb ca pagini, după cea selectată, când sunt ultimul lucru copiat.",
  "35d048f43e33": "Totul se salvează ca adnotări PDF standard, pe care alte vizualizatoare le afișează și le editează. Anulează și Refă (Ctrl+Z, Ctrl+Shift+Z) acoperă fiecare modificare, atât marcajele, cât și editările de pagini. Butoanele lor sunt pe bara de instrumente și se mută pe bara de marcaje cât timp aceasta este deschisă.",
  "4bec9575721b": "Formulare",
