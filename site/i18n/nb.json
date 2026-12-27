@@ -147,7 +147,7 @@
  "499581862a15": "<strong>Tekstboks</strong> og <strong>Notat</strong>, med skrifter, størrelser, farger og justering. Mens du skriver i en tekstboks, gjør en verktøylinje over boksen den markerte teksten fet (Ctrl+B), kursiv (Ctrl+I) eller gir den en annen farge.",
  "3d014d05326a": "<strong>Uthev</strong>, understreking og gjennomstreking av markert tekst, i fem farger.",
  "4a0cff4fe457": "<strong>Signer</strong> og <strong>Sladd</strong>, beskrevet nedenfor.",
- "05fe1d0ecdfd": "Kantfarge, fyllfarge, linjebredde og stipling for figurer.",
+ "54b03ab44c0f": "Linjefarge, fyllfarge, linjebredde og stipling for figurer.",
  "db1a7e11649d": "Lim inn (Ctrl+V) legger et bilde eller tekst fra utklippstavlen på gjeldende side, uansett hvilket verktøy som er valgt: et bilde i sin egen størrelse (mindre hvis det ikke får plass), tekst som en tekstboks. En bildefil kopiert i filbehandleren (eller Finder) limes inn som bildet; i Linux krever innliming av bilder wl-clipboard. Sider kopiert i prev limes i stedet inn som sider, etter den valgte, når de er det sist kopierte.",
  "35d048f43e33": "Alt lagres som vanlige PDF-merknader som andre visere viser og kan redigere. Angre og gjør om (Ctrl+Z, Ctrl+Shift+Z) dekker alle endringer, både markering og sideredigeringer. Knappene for dem er på verktøylinjen, og flytter til markeringslinjen mens den er åpen.",
  "4bec9575721b": "Skjemaer",

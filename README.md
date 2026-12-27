@@ -52,7 +52,7 @@ For a walkthrough of every feature with more screenshots, see
   - Text boxes and notes, with fonts, sizes, colors and alignment; in a
     text box, selected text can be bold, italic or a color of its own,
     saved as PDF rich text that other readers show.
-  - Border and fill colors, line widths and dashes.
+  - Line and fill colors, line widths and dashes.
   - Select, move, resize, restyle and delete annotations; undo and redo.
   - Paste an image or text from the clipboard onto the page, whatever
     tool is chosen (on Linux, images need wl-clipboard), or drop one

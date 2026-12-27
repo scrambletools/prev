@@ -147,7 +147,7 @@
  "499581862a15": "<strong>Tekstfelt</strong> og <strong>Note</strong>, med skrifttyper, størrelser, farver og justering. Mens du skriver i et tekstfelt, gør en værktøjslinje over feltet den markerede tekst fed (Ctrl+B), kursiv (Ctrl+I) eller giver den en anden farve.",
  "3d014d05326a": "<strong>Fremhæv</strong>, understreg og gennemstreg markeret tekst, i fem farver.",
  "4a0cff4fe457": "<strong>Underskriv</strong> og <strong>Sværte</strong>, beskrevet nedenfor.",
- "05fe1d0ecdfd": "Kantfarve, fyldfarve, stregbredde og stiplede streger til figurer.",
+ "54b03ab44c0f": "Linjefarve, fyldfarve, stregbredde og stiplede streger til figurer.",
  "db1a7e11649d": "Indsæt (Ctrl+V) sætter et billede eller en tekst fra udklipsholderen på den aktuelle side, uanset hvilket værktøj der er valgt: et billede i sin egen størrelse (mindre, hvis det ikke passer), tekst som et tekstfelt. En billedfil, der er kopieret i filhåndteringen (eller Finder), indsættes som billedet; på Linux kræver indsættelse af billeder wl-clipboard. Sider, der er kopieret i prev, indsættes i stedet som sider efter den valgte, når de er det senest kopierede.",
  "35d048f43e33": "Alt gemmes som standard-PDF-annoteringer, som andre fremvisere viser og redigerer. Fortryd og Gentag (Ctrl+Z, Ctrl+Shift+Z) dækker alle ændringer, både markeringer og sideredigeringer. Deres knapper sidder på værktøjslinjen og flytter til markeringslinjen, mens den er åben.",
  "4bec9575721b": "Formularer",

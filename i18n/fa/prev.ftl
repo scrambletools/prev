@@ -60,8 +60,8 @@ markup-tool-redact = پوشاندن
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = اعمال
 markup-apply-redactions = اعمال پوشش‌ها
-markup-shape-style = سبک شکل
-markup-border-color = رنگ حاشیه
+markup-line-style = سبک خط
+markup-line-color = رنگ خط
 markup-fill-color = رنگ پرکردن
 markup-text-style = سبک متن
 markup-text-bold = پررنگ

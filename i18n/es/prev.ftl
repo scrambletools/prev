@@ -60,8 +60,8 @@ markup-tool-redact = Censurar
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Aplicar
 markup-apply-redactions = Aplicar censuras
-markup-shape-style = Estilo de forma
-markup-border-color = Color del borde
+markup-line-style = Estilo de línea
+markup-line-color = Color de línea
 markup-fill-color = Color de relleno
 markup-text-style = Estilo de texto
 markup-text-bold = Negrita

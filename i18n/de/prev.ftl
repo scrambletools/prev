@@ -60,8 +60,8 @@ markup-tool-redact = Schwärzen
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Anwenden
 markup-apply-redactions = Schwärzungen anwenden
-markup-shape-style = Formstil
-markup-border-color = Rahmenfarbe
+markup-line-style = Linienstil
+markup-line-color = Linienfarbe
 markup-fill-color = Füllfarbe
 markup-text-style = Textstil
 markup-text-bold = Fett

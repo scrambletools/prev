@@ -60,8 +60,8 @@ markup-tool-redact = Oscura
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Applica
 markup-apply-redactions = Applica oscuramenti
-markup-shape-style = Stile forma
-markup-border-color = Colore bordo
+markup-line-style = Stile linea
+markup-line-color = Colore linea
 markup-fill-color = Colore riempimento
 markup-text-style = Stile testo
 markup-text-bold = Grassetto

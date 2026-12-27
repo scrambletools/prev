@@ -29,6 +29,9 @@ All notable changes to prev. Versions follow
   went twice as far on a display scaled by two. Zooming by scrolling
   with Command, or with Ctrl on a Linux touchpad, is slower there to
   match.
+- In the markup bar, Shape style is now Line style and Border color is
+  Line color. Its menus show what is chosen with a check mark to the
+  left, instead of filling the whole row.
 
 ### Fixed
 

@@ -147,7 +147,7 @@
  "499581862a15": "<strong>Quadre de text</strong> i <strong>Nota</strong>, amb tipus de lletra, mides, colors i alineació. Mentre escrius en un quadre de text, una barra a sobre posa el text seleccionat en negreta (Ctrl+B) o en cursiva (Ctrl+I), o li canvia el color.",
  "3d014d05326a": "<strong>Ressalta</strong>, subratlla i ratlla el text seleccionat, en cinc colors.",
  "4a0cff4fe457": "<strong>Signa</strong> i <strong>Censura</strong>, que es descriuen més avall.",
- "05fe1d0ecdfd": "Color de la vora, color d’emplenament, gruix de la línia i traç discontinu per a les formes.",
+ "54b03ab44c0f": "Color de la línia, color d’emplenament, gruix de la línia i traç discontinu per a les formes.",
  "db1a7e11649d": "Enganxa (Ctrl+V) posa una imatge o un text del porta-retalls a la pàgina actual, sigui quina sigui l’eina triada: una imatge a la seva mida (més petita si no hi cap) i el text com a quadre de text. Un fitxer d’imatge copiat al gestor de fitxers (o al Finder) s’enganxa com a imatge; al Linux, per enganxar imatges cal wl-clipboard. Les pàgines copiades al prev s’enganxen com a pàgines, després de la seleccionada, quan són l’últim que s’ha copiat.",
  "35d048f43e33": "Tot es desa com a anotacions PDF estàndard que altres visualitzadors mostren i editen. Desfés i refés (Ctrl+Z, Ctrl+Shift+Z) cobreixen tots els canvis, tant les marques com les edicions de pàgines. Els seus botons són a la barra d’eines i passen a la barra de marques mentre està oberta.",
  "4bec9575721b": "Formularis",

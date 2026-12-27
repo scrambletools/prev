@@ -147,7 +147,7 @@
  "499581862a15": "<strong>Zone de texte</strong> et <strong>Note</strong>, avec polices, tailles, couleurs et alignement. Pendant que vous tapez dans une zone de texte, une barre au-dessus met le texte sélectionné en gras (Ctrl+B) ou en italique (Ctrl+I), ou en change la couleur.",
  "3d014d05326a": "<strong>Surligner</strong>, souligner et barrer le texte sélectionné, en cinq couleurs.",
  "4a0cff4fe457": "<strong>Signer</strong> et <strong>Caviarder</strong>, décrits plus bas.",
- "05fe1d0ecdfd": "Couleur de bordure, couleur de remplissage, épaisseur et pointillés du trait pour les formes.",
+ "54b03ab44c0f": "Couleur de ligne, couleur de remplissage, épaisseur et pointillés du trait pour les formes.",
  "db1a7e11649d": "Coller (Ctrl+V) place une image ou du texte du presse-papiers sur la page actuelle, quel que soit l’outil choisi : une image à sa taille d’origine (plus petite si elle ne tient pas), du texte en zone de texte. Un fichier image copié dans le gestionnaire de fichiers (ou le Finder) se colle comme image ; sur Linux, coller des images nécessite wl-clipboard. Des pages copiées dans prev se collent plutôt comme pages, après celle qui est sélectionnée, quand ce sont les dernières choses copiées.",
  "35d048f43e33": "Tout est enregistré sous forme d’annotations PDF standard que les autres visionneuses affichent et modifient. Annuler et rétablir (Ctrl+Z, Ctrl+Shift+Z) couvrent chaque modification, aussi bien les annotations que les modifications de pages. Leurs boutons sont dans la barre d’outils, et passent dans la barre d’annotation quand elle est ouverte.",
  "4bec9575721b": "Formulaires",

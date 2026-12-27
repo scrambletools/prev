@@ -60,8 +60,8 @@ markup-tool-redact = Zwartlakken
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Toepassen
 markup-apply-redactions = Zwartlakkingen toepassen
-markup-shape-style = Vormstijl
-markup-border-color = Randkleur
+markup-line-style = Lijnstijl
+markup-line-color = Lijnkleur
 markup-fill-color = Vulkleur
 markup-text-style = Tekststijl
 markup-text-bold = Vet

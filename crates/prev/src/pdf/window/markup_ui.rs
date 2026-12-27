@@ -40,7 +40,7 @@ pub enum Menu {
     Highlight,
     Signatures,
     LineStyle,
-    BorderColor,
+    LineColor,
     FillColor,
     TextStyle,
 }
@@ -603,17 +603,20 @@ impl PdfWindow {
                            menu: Menu,
                            selected: bool,
                            entries: Vec<Entry<Message>>| {
-            Element::from(
-                dropdown::icon_menu(glyph, entries)
-                    .size(button::Size::Small)
-                    .selected(selected)
-                    .tip(label)
-                    // Signatures take the width they are given.
-                    .menu_width(if menu == Menu::Signatures { 300.0 } else { 0.0 })
-                    .open(self.menu == Some(menu), move |open| {
-                        Message::Menu(open.then_some(menu))
-                    }),
-            )
+            let dropdown = dropdown::icon_menu(glyph, entries)
+                .size(button::Size::Small)
+                .selected(selected)
+                .tip(label)
+                .open(self.menu == Some(menu), move |open| {
+                    Message::Menu(open.then_some(menu))
+                });
+            Element::from(if menu == Menu::Signatures {
+                // Signatures take the width they are given, and none is
+                // the one picked.
+                dropdown.menu_width(300.0)
+            } else {
+                dropdown.check_marks()
+            })
         };
         let shape_tool = match tool {
             Tool::Shape(shape) => Some(shape),
@@ -712,7 +715,7 @@ impl PdfWindow {
                 .collect();
             vec![Entry::swatches(swatches, 6).keep_open()]
         };
-        let border_colors = colors(style.color, StyleChange::Color);
+        let line_colors = colors(style.color, StyleChange::Color);
         let fill_colors = colors(style.fill, StyleChange::Fill);
         // Font names, not translated.
         let fonts = [
@@ -907,17 +910,17 @@ impl PdfWindow {
                 group(vec![
                     menu_button(
                         Icon::LineWeight,
-                        crate::fl!("markup-shape-style"),
+                        crate::fl!("markup-line-style"),
                         Menu::LineStyle,
                         false,
                         line_style,
                     ),
                     menu_button(
                         Icon::BorderColor,
-                        crate::fl!("markup-border-color"),
-                        Menu::BorderColor,
+                        crate::fl!("markup-line-color"),
+                        Menu::LineColor,
                         false,
-                        border_colors,
+                        line_colors,
                     ),
                     menu_button(
                         Icon::FormatColorFill,

@@ -12,7 +12,7 @@ settings-colors = Colours
 
 ## Markup toolbar
 
-markup-border-color = Border colour
+markup-line-color = Line colour
 
 markup-fill-color = Fill colour
 

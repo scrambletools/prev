@@ -64,8 +64,8 @@ markup-tool-redact = Redact
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Apply
 markup-apply-redactions = Apply redactions
-markup-shape-style = Shape style
-markup-border-color = Border color
+markup-line-style = Line style
+markup-line-color = Line color
 markup-fill-color = Fill color
 markup-text-style = Text style
 markup-text-bold = Bold

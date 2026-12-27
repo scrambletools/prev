@@ -146,7 +146,7 @@
  "b8a5dc9e4e1a": "<strong>Formas</strong>: rectángulo, rectángulo redondeado, óvalo, línea, flecha, estrella, polígono, bocadillo, una lupa que amplía la página que tiene debajo y una máscara que oscurece todo salvo un hueco.",
  "3d014d05326a": "<strong>Resaltar</strong>, subrayar y tachar el texto seleccionado, en cinco colores.",
  "4a0cff4fe457": "<strong>Firmar</strong> y <strong>Censurar</strong>, que se describen más abajo.",
- "05fe1d0ecdfd": "Color del borde, color de relleno, grosor y discontinuidad de línea para las formas.",
+ "54b03ab44c0f": "Color de línea, color de relleno, grosor y discontinuidad de línea para las formas.",
  "db1a7e11649d": "Pegar (Ctrl+V) pone una imagen o un texto del portapapeles en la página actual, sea cual sea la herramienta elegida: una imagen a su propio tamaño (más pequeña si no cabe) y el texto como cuadro de texto. Un archivo de imagen copiado en el gestor de archivos (o en el Finder) se pega como imagen; en Linux, pegar imágenes requiere wl-clipboard. Las páginas copiadas en prev se pegan como páginas, después de la seleccionada, cuando son lo último que se ha copiado.",
  "35d048f43e33": "Todo se guarda como anotaciones PDF estándar que otros visores muestran y editan. Deshacer y rehacer (Ctrl+Z, Ctrl+Shift+Z) abarcan todos los cambios, tanto marcas como ediciones de páginas. Sus botones están en la barra de herramientas y pasan a la barra de marcación mientras está abierta.",
  "4bec9575721b": "Formularios",

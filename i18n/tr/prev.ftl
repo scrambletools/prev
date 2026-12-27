@@ -60,8 +60,8 @@ markup-tool-redact = Karart
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = Uygula
 markup-apply-redactions = Karartmaları uygula
-markup-shape-style = Şekil stili
-markup-border-color = Kenarlık rengi
+markup-line-style = Çizgi stili
+markup-line-color = Çizgi rengi
 markup-fill-color = Dolgu rengi
 markup-text-style = Metin stili
 markup-text-bold = Kalın

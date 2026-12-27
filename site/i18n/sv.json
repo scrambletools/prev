@@ -147,7 +147,7 @@
  "499581862a15": "<strong>Textruta</strong> och <strong>Anteckning</strong>, med typsnitt, storlekar, färger och justering. Medan du skriver i en textruta gör ett verktygsfält ovanför rutan den markerade texten fet (Ctrl+B), kursiv (Ctrl+I) eller ger den en annan färg.",
  "3d014d05326a": "<strong>Överstrykning</strong>, understrykning och genomstrykning av markerad text, i fem färger.",
  "4a0cff4fe457": "<strong>Signera</strong> och <strong>Svärta</strong>, som beskrivs nedan.",
- "05fe1d0ecdfd": "Kantfärg, fyllnadsfärg, linjebredd och streckning för former.",
+ "54b03ab44c0f": "Linjefärg, fyllnadsfärg, linjebredd och streckning för former.",
  "db1a7e11649d": "Klistra in (Ctrl+V) lägger en bild eller text från Urklipp på den aktuella sidan, oavsett vilket verktyg som är valt: en bild i sin egen storlek (mindre om den inte får plats), text som en textruta. En bildfil som kopierats i filhanteraren (eller Finder) klistras in som bilden; i Linux kräver inklistring av bilder wl-clipboard. Sidor som kopierats i prev klistras i stället in som sidor, efter den markerade, när de är det senast kopierade.",
  "35d048f43e33": "Allt sparas som vanliga PDF-annoteringar som andra visare visar och kan redigera. Ångra och gör om (Ctrl+Z, Ctrl+Skift+Z) omfattar varje ändring, både märkning och sidredigeringar. Knapparna för dem sitter i verktygsfältet och flyttar till märkningsfältet medan det är öppet.",
  "4bec9575721b": "Formulär",

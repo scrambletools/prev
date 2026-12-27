@@ -60,8 +60,8 @@ markup-tool-redact = 涂黑
 # A short button next to the Redact tool; its tooltip is markup-apply-redactions.
 markup-apply = 应用
 markup-apply-redactions = 应用涂黑
-markup-shape-style = 形状样式
-markup-border-color = 边框颜色
+markup-line-style = 线条样式
+markup-line-color = 线条颜色
 markup-fill-color = 填充颜色
 markup-text-style = 文本样式
 markup-text-bold = 粗体

@@ -146,7 +146,7 @@
  "b8a5dc9e4e1a": "<strong>Formas</strong>: retângulo, retângulo arredondado, oval, linha, seta, estrela, polígono, balão de fala, uma lupa que amplia a página embaixo dela e uma máscara que escurece tudo menos um recorte.",
  "3d014d05326a": "<strong>Realçar</strong>, sublinhar e tachar o texto selecionado, em cinco cores.",
  "4a0cff4fe457": "<strong>Assinar</strong> e <strong>Tarjar</strong>, descritos mais abaixo.",
- "05fe1d0ecdfd": "Cor da borda, cor de preenchimento, espessura da linha e tracejado para as formas.",
+ "54b03ab44c0f": "Cor da linha, cor de preenchimento, espessura da linha e tracejado para as formas.",
  "db1a7e11649d": "Colar (Ctrl+V) põe uma imagem ou um texto da área de transferência na página atual, qualquer que seja a ferramenta escolhida: a imagem no tamanho dela (menor, se não couber) e o texto como caixa de texto. Um arquivo de imagem copiado no gerenciador de arquivos (ou no Finder) é colado como imagem; no Linux, colar imagens requer o wl-clipboard. Páginas copiadas no prev são coladas como páginas, depois da selecionada, quando são a última coisa copiada.",
  "35d048f43e33": "Tudo é salvo como anotações PDF padrão, que outros visualizadores mostram e editam. Desfazer e refazer (Ctrl+Z, Ctrl+Shift+Z) cobrem todas as alterações, tanto marcações quanto edições de páginas. Os botões deles ficam na barra de ferramentas e passam para a barra de marcação enquanto ela está aberta.",
  "4bec9575721b": "Formulários",
