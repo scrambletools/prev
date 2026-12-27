@@ -54,6 +54,9 @@ All notable changes to prev. Versions follow
   leaves the page moving with the pointer.
 - Opening an image that is already in a window with others shows that
   image.
+- On Linux, another program can no longer end prev's connection to the
+  desktop's dialogs, settings or keyring by sending it a D-Bus message
+  with a header field prev does not know (RUSTSEC-2026-0724).
 
 [AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
 scrolling and recent files changes. The form, photo and saving fixes

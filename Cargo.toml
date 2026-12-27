@@ -41,3 +41,5 @@ iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "aee5b
 # The keyboard layout in use, for the side empty text fields start on; see
 # vendor/PATCHES.md.
 winit = { path = "vendor/winit" }
+# The fix of RUSTSEC-2026-0724, which has no zbus 5 release; see vendor/PATCHES.md.
+zbus = { path = "vendor/zbus" }

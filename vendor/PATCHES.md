@@ -162,3 +162,44 @@ against the crates.io release).
 
 **Updating:** when iced moves to a newer winit, re-apply the patch to that
 version, or drop the copy if winit comes to expose both.
+
+## zbus 5.19.0
+
+Copied from crates.io and wired in with `[patch.crates-io]` in the root
+`Cargo.toml`. License: MIT (see `zbus/LICENSE`).
+
+**Why:** [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724):
+zbus stopped reading from the bus at the first message whose header had a
+field or a flag it did not know, though the D-Bus specification asks for
+both to be ignored. Another program on the bus could so end a connection
+prev uses for the desktop's dialogs, settings or keyring. The fix is in zbus
+6.9.0 only, and `mundy` (through iced), among others, still needs
+zbus 5.
+
+**Changes**, after upstream's
+[#2251](https://github.com/z-galaxy/zbus/pull/2251), adapted since zbus 5
+reads headers in another way:
+
+- `src/message/field_code.rs` and `src/message/fields.rs`: fields with
+  unknown codes are left out, in received messages and in a `Header` read
+  through serde. Code 0, which is invalid, is still an error.
+- `src/message/skip.rs` (new): skips the value of such a field without
+  reading it, so that one that cannot be read, such as a handle with no
+  file descriptor, does no harm.
+- `src/message/mod.rs` and `src/connection/socket/mod.rs`: received
+  messages are read that way.
+- `src/message/header.rs`: unknown flags are dropped.
+- `tests/unknown_header_fields.rs` (new), and its entry in `Cargo.toml`.
+  prev's own tests do not run it. To run it, copy `vendor/zbus` out of
+  this repository and use
+  `cargo test --features p2p --test unknown_header_fields`.
+
+The full diff is `zbus.patch` (`diff -ruN` of `src/`, `tests/` and
+`Cargo.toml` against the crates.io release).
+
+cargo-deny does not check vendored crates against advisories, so look for
+new ones on zbus by hand.
+
+**Updating:** drop the copy when zbus 5 has a release with the fix
+([#2264](https://github.com/z-galaxy/zbus/issues/2264)), or when nothing
+in `Cargo.lock` needs zbus 5 any more.
