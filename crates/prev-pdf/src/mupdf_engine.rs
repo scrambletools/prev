@@ -1,5 +1,6 @@
 //! `Engine` implementation backed by MuPDF.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -42,7 +43,20 @@ impl Engine for MupdfEngine {
             document,
             rewrite: false,
             draft: None,
+            own_appearance: HashSet::new(),
         }))
+    }
+
+    fn opens(&self, bytes: &[u8], password: Option<&str>, pages: usize) -> bool {
+        let Ok(mut document) = PdfDocument::from_bytes(bytes) else {
+            return false;
+        };
+        let unlocked = !document.needs_password().unwrap_or(true)
+            || password.is_some_and(|password| document.authenticate(password).unwrap_or(false));
+        unlocked
+            && document
+                .page_count()
+                .is_ok_and(|count| count as usize == pages)
     }
 }
 
@@ -54,6 +68,8 @@ struct MupdfDocument {
     /// The page and id of the annotation being dragged, and a copy of the
     /// page with it alone, which each step of the drag changes.
     draft: Option<(usize, String, PdfDocument)>,
+    /// Form boxes whose appearance was made since the file was opened.
+    own_appearance: HashSet<i32>,
 }
 
 impl MupdfDocument {
@@ -267,7 +283,13 @@ impl Document for MupdfDocument {
 
     fn set_field(&mut self, page: usize, id: i32, value: &str) -> Result<()> {
         let pdf_page = self.load_pdf_page(page)?;
-        mupdf_annotations::set_field(&mut self.document, &pdf_page, id, value)
+        mupdf_annotations::set_field(
+            &mut self.document,
+            &pdf_page,
+            id,
+            value,
+            &mut self.own_appearance,
+        )
     }
 
     fn has_changes(&self) -> bool {
@@ -278,7 +300,8 @@ impl Document for MupdfDocument {
         let mut options = mupdf::pdf::PdfWriteOptions::default();
         if self.rewrite {
             options
-                .set_garbage_level(3)
+                // Level 3 would merge form boxes that look alike into one.
+                .set_garbage_level(2)
                 .set_compress(true)
                 .set_encryption(mupdf::pdf::Encryption::Keep);
         } else if self.document.can_be_saved_incrementally() {

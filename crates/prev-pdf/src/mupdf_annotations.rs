@@ -1,5 +1,7 @@
 //! Reads and writes annotations and form fields with MuPDF.
 
+use std::collections::HashSet;
+
 use mupdf::color::AnnotationColor;
 use mupdf::pdf::{
     AnnotationBorderStyle, AnnotationTextAlign, LineEndingStyle, PdfAnnotation, PdfAnnotationType,
@@ -917,6 +919,7 @@ pub(crate) fn set_field(
     page: &PdfPage,
     id: i32,
     value: &str,
+    own_appearance: &mut HashSet<i32>,
 ) -> Result<()> {
     let mut widget = page
         .load_widget(id)
@@ -929,28 +932,44 @@ pub(crate) fn set_field(
     widget
         .set_value(document, value, true)
         .map_err(engine_error)?;
+    separate_appearances(&widget.annotation().object(), id, own_appearance)?;
     widget.update().map_err(engine_error)?;
     Ok(())
 }
 
-/// Turns a checkbox or radio button on (`value` is its on state) or off
-/// ("Off"). MuPDF's setter leaves the other buttons of a radio group on and
-/// stores the value as a string, so the states are written here: the
-/// field's `/V` as a name, and each button's `/AS`.
-fn set_button(document: &PdfDocument, widget: &PdfObject, value: &str) -> Result<()> {
-    let name = |value: &str| document.new_name(value).map_err(engine_error);
+/// Gives a field's boxes appearances that no other field's box shares, as MuPDF redraws in place.
+fn separate_appearances(
+    widget: &PdfObject,
+    id: i32,
+    own_appearance: &mut HashSet<i32>,
+) -> Result<()> {
+    for mut sibling in field_widgets(widget)?.1 {
+        if let Some(appearance) = sibling.get_dict("AP").map_err(engine_error)? {
+            let copy = appearance.copy_dict().map_err(engine_error)?;
+            sibling.dict_put("AP", copy).map_err(engine_error)?;
+        }
+    }
+    if own_appearance.insert(id)
+        && let Some(mut appearance) = widget.get_dict("AP").map_err(engine_error)?
+    {
+        appearance.dict_delete("N").map_err(engine_error)?;
+    }
+    Ok(())
+}
+
+/// The field `widget` belongs to, and all of that field's boxes.
+fn field_widgets(widget: &PdfObject) -> Result<(PdfObject, Vec<PdfObject>)> {
     // The field is the widget itself when it has a name, as most forms'
     // boxes do, even under a parent that only groups a page's fields; a
     // widget without a name is one button of its parent's field, such as
     // a radio group's.
     let own = || widget.try_clone().map_err(engine_error);
     let named = widget.get_dict("T").map_err(engine_error)?.is_some();
-    let mut field = match widget.get_dict("Parent").map_err(engine_error)? {
+    let field = match widget.get_dict("Parent").map_err(engine_error)? {
         Some(parent) if !named => parent,
         _ => own()?,
     };
-    field.dict_put("V", name(value)?).map_err(engine_error)?;
-    let buttons: Vec<PdfObject> = match field.get_dict("Kids").map_err(engine_error)? {
+    let widgets = match field.get_dict("Kids").map_err(engine_error)? {
         Some(kids) => {
             let count = kids.len().map_err(engine_error)?;
             (0..count as i32)
@@ -959,6 +978,17 @@ fn set_button(document: &PdfDocument, widget: &PdfObject, value: &str) -> Result
         }
         None => vec![own()?],
     };
+    Ok((field, widgets))
+}
+
+/// Turns a checkbox or radio button on (`value` is its on state) or off
+/// ("Off"). MuPDF's setter leaves the other buttons of a radio group on and
+/// stores the value as a string, so the states are written here: the
+/// field's `/V` as a name, and each button's `/AS`.
+fn set_button(document: &PdfDocument, widget: &PdfObject, value: &str) -> Result<()> {
+    let name = |value: &str| document.new_name(value).map_err(engine_error);
+    let (mut field, buttons) = field_widgets(widget)?;
+    field.dict_put("V", name(value)?).map_err(engine_error)?;
     for mut button in buttons {
         let state = match on_state(&button) {
             Some(on) if on == value => on,

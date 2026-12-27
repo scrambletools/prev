@@ -333,7 +333,7 @@ pub fn icon_from_handle(handle: &iced::widget::image::Handle) -> Option<Icon> {
 /// Where files for drags are written: the cache folder, which other apps
 /// can read even when prev runs in a sandbox (a Flatpak's own temporary
 /// folder is private), else the temporary folder.
-fn drag_folder() -> PathBuf {
+pub fn drag_folder() -> PathBuf {
     match prev_store::paths::cache_dir() {
         Some(cache) => cache.join("drag"),
         None => std::env::temp_dir().join(format!("prev-drag-{}", std::process::id())),

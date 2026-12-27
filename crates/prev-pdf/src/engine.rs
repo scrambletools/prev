@@ -54,6 +54,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
+    /// Whether `bytes` open, with `password` if they need one, and have `pages` pages.
+    fn opens(&self, bytes: &[u8], password: Option<&str>, pages: usize) -> bool;
 }
 
 /// An open document. Not `Send`: it lives on its document thread.

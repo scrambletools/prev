@@ -3,6 +3,50 @@
 All notable changes to prev. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- On macOS, pinching on a trackpad zooms PDFs and images about the
+  pointer.
+- On macOS, File > Open Recent and the Dock icon's menu list the files
+  opened lately.
+
+### Changed
+
+- On a Mac with a Retina display, and on Wayland displays scaled above
+  100%, two-finger scrolling moves the page as far as the fingers. It
+  went twice as far on a display scaled by two. Zooming by scrolling
+  with Command, or with Ctrl on a Linux touchpad, is slower there to
+  match.
+
+### Fixed
+
+- An answer typed into a PDF form no longer shows in a box on another
+  page that shared its appearance, and exporting a PDF no longer joins
+  form boxes that look alike into one. A form exported by an earlier
+  version may already have joined boxes, so check those before filling
+  them in.
+- Saving or exporting an edited photo leaves out the small preview of
+  the original that cameras store in the file, which still showed what a
+  crop had cut away. Photos cropped with an earlier version keep it
+  until they are edited and saved again.
+- Saving a PDF checks that the new file opens and has all its pages
+  before it replaces the old one. The check came after.
+- Remove Location Info also clears the location from a TIFF's XMP data.
+- Dragging a zoomed-in image no longer makes it jump, and a drag moves
+  an image or page by the whole distance. The distance to the first
+  move was lost.
+- Brushing the wheel or touchpad while dragging a page with the command
+  key no longer zooms it, and a quick click with the key held no longer
+  leaves the page moving with the pointer.
+- Opening an image that is already in a window with others shows that
+  image.
+
+[AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
+scrolling and recent files changes. The form, photo and saving fixes
+follow ones they made in [Cove](https://github.com/AOE-234/cove).
+
 ## [2.5.0] - 2026-12-14
 
 ### Added

@@ -26,12 +26,15 @@ pub mod menu_macos;
 pub mod omarchy;
 pub mod paste;
 pub mod pdf;
+pub mod pinch;
 pub mod portal;
 pub mod print;
 #[cfg(target_os = "macos")]
 mod print_macos;
 #[cfg(windows)]
 mod print_windows;
+#[cfg(target_os = "macos")]
+pub mod recents_macos;
 pub mod shortcuts;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;

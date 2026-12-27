@@ -367,12 +367,13 @@ fn copy_annotations(
 }
 
 /// Options for a complete rewrite: nothing incremental, unused objects
-/// dropped and duplicates merged.
+/// dropped.
 fn rewrite_options() -> PdfWriteOptions {
     let mut options = PdfWriteOptions::default();
     options
         .set_incremental(false)
-        .set_garbage_level(3)
+        // Level 3 would merge form boxes that look alike into one.
+        .set_garbage_level(2)
         .set_compress(true)
         .set_compress_fonts(true)
         .set_compress_images(true)

@@ -3,6 +3,11 @@
 //! removing GPS data, including overwriting it.
 
 const ORIENTATION: u16 = 0x0112;
+const XMP: u16 = 700;
+const STRIP_OFFSETS: u16 = 0x0111;
+const STRIP_LENGTHS: u16 = 0x0117;
+const PREVIEW_OFFSET: u16 = 0x0201;
+const PREVIEW_LENGTH: u16 = 0x0202;
 const GPS_POINTER: u16 = 0x8825;
 const ENTRY: usize = 12;
 
@@ -82,6 +87,32 @@ impl<'a> Tiff<'a> {
             .find(|entry| self.u16(*entry) == Some(tag))
     }
 
+    /// The whole numbers `tag` holds in the directory at `ifd`.
+    fn numbers(&self, ifd: usize, tag: u16) -> Vec<usize> {
+        let read = || {
+            let entry = self.find(ifd, tag)?;
+            let short = self.u16(entry + 2)? == 3;
+            let count = self.u32(entry + 4)? as usize;
+            let size = if short { 2 } else { 4 };
+            let start = match self.external_value(entry) {
+                Some((offset, _)) => offset,
+                None if count * size <= 4 => entry + 8,
+                None => return None,
+            };
+            (0..count)
+                .map(|index| {
+                    let at = start + index * size;
+                    if short {
+                        self.u16(at).map(usize::from)
+                    } else {
+                        self.u32(at).map(|value| value as usize)
+                    }
+                })
+                .collect()
+        };
+        read().unwrap_or_default()
+    }
+
     /// Bytes of an entry's value when it does not fit in the entry itself.
     fn external_value(&self, entry: usize) -> Option<(usize, usize)> {
         let unit = match self.u16(entry + 2)? {
@@ -128,6 +159,47 @@ impl std::fmt::Display for ExifError {
 }
 
 impl std::error::Error for ExifError {}
+
+/// Removes the camera's small preview from an EXIF block, overwriting it.
+pub fn remove_preview(tiff: &mut [u8]) {
+    let Some(mut tiff) = Tiff::new(tiff) else {
+        return;
+    };
+    let Some(ifd) = tiff.first_ifd() else { return };
+    let Some((count, _)) = tiff.entries(ifd) else {
+        return;
+    };
+    let next = ifd + 2 + count * ENTRY;
+    let Some(preview) = tiff.u32(next).filter(|offset| *offset != 0) else {
+        return;
+    };
+    let preview = preview as usize;
+    let _ = tiff.zero(next, 4);
+    for (offsets, lengths) in [
+        (PREVIEW_OFFSET, PREVIEW_LENGTH),
+        (STRIP_OFFSETS, STRIP_LENGTHS),
+    ] {
+        let parts = tiff.numbers(preview, offsets);
+        for (start, length) in parts.into_iter().zip(tiff.numbers(preview, lengths)) {
+            if start >= next + 4 {
+                let _ = tiff.zero(start, length);
+            }
+        }
+    }
+    if preview >= next + 4
+        && let Some((count, _)) = tiff.entries(preview)
+    {
+        let _ = tiff.zero(preview, 2 + count * ENTRY + 4);
+    }
+}
+
+/// The XMP packet in a TIFF file or an EXIF block.
+pub fn xmp_packet(tiff: &mut [u8]) -> Option<&mut [u8]> {
+    let tiff = Tiff::new(tiff)?;
+    let entry = tiff.find(tiff.first_ifd()?, XMP)?;
+    let (offset, length) = tiff.external_value(entry)?;
+    tiff.data.get_mut(offset..offset + length)
+}
 
 /// Removes the GPS directory: its entry in the first directory, and its
 /// data overwritten with zeros. Returns whether there was any.
@@ -181,6 +253,23 @@ pub(crate) mod fixture {
 
     pub const LATITUDE: [u32; 6] = [52, 1, 30, 1, 0, 1];
     pub const LONGITUDE: [u32; 6] = [13, 1, 24, 1, 0, 1];
+
+    pub const PREVIEW: &[u8] = b"the photo as it was";
+
+    /// The same as `exif`, with a small JPEG preview in a second directory.
+    pub fn with_preview(orientation: u16) -> Vec<u8> {
+        let mut out = exif(orientation);
+        let directory = out.len() as u32;
+        out[46..50].copy_from_slice(&directory.to_le_bytes());
+        let data = directory + 2 + 3 * 12 + 4;
+        out.extend_from_slice(&3u16.to_le_bytes());
+        entry(&mut out, 0x0103, 3, 1, 6);
+        entry(&mut out, 0x0201, 4, 1, data);
+        entry(&mut out, 0x0202, 4, 1, PREVIEW.len() as u32);
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(PREVIEW);
+        out
+    }
 
     /// Make "prevcam", the given orientation, and GPS 52°30' N, 13°24' W.
     pub fn exif(orientation: u16) -> Vec<u8> {
@@ -282,6 +371,8 @@ mod tests {
             cut.truncate(length);
             let _ = remove_gps(&mut cut);
             let _ = reset_orientation(&mut cut);
+            remove_preview(&mut cut);
+            let _ = xmp_packet(&mut cut);
         }
     }
 }

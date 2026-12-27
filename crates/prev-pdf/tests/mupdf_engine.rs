@@ -254,3 +254,17 @@ fn fast_page_sizes_match_loaded_pages() {
         }
     }
 }
+
+#[test]
+fn a_damaged_or_shorter_file_does_not_pass_as_saved() {
+    let engine = MupdfEngine;
+    let bytes = common::assemble_pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>".to_vec(),
+    ]);
+    assert!(engine.opens(&bytes, None, 1));
+    assert!(!engine.opens(&bytes, None, 2));
+    assert!(!engine.opens(&bytes[..20], None, 1));
+    assert!(!engine.opens(b"", None, 1));
+}

@@ -1,6 +1,5 @@
-diff -ruN '--exclude=hand_cursors' a/Cargo.toml b/Cargo.toml
---- a/Cargo.toml	2026-12-07 21:28:58.480854498 -0800
-+++ b/Cargo.toml	2026-09-29 20:59:21.127972317 -0700
+--- a/Cargo.toml	2026-12-26 19:18:01.237713144 -0800
++++ b/Cargo.toml	2026-12-26 19:18:01.264190249 -0800
 @@ -509,6 +509,7 @@
      "NSRunLoop",
      "NSString",
@@ -9,9 +8,9 @@ diff -ruN '--exclude=hand_cursors' a/Cargo.toml b/Cargo.toml
      "NSValue",
  ]
  
-diff -ruN '--exclude=hand_cursors' a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
+diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 --- a/src/platform/drag_drop.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/drag_drop.rs	2026-09-30 12:11:28.232686161 -0700
++++ b/src/platform/drag_drop.rs	2026-12-26 19:18:01.266564647 -0800
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -50,9 +49,9 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/drag_drop.rs b/src/platform/dr
 +    let hook = HOOK.read().unwrap_or_else(|e| e.into_inner());
 +    hook.as_ref().map(|hook| hook(phase, window, info))
 +}
-diff -ruN '--exclude=hand_cursors' a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
+diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 --- a/src/platform/keyboard_layout.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/keyboard_layout.rs	2026-09-29 20:59:21.130810023 -0700
++++ b/src/platform/keyboard_layout.rs	2026-12-26 19:18:01.266274106 -0800
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -74,10 +73,10 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/keyboard_layout.rs b/src/platf
 +pub(crate) fn publish(letters: String) {
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
-diff -ruN '--exclude=hand_cursors' a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-07 21:28:58.480983248 -0800
-+++ b/src/platform/mod.rs	2026-09-30 12:11:28.311603758 -0700
-@@ -11,6 +11,12 @@
+diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
+--- a/src/platform/mod.rs	2026-12-26 19:18:01.244554572 -0800
++++ b/src/platform/mod.rs	2026-12-26 19:18:01.266581108 -0800
+@@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
  #[cfg(any(x11_platform, wayland_platform, docsrs))]
@@ -86,13 +85,15 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/mod.rs b/src/platform/mod.rs
 +pub mod drag_drop;
 +#[cfg(any(macos_platform, docsrs))]
 +pub mod open_files;
++#[cfg(any(macos_platform, docsrs))]
++pub mod pinch;
 +#[cfg(any(x11_platform, wayland_platform, docsrs))]
  pub mod startup_notify;
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
-diff -ruN '--exclude=hand_cursors' a/src/platform/open_files.rs b/src/platform/open_files.rs
+diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/open_files.rs	2026-09-29 20:59:21.130810023 -0700
++++ b/src/platform/open_files.rs	2026-12-26 19:18:01.266346651 -0800
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -129,9 +130,27 @@ diff -ruN '--exclude=hand_cursors' a/src/platform/open_files.rs b/src/platform/o
 +        None => PENDING.lock().unwrap_or_else(|e| e.into_inner()).extend(paths),
 +    }
 +}
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-07 21:28:58.481078115 -0800
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-09-29 20:59:21.132101423 -0700
+diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
+--- a/src/platform/pinch.rs	1969-12-31 16:00:00.000000000 -0800
++++ b/src/platform/pinch.rs	2026-12-26 19:18:01.266601536 -0800
+@@ -0,0 +1,14 @@
++//! prev: whether a trackpad pinch zooms what is under the pointer.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++
++static ZOOMS: AtomicBool = AtomicBool::new(false);
++
++/// Sets whether the pointer is over something a pinch zooms.
++pub fn set_zooms(zooms: bool) {
++    ZOOMS.store(zooms, Ordering::Relaxed);
++}
++
++pub(crate) fn zooms() -> bool {
++    ZOOMS.load(Ordering::Relaxed)
++}
+diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
+--- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-26 19:18:01.247827596 -0800
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-26 19:18:01.267087513 -0800
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -220,9 +239,9 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/common/xkb/state.rs
      }
  
      /// Reload the modifiers.
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-07 21:28:58.481155410 -0800
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-07 21:10:57.511334368 -0800
+diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-26 19:18:01.248236148 -0800
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-26 19:18:01.267214920 -0800
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -273,9 +292,28 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/event_loop/
                      return None;
                  }
  
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-07 21:28:58.481235679 -0800
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-04 00:16:58.348079851 -0800
+diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-26 19:18:01.248879988 -0800
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-26 19:18:01.267358438 -0800
+@@ -203,10 +203,11 @@
+                         )
+                     } else {
+                         // NOTE: Wayland sign convention is the inverse of winit.
+-                        MouseScrollDelta::PixelDelta(
+-                            LogicalPosition::new(-horizontal.absolute, -vertical.absolute)
+-                                .to_physical(scale_factor),
+-                        )
++                        // prev: in points, as iced takes pixel deltas.
++                        MouseScrollDelta::PixelDelta(PhysicalPosition::new(
++                            -horizontal.absolute,
++                            -vertical.absolute,
++                        ))
+                     };
+ 
+                     self.events_sink.push_window_event(
+diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-26 19:18:01.249823898 -0800
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-26 19:18:01.267677232 -0800
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -321,9 +359,9 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/linux/wayland/window/mod.
  }
  
  impl TryFrom<&str> for Theme {
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-07 21:28:58.481318784 -0800
-+++ b/src/platform_impl/macos/app_state.rs	2026-09-29 20:59:21.134743174 -0700
+diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
+--- a/src/platform_impl/macos/app_state.rs	2026-12-26 19:18:01.254603632 -0800
++++ b/src/platform_impl/macos/app_state.rs	2026-12-26 19:18:01.268585766 -0800
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -366,9 +404,18 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/app_state.rs b/src/
              // The menubar initialization should be before the `NewEvents` event, to allow
              // overriding of the default menu even if it's created
              menu::initialize(&app);
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-07 21:28:58.481402951 -0800
-+++ b/src/platform_impl/macos/view.rs	2026-10-01 18:06:53.949830582 -0700
+diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
+--- a/src/platform_impl/macos/view.rs	2026-12-26 19:18:01.256147231 -0800
++++ b/src/platform_impl/macos/view.rs	2026-12-26 19:18:01.268948994 -0800
+@@ -24,7 +24,7 @@
+ };
+ use super::window::WinitWindow;
+ use super::DEVICE_ID;
+-use crate::dpi::{LogicalPosition, LogicalSize};
++use crate::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
+ use crate::event::{
+     DeviceEvent, ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, TouchPhase,
+     WindowEvent,
 @@ -524,6 +524,29 @@
              self.update_modifiers(event, true);
          }
@@ -399,7 +446,34 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
          #[method(insertTab:)]
          fn insert_tab(&self, _sender: Option<&AnyObject>) {
              trace_scope!("insertTab:");
-@@ -784,6 +807,50 @@
+@@ -668,8 +691,8 @@
+             let delta = {
+                 let (x, y) = unsafe { (event.scrollingDeltaX(), event.scrollingDeltaY()) };
+                 if unsafe { event.hasPreciseScrollingDeltas() } {
+-                    let delta = LogicalPosition::new(x, y).to_physical(self.scale_factor());
+-                    MouseScrollDelta::PixelDelta(delta)
++                    // prev: in points, as iced takes pixel deltas.
++                    MouseScrollDelta::PixelDelta(PhysicalPosition::new(x, y))
+                 } else {
+                     MouseScrollDelta::LineDelta(x as f32, y as f32)
+                 }
+@@ -715,11 +738,14 @@
+                 _ => return,
+             };
+ 
++            let magnification = unsafe { event.magnification() };
+             self.queue_event(WindowEvent::PinchGesture {
+                 device_id: DEVICE_ID,
+-                delta: unsafe { event.magnification() },
++                delta: magnification,
+                 phase,
+             });
++            // prev: iced drops the event above.
++            self.queue_pinch_as_command_scroll(magnification);
+         }
+ 
+         #[method(smartMagnifyWithEvent:)]
+@@ -784,6 +810,50 @@
  );
  
  impl WinitView {
@@ -450,7 +524,7 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
      pub(super) fn new(
          app_delegate: &ApplicationDelegate,
          window: &WinitWindow,
-@@ -859,6 +926,10 @@
+@@ -859,6 +929,10 @@
          self.ivars().cursor_state.borrow().cursor.clone()
      }
  
@@ -461,9 +535,43 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/view.rs b/src/platf
      pub(super) fn set_cursor_icon(&self, icon: Retained<NSCursor>) {
          let mut cursor_state = self.ivars().cursor_state.borrow_mut();
          cursor_state.cursor = icon;
-diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-07 21:28:58.481553572 -0800
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-10-02 21:19:10.606097471 -0700
+@@ -910,6 +984,33 @@
+         }
+     }
+ 
++    /// prev: sends a pinch as the Command-scroll prev zooms with, 1.1 times for each 3 points.
++    fn queue_pinch_as_command_scroll(&self, magnification: f64) {
++        let factor = 1.0 + magnification;
++        if magnification == 0.0
++            || !factor.is_finite()
++            || factor <= 0.0
++            || !crate::platform::pinch::zooms()
++        {
++            return;
++        }
++        let pixels = 3.0 * factor.ln() / 1.1f64.ln();
++        let held = self.ivars().modifiers.get();
++        let changed = held.state() != ModifiersState::SUPER;
++        if changed {
++            let command = Modifiers::from(ModifiersState::SUPER);
++            self.queue_event(WindowEvent::ModifiersChanged(command));
++        }
++        self.queue_event(WindowEvent::MouseWheel {
++            device_id: DEVICE_ID,
++            delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, pixels)),
++            phase: TouchPhase::Moved,
++        });
++        if changed {
++            self.queue_event(WindowEvent::ModifiersChanged(held));
++        }
++    }
++
+     pub(super) fn set_option_as_alt(&self, value: OptionAsAlt) {
+         self.ivars().option_as_alt.set(value)
+     }
+diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
+--- a/src/platform_impl/macos/window_delegate.rs	2026-12-26 19:18:01.256428665 -0800
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-26 19:18:01.268878512 -0800
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -623,9 +731,9 @@ diff -ruN '--exclude=hand_cursors' a/src/platform_impl/macos/window_delegate.rs 
      }
  
      #[inline]
-diff -ruN '--exclude=hand_cursors' a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-07 21:28:58.481727377 -0800
-+++ b/src/window.rs	2026-10-03 14:09:38.096158791 -0700
+diff -ruN a/src/window.rs b/src/window.rs
+--- a/src/window.rs	2026-12-26 19:18:01.262934838 -0800
++++ b/src/window.rs	2026-12-26 19:18:01.270485359 -0800
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]

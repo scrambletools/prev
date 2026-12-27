@@ -587,7 +587,11 @@ impl DocumentThread {
         if !self.document.has_changes() {
             return Ok(());
         }
+        let pages = self.document.page_count()?;
         let bytes = self.document.save()?;
+        if !self.engine.opens(&bytes, self.password.as_deref(), pages) {
+            return Err(Error::SavedUnreadable);
+        }
         write(&bytes).map_err(Error::Write)?;
         let mut reopened = self.engine.open(&self.path)?;
         if let Some(password) = &self.password

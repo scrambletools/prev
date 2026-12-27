@@ -24,7 +24,7 @@ use super::event::{
 };
 use super::window::WinitWindow;
 use super::DEVICE_ID;
-use crate::dpi::{LogicalPosition, LogicalSize};
+use crate::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
 use crate::event::{
     DeviceEvent, ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, TouchPhase,
     WindowEvent,
@@ -691,8 +691,8 @@ declare_class!(
             let delta = {
                 let (x, y) = unsafe { (event.scrollingDeltaX(), event.scrollingDeltaY()) };
                 if unsafe { event.hasPreciseScrollingDeltas() } {
-                    let delta = LogicalPosition::new(x, y).to_physical(self.scale_factor());
-                    MouseScrollDelta::PixelDelta(delta)
+                    // prev: in points, as iced takes pixel deltas.
+                    MouseScrollDelta::PixelDelta(PhysicalPosition::new(x, y))
                 } else {
                     MouseScrollDelta::LineDelta(x as f32, y as f32)
                 }
@@ -738,11 +738,14 @@ declare_class!(
                 _ => return,
             };
 
+            let magnification = unsafe { event.magnification() };
             self.queue_event(WindowEvent::PinchGesture {
                 device_id: DEVICE_ID,
-                delta: unsafe { event.magnification() },
+                delta: magnification,
                 phase,
             });
+            // prev: iced drops the event above.
+            self.queue_pinch_as_command_scroll(magnification);
         }
 
         #[method(smartMagnifyWithEvent:)]
@@ -978,6 +981,33 @@ impl WinitView {
         if !self.ivars().modifiers.get().state().is_empty() {
             self.ivars().modifiers.set(Modifiers::default());
             self.queue_event(WindowEvent::ModifiersChanged(self.ivars().modifiers.get()));
+        }
+    }
+
+    /// prev: sends a pinch as the Command-scroll prev zooms with, 1.1 times for each 3 points.
+    fn queue_pinch_as_command_scroll(&self, magnification: f64) {
+        let factor = 1.0 + magnification;
+        if magnification == 0.0
+            || !factor.is_finite()
+            || factor <= 0.0
+            || !crate::platform::pinch::zooms()
+        {
+            return;
+        }
+        let pixels = 3.0 * factor.ln() / 1.1f64.ln();
+        let held = self.ivars().modifiers.get();
+        let changed = held.state() != ModifiersState::SUPER;
+        if changed {
+            let command = Modifiers::from(ModifiersState::SUPER);
+            self.queue_event(WindowEvent::ModifiersChanged(command));
+        }
+        self.queue_event(WindowEvent::MouseWheel {
+            device_id: DEVICE_ID,
+            delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, pixels)),
+            phase: TouchPhase::Moved,
+        });
+        if changed {
+            self.queue_event(WindowEvent::ModifiersChanged(held));
         }
     }
 

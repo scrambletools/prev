@@ -132,6 +132,10 @@ fn main() -> iced::Result {
         });
         let menu = sender.clone();
         prev::menu_macos::set_handler(move |action| send(&menu, External::Menu(action)));
+        let recent = sender.clone();
+        prev::recents_macos::set_handler(move |path| {
+            send(&recent, External::OpenPaths(vec![path]))
+        });
     }
 
     let omarchy_dir = omarchy::current_theme_dir();
