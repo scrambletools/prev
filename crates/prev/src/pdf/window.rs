@@ -27,6 +27,7 @@ use super::viewer::{PdfMessage, PdfViewer, Request, Zoom};
 mod drag_ui;
 mod markup_ui;
 mod pages_ui;
+mod results_ui;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::portal;
@@ -84,6 +85,7 @@ pub enum Sidebar {
     Contents,
     Notes,
     Bookmarks,
+    Search,
 }
 
 enum State {
@@ -106,6 +108,7 @@ pub enum Message {
     Viewer(PdfMessage),
     ShowSidebar(Option<Sidebar>),
     ThumbnailsScrolled(Viewport),
+    ResultsScrolled(Viewport),
     PageInputChanged(String),
     PageInputSubmitted,
     ModeSelected(ModeChoice),
@@ -242,6 +245,9 @@ pub struct PdfWindow {
     thumbnails_id: Id,
     /// Scroll offset and height of the thumbnail list.
     thumbnails_view: (f32, f32),
+    results_id: Id,
+    /// Scroll offset and height of the search results.
+    results_scroll: (f32, f32),
     page_input_id: Id,
     page_input: Option<String>,
     /// View mode and fit to restore after a slideshow.
@@ -341,6 +347,8 @@ impl PdfWindow {
             search_id: Id::unique(),
             thumbnails_id: Id::unique(),
             thumbnails_view: (0.0, 600.0),
+            results_id: Id::unique(),
+            results_scroll: (0.0, 600.0),
             page_input_id: Id::unique(),
             page_input: None,
             slideshow: None,
@@ -626,6 +634,8 @@ impl PdfWindow {
         if matches!(message, PdfMessage::Press { .. }) {
             self.pages_focus = false;
         }
+        let new_search = matches!(message, PdfMessage::SearchChanged(_));
+        let match_before = viewer.search.current;
         let page_before = viewer.current;
         let text_before = viewer.edit.text.is_some();
         let field_before = viewer.edit.field.as_ref().map(|field| field.field.id);
@@ -650,6 +660,7 @@ impl PdfWindow {
         } else {
             self.follow_thumbnail()
         };
+        let results = self.follow_results(new_search, match_before);
         Task::batch(
             std::iter::once(task)
                 .chain(
@@ -657,7 +668,7 @@ impl PdfWindow {
                         .into_iter()
                         .map(|request| self.perform_request(request)),
                 )
-                .chain(std::iter::once(follow)),
+                .chain([follow, results]),
         )
     }
 
@@ -827,13 +838,21 @@ impl PdfWindow {
             }
             Message::Viewer(message) => self.viewer_update(message),
             Message::ShowSidebar(sidebar) => {
+                if sidebar != self.sidebar {
+                    self.results_scroll.0 = 0.0;
+                }
                 self.sidebar = sidebar;
                 self.thumbnails_view = (0.0, self.thumbnails_view.1);
                 Task::batch([
                     self.thumbnails_for(0.0, 1000.0),
                     self.follow_thumbnail(),
                     self.load_notes(),
+                    self.show_current_result(),
                 ])
+            }
+            Message::ResultsScrolled(viewport) => {
+                self.results_scroll = (viewport.absolute_offset().y, viewport.bounds().height);
+                Task::none()
             }
             Message::ThumbnailsScrolled(viewport) => {
                 let offset = viewport.absolute_offset().y;
@@ -1156,6 +1175,7 @@ impl PdfWindow {
             Action::Thumbnails => self.update(Message::ShowSidebar(Some(Sidebar::Thumbnails))),
             Action::Contents => self.update(Message::ShowSidebar(Some(Sidebar::Contents))),
             Action::BookmarksSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Bookmarks))),
+            Action::SearchResults => self.update(Message::ShowSidebar(Some(Sidebar::Search))),
             Action::NotesSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Notes))),
             Action::ShowMarkup => self.update(Message::ToggleMarkupBar),
             Action::Undo if viewer.edit.history.can_undo() && viewer.edit.text.is_none() => {
@@ -2033,6 +2053,11 @@ impl PdfWindow {
                 Icon::Bookmarks,
                 Sidebar::Bookmarks,
             ),
+            tab(
+                crate::i18n::lasting(crate::fl!("pdf-tab-search")),
+                Icon::Search,
+                Sidebar::Search,
+            ),
         ]);
         let list: Element<'a, Message> = match sidebar {
             Sidebar::Thumbnails => {
@@ -2079,6 +2104,7 @@ impl PdfWindow {
                 crate::fl!("pdf-no-outline-detail"),
             ),
             Sidebar::Notes => self.notes_view(viewer),
+            Sidebar::Search => self.results_view(viewer),
             Sidebar::Bookmarks if self.bookmarks.is_empty() => component::empty_state(
                 Icon::Bookmarks,
                 crate::fl!("pdf-no-bookmarks"),

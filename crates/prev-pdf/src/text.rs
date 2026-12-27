@@ -19,6 +19,18 @@ pub struct TextChar {
     pub quad: Quad,
 }
 
+/// Found text with some of the words around it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Snippet {
+    pub before: String,
+    pub found: String,
+    pub after: String,
+}
+
+/// How much a snippet holds, in columns; East Asian characters take two.
+const SNIPPET_COLUMNS: usize = 50;
+const COLUMNS_BEFORE: usize = 18;
+
 /// A position between characters: before `chars[offset]` of `lines[line]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Caret {
@@ -40,6 +52,50 @@ impl Selection {
 }
 
 impl TextLayout {
+    /// The text under `quad`, a search match, with what is around it.
+    pub fn snippet(&self, quad: &Quad) -> Snippet {
+        let area = quad.bounds();
+        let inside = |char: &TextChar| area.contains(char.quad.bounds().center());
+        let place = self.lines.iter().enumerate().find_map(|(index, line)| {
+            if line.bounds.y1 < area.y0 || line.bounds.y0 > area.y1 {
+                return None;
+            }
+            let start = line.chars.iter().position(inside)?;
+            let end = line.chars.iter().rposition(inside)? + 1;
+            Some((index, start, end))
+        });
+        let Some((index, start, end)) = place else {
+            return Snippet::default();
+        };
+        let line = &self.lines[index];
+        let text = |chars: &[TextChar]| -> String { chars.iter().map(|c| c.character).collect() };
+        let mut before = text(&line.chars[..start]);
+        let mut after = text(&line.chars[end..]);
+        if let Some(previous) = index.checked_sub(1).map(|index| &self.lines[index])
+            && previous.continues_to(line)
+        {
+            before = format!("{}{}{before}", text(&previous.chars), previous.gap());
+        }
+        if let Some(next) = self.lines.get(index + 1)
+            && line.continues_to(next)
+        {
+            after.push_str(line.gap());
+            after.push_str(&text(&next.chars));
+        }
+        let found = shortened(
+            squeezed(&text(&line.chars[start..end])).trim(),
+            SNIPPET_COLUMNS,
+        );
+        let before = shortened_start(squeezed(&before).trim_start(), COLUMNS_BEFORE);
+        let left = SNIPPET_COLUMNS.saturating_sub(columns(&found) + columns(&before));
+        let after = shortened(squeezed(&after).trim_end(), left);
+        Snippet {
+            before,
+            found,
+            after,
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.lines.iter().all(|line| line.chars.is_empty())
     }
@@ -220,6 +276,116 @@ impl TextLayout {
     }
 }
 
+impl TextLine {
+    /// Whether `next` reads on from this line, as in a paragraph.
+    fn continues_to(&self, next: &TextLine) -> bool {
+        let (above, below) = (&self.bounds, &next.bounds);
+        let gap = below.y0 - above.y1;
+        let height = above.height().max(below.height());
+        let overlap = above.x1.min(below.x1) - above.x0.max(below.x0);
+        below.y0 > above.y0 && gap < height * 0.8 && overlap > 0.0
+    }
+
+    /// What goes between this line and the next when they are read as one.
+    fn gap(&self) -> &'static str {
+        match self.chars.last() {
+            Some(last) if last.character == '-' || column_width(last.character) == 2 => "",
+            _ => " ",
+        }
+    }
+}
+
+/// `text` with every run of spaces and control characters as one space.
+fn squeezed(text: &str) -> String {
+    let mut squeezed = String::with_capacity(text.len());
+    for character in text.chars() {
+        if !character.is_whitespace() && !character.is_control() {
+            squeezed.push(character);
+        } else if !squeezed.ends_with(' ') {
+            squeezed.push(' ');
+        }
+    }
+    squeezed
+}
+
+fn column_width(character: char) -> usize {
+    let wide = matches!(character, '\u{1100}'..='\u{115F}' | '\u{2E80}'..='\u{A4CF}'
+        | '\u{AC00}'..='\u{D7A3}' | '\u{F900}'..='\u{FAFF}' | '\u{FE30}'..='\u{FE6F}'
+        | '\u{FF00}'..='\u{FF60}' | '\u{20000}'..='\u{3FFFD}');
+    if wide { 2 } else { 1 }
+}
+
+fn columns(text: &str) -> usize {
+    text.chars().map(column_width).sum()
+}
+
+/// How many of `characters` fit in `limit` columns.
+fn fitting(characters: impl Iterator<Item = char>, limit: usize) -> usize {
+    characters
+        .scan(0, |used, character| {
+            *used += column_width(character);
+            Some(*used)
+        })
+        .take_while(|used| *used <= limit)
+        .count()
+}
+
+/// The start of `text` in `limit` columns, cut after a word if it has to be.
+fn shortened(text: &str, limit: usize) -> String {
+    let count = fitting(text.chars(), limit);
+    if count == text.chars().count() {
+        return text.to_owned();
+    }
+    let start: String = text.chars().take(count).collect();
+    let ends_word = text.chars().nth(count) == Some(' ');
+    let cut = match start.rfind(' ') {
+        Some(space) if !ends_word && space > 0 => &start[..space],
+        _ => &start,
+    };
+    format!("{}…", cut.trim_end())
+}
+
+/// The end of `text` in `limit` columns, cut before a word if it has to be.
+fn shortened_start(text: &str, limit: usize) -> String {
+    let count = fitting(text.chars().rev(), limit);
+    let skipped = text.chars().count() - count;
+    if skipped == 0 {
+        return text.to_owned();
+    }
+    let end: String = text.chars().skip(skipped).collect();
+    let starts_word = text.chars().nth(skipped - 1) == Some(' ');
+    let cut = match end.trim_end().find(' ') {
+        Some(space) if !starts_word => &end[space + 1..],
+        _ => &end,
+    };
+    format!("…{}", cut.trim_start())
+}
+
+/// Joins the boxes of right to left matches, which MuPDF gives one per letter, `letters` to a match.
+pub(crate) fn whole_matches(boxes: Vec<Quad>, letters: usize) -> Vec<Quad> {
+    let mut matches: Vec<Quad> = Vec::new();
+    let mut joined = 1;
+    for quad in boxes {
+        let next = quad.bounds();
+        if let Some(last) = matches.last_mut() {
+            let whole = last.bounds();
+            let near = whole.height() * 0.2;
+            if joined < letters
+                && (whole.x0 - next.x1).abs() <= near
+                && (whole.y0 - next.y0).abs() <= near
+                && (whole.y1 - next.y1).abs() <= near
+            {
+                *last = whole.union(&next).into();
+                joined += 1;
+                continue;
+            }
+        }
+        matches.push(quad);
+        joined = 1;
+    }
+    matches
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +472,75 @@ mod tests {
         );
         let line = text.select_line(Point::new(5.0, 5.0)).unwrap();
         assert_eq!(text.text(line), "one two, three");
+    }
+
+    fn snippet(lines: &[&str], line: usize, word: &str) -> [String; 3] {
+        let start = lines[line].find(word).unwrap();
+        let column = lines[line][..start].chars().count() as f32 * 10.0;
+        let width = word.chars().count() as f32 * 10.0;
+        let top = line as f32 * 20.0;
+        let quad = Rect::new(column, top, column + width, top + 12.0).into();
+        let Snippet {
+            before,
+            found,
+            after,
+        } = layout(lines).snippet(&quad);
+        [before, found, after]
+    }
+
+    #[test]
+    fn a_snippet_reads_on_across_lines() {
+        assert_eq!(
+            snippet(&["The river rose", "all night  long."], 1, "night"),
+            ["…river rose all ", "night", " long."]
+        );
+        assert_eq!(
+            snippet(&["A well-", "known river", "rose"], 1, "river"),
+            ["A well-known ", "river", " rose"]
+        );
+        let mut apart = layout(&["Heading", "", "", "Body"]);
+        apart.lines.drain(1..3);
+        let body = apart.snippet(&Rect::new(0.0, 60.0, 40.0, 72.0).into());
+        assert_eq!((body.before.as_str(), body.found.as_str()), ("", "Body"));
+    }
+
+    #[test]
+    fn right_to_left_matches_are_whole() {
+        let letter = |x: f32, y: f32| Quad::from(Rect::new(x, y, x + 10.0, y + 12.0));
+        let bounds = |quads: Vec<Quad>, letters| -> Vec<Rect> {
+            let whole = whole_matches(quads, letters);
+            whole.iter().map(Quad::bounds).collect()
+        };
+        let twice = vec![
+            letter(90.0, 0.0),
+            letter(80.0, 0.0),
+            letter(70.0, 0.0),
+            letter(60.0, 0.0),
+        ];
+        assert_eq!(
+            bounds(twice, 2),
+            [
+                Rect::new(80.0, 0.0, 100.0, 12.0),
+                Rect::new(60.0, 0.0, 80.0, 12.0)
+            ]
+        );
+        let left_to_right = vec![letter(0.0, 0.0), letter(10.0, 0.0), letter(0.0, 20.0)];
+        assert_eq!(bounds(left_to_right, 5).len(), 3);
+    }
+
+    #[test]
+    fn a_snippet_is_cut_between_words() {
+        let line = "one two three four five six seven eight nine ten eleven twelve thirteen \
+                    fourteen fifteen";
+        let [before, found, after] = snippet(&[line], 0, "seven");
+        assert_eq!(before, "…four five six ");
+        assert_eq!(found, "seven");
+        assert_eq!(after, " eight nine ten eleven twelve…");
+        let wide = "漢".repeat(100);
+        let [_, found, _] = snippet(&[&wide], 0, &wide);
+        assert_eq!(found.chars().count(), SNIPPET_COLUMNS / 2 + 1);
+        let nowhere = Rect::new(900.0, 900.0, 910.0, 910.0).into();
+        assert_eq!(layout(&["text"]).snippet(&nowhere), Snippet::default());
     }
 
     #[test]

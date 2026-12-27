@@ -39,7 +39,8 @@ For a walkthrough of every feature with more screenshots, see
   - Password protected documents.
 - **Sidebar:** page thumbnails, table of contents and bookmarks, resizable
   by dragging its edge.
-- **Search** with every match highlighted and next/previous navigation.
+- **Search** with every match highlighted, next/previous navigation, and
+  a sidebar list of the matches by page, each with the words around it.
 - **PDF markup,** as in Preview's markup toolbar:
   - Highlight, underline and strikethrough text, in five colors.
   - Sketch (strokes become rectangles, ovals and lines when they look like
@@ -470,7 +471,7 @@ lists each shortcut too.
 | Zoom in, out, actual size, fit | Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+9 |
 | Go to page | Ctrl+Alt+G |
 | Bookmark page | Ctrl+D |
-| Sidebar: hide, thumbnails, contents, highlights and notes, bookmarks | Ctrl+Alt+1, 2, 3, 4, 5 |
+| Sidebar: hide, thumbnails, contents, highlights and notes, bookmarks, search results | Ctrl+Alt+1, 2, 3, 4, 5, 6 |
 | Show markup toolbar (PDFs and images) | Ctrl+Shift+A |
 | Delete the selected annotation or pages | Delete |
 | Paste an image or text from the clipboard | Ctrl+V |
@@ -518,8 +519,8 @@ character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
 open, close-window, quit, settings, print, full-screen, slideshow,
 copy, paste, select-all, find, find-next, find-previous, zoom-in,
 zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
-notes, bookmarks, markup, bookmark, go-to-page, rotate-left,
-rotate-right, crop, undo, redo, adjust-color, inspector, export,
+notes, bookmarks, search-results, markup, bookmark, go-to-page,
+rotate-left, rotate-right, crop, undo, redo, adjust-color, inspector, export,
 next-page, previous-page, first-page, last-page.
 
 Menus on macOS and the hints prev shows name the shortcuts in effect.

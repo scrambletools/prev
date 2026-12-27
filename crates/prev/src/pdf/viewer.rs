@@ -9,7 +9,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use prev_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
-use prev_pdf::text::{Selection, TextLayout};
+use prev_pdf::text::{Selection, Snippet, TextLayout};
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ticket};
 
 use super::layout::{self, Area, Fit, Layout, ViewMode};
@@ -165,6 +165,7 @@ pub enum PdfMessage {
     SearchChanged(String),
     SearchEvent(u64, SearchEvent),
     NextMatch,
+    ShowMatch(usize),
     PreviousMatch,
     /// A result about pages, from before or after the page numbers last
     /// changed; stale ones are dropped.
@@ -194,13 +195,20 @@ pub enum Request {
     DragOut(editing::Outgoing),
 }
 
+#[derive(Debug)]
+pub struct Match {
+    pub page: usize,
+    quad: Quad,
+    pub snippet: Snippet,
+}
+
 #[derive(Debug, Default)]
 pub struct SearchState {
     pub query: String,
     generation: u64,
     ticket: Option<Ticket>,
     /// Matches in document order.
-    pub matches: Vec<(usize, Quad)>,
+    pub matches: Vec<Match>,
     pub current: Option<usize>,
     pub searched: usize,
     pub finished: bool,
@@ -678,6 +686,12 @@ impl PdfViewer {
                 Task::none()
             }
             PdfMessage::NextMatch => self.step_match(1),
+            PdfMessage::ShowMatch(index) => {
+                if index < self.search.matches.len() {
+                    self.select_match(index);
+                }
+                self.schedule()
+            }
             PdfMessage::PreviousMatch => self.step_match(-1),
             PdfMessage::Fresh(epoch, message) if epoch == self.epoch => self.update(*message),
             PdfMessage::Fresh(..) => Task::none(),
@@ -1332,11 +1346,14 @@ impl PdfViewer {
             return;
         }
         match event {
-            SearchEvent::Matches { page, quads } => {
+            SearchEvent::Matches { page, matches } => {
                 let first_match = self.search.matches.is_empty();
-                self.search
-                    .matches
-                    .extend(quads.into_iter().map(|quad| (page, quad)));
+                let matches = matches.into_iter().map(|(quad, snippet)| Match {
+                    page,
+                    quad,
+                    snippet,
+                });
+                self.search.matches.extend(matches);
                 if first_match {
                     self.select_match(0);
                 }
@@ -1361,7 +1378,7 @@ impl PdfViewer {
 
     fn select_match(&mut self, index: usize) {
         self.search.current = Some(index);
-        let (page, quad) = self.search.matches[index];
+        let Match { page, quad, .. } = self.search.matches[index];
         if self.mode != ViewMode::Continuous && self.current != page {
             self.current = page;
             self.relayout();
@@ -1385,8 +1402,8 @@ impl PdfViewer {
             .matches
             .iter()
             .enumerate()
-            .filter(move |(_, (match_page, _))| *match_page == page)
-            .map(|(index, (_, quad))| (quad.bounds(), self.search.current == Some(index)))
+            .filter(move |(_, found)| found.page == page)
+            .map(|(index, found)| (found.quad.bounds(), self.search.current == Some(index)))
     }
 }
 

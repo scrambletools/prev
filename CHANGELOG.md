@@ -7,6 +7,8 @@ All notable changes to prev. Versions follow
 
 ### Added
 
+- Search results in the PDF sidebar: every match by page, with the words
+  around it. Click one to go to it. Ctrl+Alt+6 opens the list.
 - On macOS, pinching on a trackpad zooms PDFs and images about the
   pointer.
 - On macOS, File > Open Recent and the Dock icon's menu list the files
@@ -33,6 +35,8 @@ All notable changes to prev. Versions follow
   until they are edited and saved again.
 - Saving a PDF checks that the new file opens and has all its pages
   before it replaces the old one. The check came after.
+- Searching right to left text counts and steps through whole matches.
+  Each letter counted as one.
 - Remove Location Info also clears the location from a TIFF's XMP data.
 - Dragging a zoomed-in image no longer makes it jump, and a drag moves
   an image or page by the whole distance. The distance to the first

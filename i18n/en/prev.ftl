@@ -285,6 +285,9 @@ pdf-tab-pages = Pages
 pdf-tab-contents = Contents
 pdf-tab-notes = Highlights and notes
 pdf-tab-bookmarks = Bookmarks
+pdf-tab-search = Search results
+# Shown there before anything is searched for.
+pdf-search-results-hint = Search the document to see every match here.
 pdf-no-outline = No table of contents
 pdf-no-outline-detail = This document has no outline.
 pdf-no-bookmarks = No bookmarks
@@ -945,6 +948,7 @@ menu-thumbnails = Thumbnails
 menu-contents = Table of Contents
 menu-notes = Highlights and Notes
 menu-bookmarks = Bookmarks
+menu-search-results = Search Results
 menu-zoom-in = Zoom In
 menu-zoom-out = Zoom Out
 menu-actual-size = Actual Size

@@ -18,7 +18,7 @@ use crate::engine::{
     PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
-use crate::text::TextLayout;
+use crate::text::{Snippet, TextLayout};
 
 const DISPLAY_CACHE_PAGES: usize = 48;
 
@@ -193,7 +193,7 @@ pub enum SearchEvent {
     /// Matches on one page; pages without matches are skipped.
     Matches {
         page: usize,
-        quads: Vec<Quad>,
+        matches: Vec<(Quad, Snippet)>,
     },
     /// Pages searched so far, out of the total.
     Progress {
@@ -790,6 +790,19 @@ impl DocumentThread {
         }
     }
 
+    fn page_matches(&mut self, page: usize, needle: &str) -> Result<Vec<(Quad, Snippet)>> {
+        let display = self.display(page)?;
+        let quads = display.search(needle)?;
+        if quads.is_empty() {
+            return Ok(Vec::new());
+        }
+        let text = display.text().unwrap_or_default();
+        Ok(quads
+            .into_iter()
+            .map(|quad| (quad, text.snippet(&quad)))
+            .collect())
+    }
+
     fn search_next_page(&mut self) {
         let Some(mut search) = self.search.take() else {
             return;
@@ -803,14 +816,11 @@ impl DocumentThread {
         }
         let page = search.next_page;
         search.next_page += 1;
-        let quads = self
-            .display(page)
-            .and_then(|display| display.search(&search.needle))
-            .unwrap_or_default();
-        if !quads.is_empty() {
+        let matches = self.page_matches(page, &search.needle).unwrap_or_default();
+        if !matches.is_empty() {
             let _ = search
                 .events
-                .unbounded_send(SearchEvent::Matches { page, quads });
+                .unbounded_send(SearchEvent::Matches { page, matches });
         }
         let _ = search.events.unbounded_send(SearchEvent::Progress {
             searched: search.next_page,

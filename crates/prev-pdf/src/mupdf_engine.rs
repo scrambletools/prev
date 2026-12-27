@@ -16,7 +16,7 @@ use crate::engine::{
     OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
-use crate::text::{TextChar, TextLayout, TextLine};
+use crate::text::{TextChar, TextLayout, TextLine, whole_matches};
 use crate::{mupdf_annotations, mupdf_pages};
 
 const MAX_SEARCH_HITS: u32 = 10_000;
@@ -515,10 +515,11 @@ impl PageDisplay for MupdfPage {
             .list
             .search(needle, MAX_SEARCH_HITS)
             .map_err(engine_error)?;
-        Ok(hits
+        let boxes = hits
             .iter()
             .map(|quad| offset_quad(quad.clone(), &self.bounds))
-            .collect())
+            .collect();
+        Ok(whole_matches(boxes, needle.trim().chars().count()))
     }
 }
 

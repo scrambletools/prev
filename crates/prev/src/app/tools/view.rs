@@ -68,7 +68,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "show_panel",
             "Show a panel",
             Kind::View,
-            "Opens a panel. PDF: thumbnails, contents, notes and bookmarks in the sidebar, \
+            "Opens a panel. PDF: thumbnails, contents, notes, bookmarks and search_results in the sidebar, \
              inspector, markup_bar, and search, which can take a query. Image: images in the \
              sidebar, adjust_color, adjust_size, inspector, and markup_bar, which the markup \
              tools open by themselves. Markdown: inspector, and search with a query.",
@@ -187,6 +187,7 @@ enum PanelName {
     Contents,
     Notes,
     Bookmarks,
+    SearchResults,
     Sidebar,
     Images,
     Inspector,
@@ -239,6 +240,7 @@ impl PanelName {
             PanelName::Contents => "contents",
             PanelName::Notes => "notes",
             PanelName::Bookmarks => "bookmarks",
+            PanelName::SearchResults => "search_results",
             PanelName::Sidebar => "sidebar",
             PanelName::Images => "images",
             PanelName::Inspector => "inspector",
@@ -666,6 +668,7 @@ fn set_panel(
                     PanelName::Contents => Some(Sidebar::Contents),
                     PanelName::Notes => Some(Sidebar::Notes),
                     PanelName::Bookmarks => Some(Sidebar::Bookmarks),
+                    PanelName::SearchResults => Some(Sidebar::Search),
                     PanelName::Sidebar => sidebar.or(Some(Sidebar::Thumbnails)),
                     _ => None,
                 };
