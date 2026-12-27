@@ -239,20 +239,22 @@ impl PdfViewer {
         entry: Option<Entry>,
         select: Option<Vec<usize>>,
     ) -> Task<PdfMessage> {
+        let erased = self.finish_erasing();
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,
             entry,
             select,
         };
-        Task::perform(receiver, move |result| {
+        let changed = Task::perform(receiver, move |result| {
             let result = match result {
                 Ok(Ok(restructured)) => Ok(restructured),
                 Ok(Err(error)) => Err(error.describe()),
                 Err(_) => Err(crate::fl!("pdf-document-closed")),
             };
             PdfMessage::Restructured(sent.clone(), result)
-        })
+        });
+        Task::batch([erased, changed])
     }
 
     pub(super) fn restructured(
@@ -417,6 +419,7 @@ impl PdfViewer {
         self.edit.selected = None;
         self.edit.area = None;
         self.edit.drag = None;
+        self.edit.erasing.clear();
         self.edit.lift = None;
         self.edit.forget_kept_lift();
         self.edit.text = None;

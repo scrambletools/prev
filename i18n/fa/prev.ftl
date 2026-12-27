@@ -48,6 +48,9 @@ markup-tool-select = انتخاب
 markup-tool-area = انتخاب مستطیلی
 markup-tool-sketch = طراحی آزاد
 markup-tool-draw = ترسیم
+markup-tool-eraser = پاک‌کن
+markup-eraser-circle = پاک‌کن دایره‌ای
+markup-eraser-stroke = پاک‌کن خط
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
 # The button that opens the menu of highlight, underline and strikethrough.

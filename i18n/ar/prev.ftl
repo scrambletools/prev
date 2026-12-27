@@ -48,6 +48,9 @@ markup-tool-select = تحديد
 markup-tool-area = تحديد مستطيل
 markup-tool-sketch = تخطيط
 markup-tool-draw = رسم
+markup-tool-eraser = ممحاة
+markup-eraser-circle = ممحاة دائرية
+markup-eraser-stroke = ممحاة الخطوط
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
 # The button that opens the menu of highlight, underline and strikethrough.

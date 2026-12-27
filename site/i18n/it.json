@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Seleziona</strong> sposta, ridimensiona e cambia lo stile delle annotazioni; Delete elimina quella selezionata.",
  "7173a9331f33": "<strong>Selezione rettangolare</strong> sceglie un’area da copiare come immagine, o a cui ritagliare la pagina (Ctrl+K).",
  "d49141919eed": "<strong>Schizzo</strong> trasforma i tratti che somigliano a un rettangolo, un ovale o una linea in quella forma; <strong>Disegna</strong> li lascia come li hai tracciati.",
+ "86c4874c4cc6": "<strong>Gomma</strong>: la gomma circolare cancella l’inchiostro che ha sotto, in quattro dimensioni, e la gomma per tratti elimina per intero ogni tratto di penna che tocca. Forme, testo ed evidenziazioni restano.",
  "b8a5dc9e4e1a": "<strong>Forme</strong>: rettangolo, rettangolo arrotondato, ovale, linea, freccia, stella, poligono, fumetto, una lente che ingrandisce la pagina sottostante e una maschera che scurisce tutto tranne un foro.",
  "499581862a15": "<strong>Casella di testo</strong> e <strong>Nota</strong>, con font, dimensioni, colori e allineamento. Mentre scrivi in una casella di testo, una barra sopra di essa mette il testo selezionato in grassetto (Ctrl+B), in corsivo (Ctrl+I) o in un altro colore.",
  "3d014d05326a": "<strong>Evidenzia</strong>, sottolineatura e barrato sul testo selezionato, in cinque colori.",

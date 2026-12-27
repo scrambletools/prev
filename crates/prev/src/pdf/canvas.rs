@@ -15,7 +15,7 @@ use iced::{
 };
 
 use super::layout::{Area, visible_tiles};
-use super::markup::{self, Handle, Tool};
+use super::markup::{self, Eraser, Handle, Tool};
 use super::overlay::{self, Mapping};
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
 use prev_pdf::annotation::{FieldKind, Kind};
@@ -97,6 +97,8 @@ impl<Message> PageCanvas<'_, Message> {
         match viewer.edit.tool {
             Tool::Select => {}
             Tool::Highlight(_) => return Some(mouse::Interaction::Text),
+            // The circle is drawn in place of the pointer.
+            Tool::Eraser(Eraser::Circle) => return Some(mouse::Interaction::Hidden),
             Tool::Area => {
                 let handle = viewer
                     .dragged_handle()
@@ -214,6 +216,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 state.pointer = None;
             }
             _ => {}
+        }
+        // The circle eraser is drawn where the pointer is.
+        if self.viewer.eraser_radius().is_some()
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)
+            )
+        {
+            shell.request_redraw();
         }
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
@@ -356,7 +367,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         theme: &Theme,
         _style: &renderer::Style,
         layout: Layout<'_>,
-        _cursor: Cursor,
+        cursor: Cursor,
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
@@ -672,6 +683,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 accent,
                 handles,
                 viewer.device_scale,
+            );
+        }
+        if let Some(radius) = viewer.eraser_radius()
+            && !(viewer.panning() || viewer.command())
+            && let Some(position) = cursor.position_over(*viewport)
+        {
+            overlay::eraser(
+                &mut frame,
+                iced::Point::new(position.x - viewport.x, position.y - viewport.y),
+                radius * points_to_pixels,
+                viewer.is_erasing(),
+                accent,
             );
         }
         let geometry = frame.into_geometry();

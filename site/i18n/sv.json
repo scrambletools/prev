@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Välj</strong> flyttar, ändrar storlek på och ändrar stil för annoteringar; Delete tar bort den markerade.",
  "7173a9331f33": "<strong>Rektangulär markering</strong> väljer ett område att kopiera som bild, eller att beskära sidan till (Ctrl+K).",
  "d49141919eed": "<strong>Skiss</strong> gör streck som liknar en rektangel, ellips eller linje till den formen; <strong>Rita</strong> behåller dem som de ritades.",
+ "86c4874c4cc6": "<strong>Suddgummi</strong>: det runda suddgummit suddar bläcket under det, i fyra storlekar, och strecksuddgummit tar bort varje pennstreck det rör vid i sin helhet. Former, text och överstrykningar blir kvar.",
  "b8a5dc9e4e1a": "<strong>Former</strong>: rektangel, rundad rektangel, ellips, linje, pil, stjärna, månghörning, pratbubbla, en lupp som förstorar sidan under den och en mask som tonar ned allt utom ett hål.",
  "499581862a15": "<strong>Textruta</strong> och <strong>Anteckning</strong>, med typsnitt, storlekar, färger och justering. Medan du skriver i en textruta gör ett verktygsfält ovanför rutan den markerade texten fet (Ctrl+B), kursiv (Ctrl+I) eller ger den en annan färg.",
  "3d014d05326a": "<strong>Överstrykning</strong>, understrykning och genomstrykning av markerad text, i fem färger.",

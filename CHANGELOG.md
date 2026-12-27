@@ -17,6 +17,10 @@ All notable changes to prev. Versions follow
   page or search match, Alt+Left returns to where you were and Alt+Right
   goes forward again (⌘[ and ⌘] on macOS). A mouse's back and forward
   buttons do the same, and the toolbar has buttons when there is room.
+- Two erasers for drawn ink in the markup toolbar, on PDFs and images. The
+  circle eraser rubs out the ink under it, splitting strokes, in four
+  sizes; the stroke eraser takes away each stroke it touches. A swipe is
+  one step of Undo.
 - On macOS, pinching on a trackpad zooms PDFs and images about the
   pointer.
 - On macOS, File > Open Recent and the Dock icon's menu list the files
@@ -60,7 +64,8 @@ All notable changes to prev. Versions follow
 
 [AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
 scrolling and recent files changes. The form, photo and saving fixes
-follow ones they made in [Cove](https://github.com/AOE-234/cove).
+follow ones they made in [Cove](https://github.com/AOE-234/cove), and
+the erasers are adapted from Cove's.
 
 ## [2.5.0] - 2026-12-14
 

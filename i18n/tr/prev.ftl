@@ -48,6 +48,9 @@ markup-tool-select = Seç
 markup-tool-area = Dikdörtgen seçim
 markup-tool-sketch = Karalama
 markup-tool-draw = Çiz
+markup-tool-eraser = Silgi
+markup-eraser-circle = Yuvarlak Silgi
+markup-eraser-stroke = Çizgi Silgisi
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
 # The button that opens the menu of highlight, underline and strikethrough.

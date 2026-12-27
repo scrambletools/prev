@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Seleccionar</strong> mueve, redimensiona y cambia el estilo de las anotaciones; Delete (Supr) elimina la seleccionada.",
  "7173a9331f33": "<strong>Selección rectangular</strong> elige un área para copiarla como imagen o para recortar la página a ella (Ctrl+K).",
  "d49141919eed": "<strong>Boceto</strong> convierte los trazos que parecen un rectángulo, un óvalo o una línea en esa forma; <strong>Dibujar</strong> los deja tal como los dibujaste.",
+ "86c4874c4cc6": "<strong>Borrador</strong>: el borrador circular borra la tinta que tiene debajo, en cuatro tamaños, y el borrador de trazos quita entero cada trazo que toca. Las formas, el texto y los resaltados se quedan.",
  "b8a5dc9e4e1a": "<strong>Formas</strong>: rectángulo, rectángulo redondeado, óvalo, línea, flecha, estrella, polígono, bocadillo, una lupa que amplía la página que tiene debajo y una máscara que oscurece todo salvo un hueco.",
  "3d014d05326a": "<strong>Resaltar</strong>, subrayar y tachar el texto seleccionado, en cinco colores.",
  "4a0cff4fe457": "<strong>Firmar</strong> y <strong>Censurar</strong>, que se describen más abajo.",
