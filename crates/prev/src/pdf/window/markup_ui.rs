@@ -17,8 +17,9 @@ use super::{Bar, Message, PdfWindow, Sidebar, State};
 use crate::dialog;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
+use crate::pdf::eraser;
 use crate::pdf::layout;
-use crate::pdf::markup::{Shape, Tool};
+use crate::pdf::markup::{Eraser, Shape, Tool};
 use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
@@ -37,6 +38,7 @@ pub enum Menu {
     Pages,
     Export,
     Shapes,
+    Eraser,
     Highlight,
     Signatures,
     LineStyle,
@@ -154,6 +156,13 @@ fn markup_label(style: TextMarkup) -> (String, Icon) {
         TextMarkup::Squiggly => crate::fl!("markup-style-squiggly"),
     };
     (label, markup_icon(style))
+}
+
+fn eraser_icon(eraser: Eraser) -> Icon {
+    match eraser {
+        Eraser::Circle => Icon::RadioButtonUnchecked,
+        Eraser::Stroke => Icon::FormatClear,
+    }
 }
 
 fn markup_icon(style: TextMarkup) -> Icon {
@@ -630,6 +639,37 @@ impl PdfWindow {
                 .checked(shape_tool == Some(*shape))
             })
             .collect();
+        let eraser_tool = match tool {
+            Tool::Eraser(eraser) => Some(eraser),
+            _ => None,
+        };
+        let mut erasers: Vec<Entry<Message>> = [
+            (Eraser::Circle, crate::fl!("markup-eraser-circle")),
+            (Eraser::Stroke, crate::fl!("markup-eraser-stroke")),
+        ]
+        .into_iter()
+        .map(|(eraser, label)| {
+            Entry::item(label, edit(EditMessage::SetTool(Tool::Eraser(eraser))))
+                .icon(eraser_icon(eraser))
+                .checked(eraser_tool == Some(eraser))
+        })
+        .collect();
+        // The circle's size; choosing one chooses the circle.
+        erasers.push(Entry::heading(crate::fl!("markup-menu-size")));
+        erasers.push(
+            Entry::segments(
+                eraser::SIZES
+                    .iter()
+                    .map(|size| Segment {
+                        icon: None,
+                        label: format!("{size}"),
+                        selected: viewer.edit.eraser_size == *size,
+                        message: edit(EditMessage::EraserSize(*size)),
+                    })
+                    .collect(),
+            )
+            .keep_open(),
+        );
         let highlight_tool = match tool {
             Tool::Highlight(style) => Some(style),
             _ => None,
@@ -797,6 +837,13 @@ impl PdfWindow {
                 Tool::Sketch,
             ),
             tool_button(Icon::Draw, crate::fl!("markup-tool-draw"), Tool::Draw),
+            menu_button(
+                eraser_icon(eraser_tool.unwrap_or(Eraser::Circle)),
+                crate::fl!("markup-tool-eraser"),
+                Menu::Eraser,
+                eraser_tool.is_some(),
+                erasers,
+            ),
             menu_button(
                 shape_tool.map_or(Icon::Shapes, shape_icon),
                 crate::fl!("markup-tool-shapes"),

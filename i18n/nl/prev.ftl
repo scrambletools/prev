@@ -48,6 +48,9 @@ markup-tool-select = Selecteren
 markup-tool-area = Rechthoekige selectie
 markup-tool-sketch = Schetsen
 markup-tool-draw = Tekenen
+markup-tool-eraser = Gum
+markup-eraser-circle = Ronde gum
+markup-eraser-stroke = Streekgum
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
 # The button that opens the menu of highlight, underline and strikethrough.

@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Selecionar</strong> move, redimensiona e altera o estilo das anotações; Delete elimina a selecionada.",
  "7173a9331f33": "<strong>Seleção retangular</strong> escolhe uma área para copiar como imagem ou para recortar a página por ela (Ctrl+K).",
  "d49141919eed": "<strong>Esboço</strong> transforma os traços que parecem um retângulo, uma oval ou uma linha nessa forma; <strong>Desenhar</strong> mantém-nos tal como foram desenhados.",
+ "86c4874c4cc6": "<strong>Borracha</strong>: a borracha circular apaga a tinta que está por baixo dela, em quatro tamanhos, e a borracha de traços remove por inteiro cada traço de caneta em que toca. As formas, o texto e os realces mantêm-se.",
  "b8a5dc9e4e1a": "<strong>Formas</strong>: retângulo, retângulo arredondado, oval, linha, seta, estrela, polígono, balão de fala, uma lupa que amplia a página por baixo e uma máscara que escurece tudo menos uma abertura.",
  "3d014d05326a": "<strong>Realçar</strong>, sublinhar e riscar o texto selecionado, em cinco cores.",
  "4a0cff4fe457": "<strong>Assinar</strong> e <strong>Rasurar</strong>, descritos mais abaixo.",

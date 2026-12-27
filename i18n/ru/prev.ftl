@@ -48,6 +48,9 @@ markup-tool-select = Выделение
 markup-tool-area = Прямоугольное выделение
 markup-tool-sketch = Набросок
 markup-tool-draw = Рисование
+markup-tool-eraser = Ластик
+markup-eraser-circle = Круглый ластик
+markup-eraser-stroke = Ластик для штрихов
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
 # The button that opens the menu of highlight, underline and strikethrough.

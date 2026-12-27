@@ -48,6 +48,9 @@ markup-tool-select = 選取
 markup-tool-area = 矩形選取
 markup-tool-sketch = 素描
 markup-tool-draw = 繪圖
+markup-tool-eraser = 橡皮擦
+markup-eraser-circle = 圓形橡皮擦
+markup-eraser-stroke = 筆畫橡皮擦
 markup-tool-shapes = 形狀
 markup-tool-text-box = 文字框
 # The button that opens the menu of highlight, underline and strikethrough.

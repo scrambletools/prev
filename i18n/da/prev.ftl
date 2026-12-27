@@ -48,6 +48,9 @@ markup-tool-select = Vælg
 markup-tool-area = Rektangulær markering
 markup-tool-sketch = Skitse
 markup-tool-draw = Tegn
+markup-tool-eraser = Viskelæder
+markup-eraser-circle = Rundt viskelæder
+markup-eraser-stroke = Stregviskelæder
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
 # The button that opens the menu of highlight, underline and strikethrough.

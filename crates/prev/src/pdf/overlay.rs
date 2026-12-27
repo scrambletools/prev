@@ -84,6 +84,25 @@ fn arrow_head(from: Point, tip: Point, size: f32) -> Vec<Point> {
     vec![tip, back(spread), back(-spread)]
 }
 
+/// The circle eraser around the pointer: a dark ring inside a light one,
+/// which shows on any page, filled a little while it erases. As Cove draws
+/// its own.
+pub fn eraser(frame: &mut Frame, center: iced::Point, radius: f32, erasing: bool, accent: Color) {
+    if erasing {
+        frame.fill(&Path::circle(center, radius), accent.scale_alpha(0.1));
+    }
+    let rings = [
+        (radius, Color::from_rgba(1.0, 1.0, 1.0, 0.9)),
+        (radius - 1.0, Color::from_rgba(0.1, 0.1, 0.1, 0.8)),
+    ];
+    for (radius, color) in rings {
+        frame.stroke(
+            &Path::circle(center, radius),
+            Stroke::default().with_color(color).with_width(1.0),
+        );
+    }
+}
+
 /// Draws an annotation roughly as MuPDF will render it; a redaction mark
 /// is outlined as its selection is, without the handles.
 pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, device_scale: f32) {

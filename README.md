@@ -49,6 +49,8 @@ For a walkthrough of every feature with more screenshots, see
   - Sketch (strokes become rectangles, ovals and lines when they look like
     one), draw, and shapes: rectangle, rounded rectangle, oval, line,
     arrow, star, polygon, speech bubble, loupe and mask.
+  - Two erasers for drawn ink: a circle, in four sizes, that rubs out what
+    is under it, and one that takes away each stroke it touches.
   - Text boxes and notes, with fonts, sizes, colors and alignment; in a
     text box, selected text can be bold, italic or a color of its own,
     saved as PDF rich text that other readers show.

@@ -56,6 +56,9 @@ markup-tool-select = चुनें
 markup-tool-area = आयताकार चयन
 markup-tool-sketch = स्केच
 markup-tool-draw = ड्रॉ करें
+markup-tool-eraser = इरेज़र
+markup-eraser-circle = गोल इरेज़र
+markup-eraser-stroke = स्ट्रोक इरेज़र
 markup-tool-shapes = आकृतियाँ
 markup-tool-text-box = टेक्स्ट बॉक्स
 # The button that opens the menu of highlight, underline and strikethrough.

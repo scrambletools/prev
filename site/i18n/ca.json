@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Selecciona</strong> mou les anotacions, en canvia la mida i l’estil; Delete suprimeix la seleccionada.",
  "7173a9331f33": "<strong>Selecció rectangular</strong> tria una àrea per copiar-la com a imatge o per retallar-hi la pàgina (Ctrl+K).",
  "d49141919eed": "<strong>Esbós</strong> converteix els traços que semblen un rectangle, un oval o una línia en aquesta forma; <strong>Dibuixa</strong> els deixa tal com s’han dibuixat.",
+ "86c4874c4cc6": "<strong>Goma d’esborrar</strong>: la goma circular esborra la tinta que té a sota, en quatre mides, i la goma de traços elimina sencer cada traç que toca. Les formes, el text i els ressaltats es queden.",
  "b8a5dc9e4e1a": "<strong>Formes</strong>: rectangle, rectangle arrodonit, oval, línia, fletxa, estrella, polígon, bafarada, una lupa que amplia la pàgina que té a sota i una màscara que enfosqueix tot excepte un forat.",
  "499581862a15": "<strong>Quadre de text</strong> i <strong>Nota</strong>, amb tipus de lletra, mides, colors i alineació. Mentre escrius en un quadre de text, una barra a sobre posa el text seleccionat en negreta (Ctrl+B) o en cursiva (Ctrl+I), o li canvia el color.",
  "3d014d05326a": "<strong>Ressalta</strong>, subratlla i ratlla el text seleccionat, en cinc colors.",

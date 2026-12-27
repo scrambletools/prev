@@ -48,6 +48,9 @@ markup-tool-select = Sélectionner
 markup-tool-area = Sélection rectangulaire
 markup-tool-sketch = Esquisser
 markup-tool-draw = Dessiner
+markup-tool-eraser = Gomme
+markup-eraser-circle = Gomme circulaire
+markup-eraser-stroke = Gomme de traits
 markup-tool-shapes = Formes
 markup-tool-text-box = Zone de texte
 # The button that opens the menu of highlight, underline and strikethrough.

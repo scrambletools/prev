@@ -143,6 +143,7 @@
  "577db003ab50": "A <strong>Kijelölés</strong> mozgatja, átméretezi és átformázza az annotációkat; a Delete törli a kijelöltet.",
  "7173a9331f33": "A <strong>Téglalap alakú kijelölés</strong> kiválaszt egy területet, amelyet képként másolhat, vagy amelyre az oldalt körülvághatja (Ctrl+K).",
  "d49141919eed": "A <strong>Vázlat</strong> a téglalapra, ellipszisre vagy vonalra hasonlító vonásokat ilyen alakzattá alakítja; a <strong>Rajzolás</strong> úgy hagyja őket, ahogy megrajzolta.",
+ "86c4874c4cc6": "<strong>Radír</strong>: a kör alakú radír az alatta lévő tintát törli, négy méretben, a vonalradír pedig minden tollvonást egészben eltávolít, amelyhez hozzáér. Az alakzatok, a szöveg és a kiemelések megmaradnak.",
  "b8a5dc9e4e1a": "<strong>Alakzatok</strong>: téglalap, lekerekített téglalap, ellipszis, vonal, nyíl, csillag, sokszög, szövegbuborék, egy nagyító, amely felnagyítja az alatta lévő oldalt, és egy maszk, amely egy lyuk kivételével mindent elhalványít.",
  "3d014d05326a": "<strong>Kiemelés</strong>, aláhúzás és áthúzás a kijelölt szövegen, öt színben.",
  "4a0cff4fe457": "<strong>Aláírás</strong> és <strong>Kitakarás</strong>, lásd alább.",

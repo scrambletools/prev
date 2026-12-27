@@ -48,6 +48,9 @@ markup-tool-select = 選択
 markup-tool-area = 長方形で選択
 markup-tool-sketch = スケッチ
 markup-tool-draw = 描画
+markup-tool-eraser = 消しゴム
+markup-eraser-circle = 円形消しゴム
+markup-eraser-stroke = ストローク消しゴム
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
 # The button that opens the menu of highlight, underline and strikethrough.

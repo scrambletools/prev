@@ -48,6 +48,9 @@ markup-tool-select = Auswählen
 markup-tool-area = Rechteckige Auswahl
 markup-tool-sketch = Skizzieren
 markup-tool-draw = Zeichnen
+markup-tool-eraser = Radierer
+markup-eraser-circle = Runder Radierer
+markup-eraser-stroke = Strichradierer
 markup-tool-shapes = Formen
 markup-tool-text-box = Textfeld
 # The button that opens the menu of highlight, underline and strikethrough.
