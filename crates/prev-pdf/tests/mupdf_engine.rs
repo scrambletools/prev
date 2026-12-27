@@ -5,7 +5,7 @@ mod common;
 use std::path::PathBuf;
 
 use prev_pdf::engine::{Document, Engine, Error, LinkTarget};
-use prev_pdf::geometry::{PixelRect, Point, Size};
+use prev_pdf::geometry::{PixelRect, Point, Quad, Size};
 use prev_pdf::mupdf_engine::MupdfEngine;
 
 fn write_fixture(dir: &tempfile::TempDir, name: &str, bytes: &[u8]) -> PathBuf {
@@ -180,6 +180,39 @@ fn text_layout_selection_and_search() {
     );
     assert!(page.search("missing").unwrap().is_empty());
     assert!(page.search("  ").unwrap().is_empty());
+}
+
+#[test]
+fn arabic_words_are_found_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("arabic.pdf");
+    let lines = ["موسم الزراعة في منتصف شباط", "من العام نحو الحديقة"];
+    std::fs::write(&path, common::arabic_fixture(&lines)).unwrap();
+    let document = MupdfEngine.open(&path).unwrap();
+    let page = document.display(0).unwrap();
+
+    // Each word is found where it is on the page.
+    for (row, line) in lines.iter().enumerate() {
+        let mut right = 500.0;
+        for word in line.split(' ') {
+            let left = right - word.chars().count() as f32 * 10.0;
+            let hits = page.search(word).unwrap();
+            let hit = hits.last().map(Quad::bounds).expect(word);
+            assert!(
+                (hit.x0 - left).abs() < 0.5 && (hit.x1 - right).abs() < 0.5,
+                "{word}: {hit:?}, not {left} to {right}"
+            );
+            let baseline = 92.0 + row as f32 * 40.0;
+            assert!(hit.y0 < baseline && hit.y1 > baseline, "{word}: {hit:?}");
+            assert_eq!(page.text().unwrap().snippet(&hit.into()).found, word);
+            right = left - 5.0;
+        }
+        assert_eq!(page.search(line).unwrap().len(), 1, "{line}");
+    }
+    assert_eq!(page.search("الزِّراعة").unwrap().len(), 1, "vowel marks");
+    // "العام نحو" has these two letters together, but in two words.
+    assert_eq!(page.search("من").unwrap().len(), 2, "in منتصف and من");
+    assert!(page.search("سمال").unwrap().is_empty());
 }
 
 #[test]
