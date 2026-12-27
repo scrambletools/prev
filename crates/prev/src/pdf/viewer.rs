@@ -15,11 +15,12 @@ use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ti
 use super::layout::{self, Area, Fit, Layout, ViewMode};
 
 pub use pages::Pick;
-use prev_pdf::worker::{Edited, PageMarkup, Restructured};
+use prev_pdf::worker::{Edited, PageMarkup, PageMatches, Restructured};
 
 pub mod editing;
 mod erasing;
 pub mod pages;
+pub mod recognizing;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
 pub use trail::Way;
@@ -180,6 +181,12 @@ pub enum PdfMessage {
     /// Time to see whether the view's size has come to rest.
     SizeSettled,
     Restructured(pages::PagesSent, Result<Restructured, String>),
+    /// A page was looked at for text to recognize, by the reading's
+    /// number.
+    Recognized(u64, recognizing::Outcome),
+    /// The matches of a search on a page read since, by the search's
+    /// number.
+    PageSearched(u64, usize, PageMatches),
 }
 
 /// Something the app must do on the viewer's behalf.
@@ -217,6 +224,34 @@ pub struct SearchState {
     pub current: Option<usize>,
     pub searched: usize,
     pub finished: bool,
+}
+
+impl SearchState {
+    /// Puts the matches on `page` among the others, in place of those it
+    /// had, and keeps the current match.
+    fn set_page(&mut self, page: usize, found: PageMatches) {
+        let start = self.matches.partition_point(|other| other.page < page);
+        let end = self.matches.partition_point(|other| other.page <= page);
+        let count = found.len();
+        self.matches.splice(
+            start..end,
+            found.into_iter().map(|(quad, snippet)| Match {
+                page,
+                quad,
+                snippet,
+            }),
+        );
+        if let Some(current) = &mut self.current {
+            if *current >= end {
+                *current = *current - (end - start) + count;
+            } else if *current >= start + count {
+                *current = (start + count).saturating_sub(1);
+            }
+        }
+        if self.matches.is_empty() {
+            self.current = None;
+        }
+    }
 }
 
 pub struct PdfViewer {
@@ -283,6 +318,7 @@ pub struct PdfViewer {
     /// An area outlined for a moment, as an agent points at it: its page,
     /// rectangle in page points and number.
     pub pointed: Option<(usize, Rect, u64)>,
+    recognizing: recognizing::Recognizing,
 }
 
 impl PdfViewer {
@@ -355,6 +391,7 @@ impl PdfViewer {
             epoch: 0,
             selected_pages: std::collections::BTreeSet::new(),
             pointed: None,
+            recognizing: recognizing::Recognizing::default(),
         }
     }
 
@@ -717,6 +754,13 @@ impl PdfViewer {
             PdfMessage::Fresh(epoch, message) if epoch == self.epoch => self.update(*message),
             PdfMessage::Fresh(..) => Task::none(),
             PdfMessage::Restructured(sent, result) => self.restructured(sent, result),
+            PdfMessage::Recognized(id, outcome) => self.recognized(id, outcome),
+            PdfMessage::PageSearched(generation, page, matches) => {
+                if generation == self.search.generation {
+                    self.search.set_page(page, matches);
+                }
+                Task::none()
+            }
         }
     }
 
@@ -1010,6 +1054,7 @@ impl PdfViewer {
             }
             keep
         });
+        tasks.push(self.recognize_next());
         Task::batch(tasks)
     }
 
@@ -1369,12 +1414,7 @@ impl PdfViewer {
         match event {
             SearchEvent::Matches { page, matches } => {
                 let first_match = self.search.matches.is_empty();
-                let matches = matches.into_iter().map(|(quad, snippet)| Match {
-                    page,
-                    quad,
-                    snippet,
-                });
-                self.search.matches.extend(matches);
+                self.search.set_page(page, matches);
                 if first_match {
                     self.select_match(0);
                 }

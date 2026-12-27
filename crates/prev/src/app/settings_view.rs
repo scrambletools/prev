@@ -29,7 +29,7 @@ pub(crate) enum SettingsTab {
 const DIALOG_HEIGHT: f32 = 720.0;
 
 /// A setting with a title, a note under it and a switch.
-fn switch_row<'a>(
+pub(super) fn switch_row<'a>(
     title: String,
     note: String,
     on: bool,
@@ -197,7 +197,7 @@ impl Prev {
         .into()
     }
 
-    /// Languages, the default app, the text editor's keys and updates.
+    /// Languages, the default app, scans, the text editor's keys and updates.
     fn general_settings(&self) -> iced::widget::Column<'_, Message> {
         let mut general = column![
             component::section(prev::fl!("settings-language")),
@@ -217,6 +217,8 @@ impl Prev {
                 self.settings.remember_files,
                 Message::RememberFilesToggled,
             ),
+            component::section(prev::fl!("settings-scans")),
+            self.recognition_settings(),
             component::section(prev::fl!("settings-text-editor")),
             switch_row(
                 prev::fl!("settings-vim"),

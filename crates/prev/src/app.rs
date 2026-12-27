@@ -29,6 +29,7 @@ use crate::External;
 
 mod agents;
 pub(crate) mod assistant;
+mod recognition;
 mod settings_view;
 mod tools;
 
@@ -98,6 +99,8 @@ pub struct Prev {
     /// The notices each window showed after the last update, so new ones
     /// get their timer.
     notices_seen: BTreeMap<window::Id, Vec<String>>,
+    /// The languages for text recognition being downloaded.
+    downloads: recognition::Downloads,
     /// Storage paths as typed in the settings dialog, before applying.
     storage_drafts: [String; 3],
     /// Why a typed or chosen path was refused, per storage row.
@@ -407,6 +410,8 @@ pub enum Message {
     OpenRecent(PathBuf),
     ClearRecent,
     RememberFilesToggled(bool),
+    /// Settings: text recognition and its languages.
+    Recognition(recognition::RecognitionMessage),
     /// Files chosen in an Open dialog shown with no window open.
     #[cfg(target_os = "macos")]
     OpenChosen(Result<Vec<PathBuf>, String>),
@@ -469,6 +474,7 @@ impl Prev {
             updates_held: false,
             model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
+            downloads: recognition::Downloads::default(),
         };
         let models = prev.load_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
@@ -479,6 +485,7 @@ impl Prev {
         #[cfg(target_os = "macos")]
         prev::menu_macos::install();
         prev.reload_omarchy();
+        let recognition = prev.start_recognition();
         let task = prev.open_paths(paths);
         let system = iced::system::theme().map(Message::SystemTheme);
         // The portal's own answer, in case it came after iced stopped
@@ -494,7 +501,15 @@ impl Prev {
         let defaults = Task::perform(default_app::move_old_defaults(), |()| Message::Nothing);
         (
             prev,
-            Task::batch([task, system, motion, read_system_accent(), models, defaults]),
+            Task::batch([
+                task,
+                system,
+                motion,
+                read_system_accent(),
+                models,
+                defaults,
+                recognition,
+            ]),
         )
     }
 
@@ -974,6 +989,7 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
+            Message::Recognition(message) => self.recognition_update(message),
             Message::WindowFocused(id) => {
                 self.focused = Some(id);
                 // Back from the system's own dialogs or settings, where the

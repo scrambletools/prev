@@ -1102,7 +1102,19 @@ impl PdfWindow {
             outline,
             bench,
             image,
+            self.recognize_text(),
         ])
+    }
+
+    /// Takes up what scans are read in now. Images being marked up are not
+    /// read.
+    pub fn recognize_text(&mut self) -> Task<Message> {
+        match &mut self.state {
+            State::Ready(viewer) if !self.image_mode && self.bench.is_none() => viewer
+                .recognize_in(crate::recognition::languages())
+                .map(Message::Viewer),
+            _ => Task::none(),
+        }
     }
 
     fn thumbnails_for(&mut self, offset: f32, height: f32) -> Task<Message> {

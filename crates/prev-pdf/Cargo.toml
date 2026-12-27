@@ -12,7 +12,9 @@ workspace = true
 [dependencies]
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html", "system-fonts"] }
+mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html", "system-fonts", "tesseract"] }
+# Tesseract comes built into it; see src/tesseract.rs.
+mupdf-sys = { version = "0.8", default-features = false }
 roxmltree = "0.20"
 unicode-normalization = "0.1"
 

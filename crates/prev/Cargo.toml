@@ -42,6 +42,11 @@ toml = "1"
 # Caret steps by whole characters and words in a paragraph being edited.
 unicode-segmentation = "1.13"
 usvg = "0.46"
+# Downloads the languages text recognition reads, as scramble-ui downloads
+# updates.
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 prev-image.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true

@@ -18,6 +18,7 @@ use crate::engine::{
     PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
+use crate::recognize::Scan;
 use crate::text::{Snippet, TextLayout};
 
 const DISPLAY_CACHE_PAGES: usize = 48;
@@ -193,7 +194,7 @@ pub enum SearchEvent {
     /// Matches on one page; pages without matches are skipped.
     Matches {
         page: usize,
-        matches: Vec<(Quad, Snippet)>,
+        matches: PageMatches,
     },
     /// Pages searched so far, out of the total.
     Progress {
@@ -291,6 +292,9 @@ pub struct Restructured {
 /// Writes a saved document's bytes to its file.
 pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Send>;
 
+/// A page's search matches, each with the words around it.
+pub type PageMatches = Vec<(Quad, Snippet)>;
+
 /// Annotations of every page that has any.
 pub type DocumentAnnotations = Vec<(usize, Vec<Annotation>)>;
 
@@ -321,6 +325,8 @@ enum Request {
     Authenticate(String, oneshot::Sender<Result<Option<DocumentInfo>>>),
     Display(usize, oneshot::Sender<Result<Arc<dyn PageDisplay>>>),
     Links(usize, oneshot::Sender<Result<Vec<Link>>>),
+    Scan(usize, oneshot::Sender<Result<Option<Scan>>>),
+    SearchPage(usize, String, oneshot::Sender<Result<PageMatches>>),
     Outline(oneshot::Sender<Result<Vec<OutlineItem>>>),
     Search {
         needle: String,
@@ -396,6 +402,21 @@ impl DocumentHandle {
 
     pub fn links(&self, page: usize) -> oneshot::Receiver<Result<Vec<Link>>> {
         self.request(|sender| Request::Links(page, sender))
+    }
+
+    /// The page to recognize text in, or none when it has text of its own.
+    pub fn scan(&self, page: usize) -> oneshot::Receiver<Result<Option<Scan>>> {
+        self.request(|sender| Request::Scan(page, sender))
+    }
+
+    /// The matches on one page, for a page whose text was recognized after
+    /// a search went past it.
+    pub fn search_page(
+        &self,
+        page: usize,
+        needle: String,
+    ) -> oneshot::Receiver<Result<PageMatches>> {
+        self.request(|sender| Request::SearchPage(page, needle, sender))
     }
 
     pub fn outline(&self) -> oneshot::Receiver<Result<Vec<OutlineItem>>> {
@@ -599,6 +620,7 @@ impl DocumentThread {
         {
             return Err(Error::SavedUnreadable);
         }
+        reopened.keep_recognized(self.document.recognized());
         self.document = reopened;
         Ok(())
     }
@@ -724,6 +746,12 @@ impl DocumentThread {
             Request::Links(page, reply) => {
                 let _ = reply.send(self.document.links(page));
             }
+            Request::Scan(page, reply) => {
+                let _ = reply.send(self.document.scan(page));
+            }
+            Request::SearchPage(page, needle, reply) => {
+                let _ = reply.send(self.page_matches(page, &needle));
+            }
             Request::Outline(reply) => {
                 let _ = reply.send(self.document.outline());
             }
@@ -790,7 +818,7 @@ impl DocumentThread {
         }
     }
 
-    fn page_matches(&mut self, page: usize, needle: &str) -> Result<Vec<(Quad, Snippet)>> {
+    fn page_matches(&mut self, page: usize, needle: &str) -> Result<PageMatches> {
         let display = self.display(page)?;
         let quads = display.search(needle)?;
         if quads.is_empty() {

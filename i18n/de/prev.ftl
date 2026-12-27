@@ -514,6 +514,25 @@ settings-input-language-note = Legt fest, auf welcher Seite ein leeres Textfeld 
 # The section for editing text files and Markdown's source.
 settings-remember = Dateien und Positionen merken
 settings-remember-note = Das Startfenster zeigt zuletzt geöffnete Dateien, und eine PDF öffnet sich dort, wo du aufgehört hast. Beim Ausschalten wird alles vergessen.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Scans
+settings-recognize = Text in Scans erkennen
+settings-recognize-note = Findet die Wörter in gescannten PDFs, sodass du sie suchen, auswählen, kopieren und hervorheben kannst. Das geschieht auf diesem Computer, und deine Dateien bleiben, wie sie sind.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Beim Einschalten wird { $languages } geladen: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } von { $size }
+settings-recognize-waiting = { $size }, wartet auf den Download
+# Shown when every language was removed.
+settings-recognize-none = Füge eine Sprache hinzu, in der Text erkannt werden soll.
+settings-recognize-add = Sprache hinzufügen…
+settings-recognize-remove = { $language } entfernen
+settings-recognize-retry = Erneut versuchen
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Der Download ist fehlgeschlagen: { $detail }
+settings-recognize-unsaved = Speichern ist fehlgeschlagen: { $detail }
+settings-recognize-mismatch = Die geladene Datei ist nicht die, die prev erwartet, und wurde gelöscht.
 settings-text-editor = Texteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemschrift mit fester Breite

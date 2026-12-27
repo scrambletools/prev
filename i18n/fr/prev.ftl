@@ -517,6 +517,25 @@ settings-input-language-note = Définit le côté où commence un champ de texte
 # The section for editing text files and Markdown's source.
 settings-remember = Mémoriser les fichiers et les positions
 settings-remember-note = La fenêtre d'accueil affiche les fichiers récents et un PDF s'ouvre là où vous l'aviez laissé. La désactivation les oublie tous.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Documents numérisés
+settings-recognize = Reconnaître le texte des documents numérisés
+settings-recognize-note = Trouve les mots des PDF numérisés pour que vous puissiez les rechercher, les sélectionner, les copier et les surligner. Tout se passe sur cet ordinateur et vos fichiers restent tels quels.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = L'activation télécharge { $languages } : { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } sur { $size }
+settings-recognize-waiting = { $size }, en attente de téléchargement
+# Shown when every language was removed.
+settings-recognize-none = Ajoutez une langue dans laquelle reconnaître le texte.
+settings-recognize-add = Ajouter une langue…
+settings-recognize-remove = Supprimer { $language }
+settings-recognize-retry = Réessayer
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Téléchargement impossible : { $detail }
+settings-recognize-unsaved = Enregistrement impossible : { $detail }
+settings-recognize-mismatch = Le fichier téléchargé n'est pas celui que prev attend, il a donc été supprimé.
 settings-text-editor = Éditeur de texte
 # The first entry of the editor's font list.
 settings-editor-font-system = Police à chasse fixe du système

@@ -419,6 +419,25 @@ settings-input-language-system = Ikuti tata letak keyboard
 settings-input-language-note = Menentukan sisi awal kolom teks yang kosong. Teks yang Anda ketik tetap mengikuti arahnya sendiri.
 settings-remember = Ingat file dan posisi
 settings-remember-note = Jendela awal menampilkan file terbaru, dan PDF terbuka di tempat terakhir Anda. Mematikannya akan melupakan semuanya.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Hasil pindai
+settings-recognize = Kenali teks pada hasil pindai
+settings-recognize-note = Menemukan kata-kata dalam PDF hasil pindai agar Anda dapat mencari, memilih, menyalin, dan menyorotnya. Ini dilakukan di komputer ini, dan file Anda tetap apa adanya.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Mengaktifkan ini akan mengunduh { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } dari { $size }
+settings-recognize-waiting = { $size }, menunggu diunduh
+# Shown when every language was removed.
+settings-recognize-none = Tambahkan bahasa untuk mengenali teks.
+settings-recognize-add = Tambah bahasa…
+settings-recognize-remove = Hapus { $language }
+settings-recognize-retry = Coba lagi
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Tidak dapat mengunduhnya: { $detail }
+settings-recognize-unsaved = Tidak dapat menyimpannya: { $detail }
+settings-recognize-mismatch = File yang diunduh bukan file yang diharapkan prev, jadi dihapus.
 settings-text-editor = Editor teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim

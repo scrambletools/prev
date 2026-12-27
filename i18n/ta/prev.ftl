@@ -431,6 +431,25 @@ settings-input-language-system = விசைப்பலகை தளவமை�
 settings-input-language-note = வெற்று உரைப் புலம் எந்தப் பக்கத்திலிருந்து தொடங்கும் என்பதை அமைக்கும். நீங்கள் தட்டச்சிடும் உரை அதன் சொந்தத் திசையைத் தக்கவைக்கும்.
 settings-remember = கோப்புகளையும் இடங்களையும் நினைவில் கொள்
 settings-remember-note = தொடக்கச் சாளரம் சமீபத்திய கோப்புகளைக் காட்டும்; PDF நீங்கள் விட்ட இடத்தில் திறக்கும். இதை அணைத்தால் அனைத்தும் மறக்கப்படும்.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = ஸ்கேன்கள்
+settings-recognize = ஸ்கேன்களில் உரையை அடையாளம் காண்
+settings-recognize-note = ஸ்கேன் செய்த PDFகளில் உள்ள சொற்களைக் கண்டறிகிறது; அவற்றை நீங்கள் தேடலாம், தேர்ந்தெடுக்கலாம், நகலெடுக்கலாம், தனிப்படுத்தலாம். இது இந்தக் கணினியிலேயே நடக்கிறது; உங்கள் கோப்புகள் மாறாமல் இருக்கும்.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = இதை இயக்கினால் { $languages } பதிவிறக்கப்படும்: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $size } இல் { $done }
+settings-recognize-waiting = { $size }, பதிவிறக்கக் காத்திருக்கிறது
+# Shown when every language was removed.
+settings-recognize-none = உரையை அடையாளம் காண ஒரு மொழியைச் சேர்க்கவும்.
+settings-recognize-add = மொழியைச் சேர்…
+settings-recognize-remove = { $language } ஐ அகற்று
+settings-recognize-retry = மீண்டும் முயல்க
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = பதிவிறக்க முடியவில்லை: { $detail }
+settings-recognize-unsaved = சேமிக்க முடியவில்லை: { $detail }
+settings-recognize-mismatch = பதிவிறக்கிய கோப்பு prev எதிர்பார்ப்பது அல்ல; எனவே அது நீக்கப்பட்டது.
 settings-text-editor = உரைத் திருத்தி
 settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
 settings-vim = Vim மோஷன்கள்

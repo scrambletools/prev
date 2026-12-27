@@ -36,6 +36,7 @@ mod print_windows;
 pub mod recents;
 #[cfg(target_os = "macos")]
 pub mod recents_macos;
+pub mod recognition;
 pub mod shortcuts;
 #[cfg(target_os = "macos")]
 pub mod title_bar_macos;

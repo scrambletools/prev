@@ -54,6 +54,11 @@ pub struct Settings {
     pub vim_mode: bool,
     /// Remember recent files and where each PDF was left.
     pub remember_files: bool,
+    /// Recognize text in scanned PDFs.
+    pub recognize_text: bool,
+    /// The languages it is recognized in, by Tesseract's names for them,
+    /// such as `eng`; the first is tried first.
+    pub recognize_languages: Vec<String>,
     /// The share of a Markdown window's width the source takes beside the document, where the line between them was
     /// last left.
     pub source_share: f32,
@@ -111,6 +116,8 @@ impl Default for Settings {
             document_font: None,
             vim_mode: false,
             remember_files: true,
+            recognize_text: false,
+            recognize_languages: Vec::new(),
             source_share: 0.5,
             outside_control: true,
             allowed_agents: Vec::new(),

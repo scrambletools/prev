@@ -9,6 +9,8 @@ language-name = English (UK)
 ## Settings
 
 settings-colors = Colours
+settings-recognize = Recognise text in scans
+settings-recognize-none = Add a language to recognise text in.
 
 ## Markup toolbar
 

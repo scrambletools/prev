@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
+use crate::recognize::{Recognized, Scan};
 use crate::text::TextLayout;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +82,15 @@ pub trait Document {
     fn links(&self, index: usize) -> Result<Vec<Link>>;
     /// A parsed page that can be rendered on any thread, any number of times.
     fn display(&self, index: usize) -> Result<Arc<dyn PageDisplay>>;
+
+    /// The page to recognize text in, or none when it has text of its own
+    /// or nothing on it. Annotations do not count: a note typed on a scan
+    /// leaves it a scan.
+    fn scan(&self, index: usize) -> Result<Option<Scan>>;
+    /// Where the text recognized in each page is, or goes once it is read.
+    fn recognized(&self) -> Vec<(usize, Recognized)>;
+    /// Takes them over from before the document was opened again.
+    fn keep_recognized(&mut self, pages: Vec<(usize, Recognized)>);
 
     /// Annotations on a page, without links, popups and form widgets.
     fn annotations(&self, page: usize) -> Result<Vec<Annotation>>;
@@ -238,8 +248,10 @@ pub trait PageDisplay: Send + Sync {
     fn size(&self) -> Size;
     /// Renders `area` of the page at `scale` device pixels per point.
     fn render(&self, scale: f32, area: PixelRect) -> Result<Bitmap>;
+    /// The page's text, and what was recognized in it if it is a scan.
     fn text(&self) -> Result<TextLayout>;
-    /// Every match of `needle`, ignoring case, in reading order.
+    /// Every match of `needle` in that text, ignoring case, in reading
+    /// order.
     fn search(&self, needle: &str) -> Result<Vec<Quad>>;
 }
 

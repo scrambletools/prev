@@ -205,6 +205,22 @@ impl Describe for prev_pdf::engine::Error {
     }
 }
 
+impl Describe for crate::recognition::DownloadError {
+    fn describe(&self) -> String {
+        match self {
+            Self::Network(detail) => {
+                crate::fl!("settings-recognize-failed", detail = detail.as_str())
+            }
+            Self::Mismatch => crate::fl!("settings-recognize-mismatch"),
+            Self::Save(detail) => {
+                crate::fl!("settings-recognize-unsaved", detail = detail.as_str())
+            }
+            // Nothing waits for one that the user stopped.
+            Self::Cancelled => String::new(),
+        }
+    }
+}
+
 impl Describe for prev_image::decode::DecodeError {
     fn describe(&self) -> String {
         use prev_image::decode::DecodeError;

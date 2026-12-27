@@ -17,6 +17,9 @@ OUTPUT = ROOT / "docs" / "THIRD-PARTY.md"
 # with a license of its own.
 BUNDLED = [
     ("MuPDF", "AGPL-3.0-or-later", "PDF engine, built from source through the mupdf crate", "https://mupdf.com"),
+    ("Tesseract", "Apache-2.0", "text recognition in scans, built into MuPDF", "https://github.com/tesseract-ocr/tesseract"),
+    ("Leptonica", "BSD-2-Clause", "pictures for Tesseract, built into MuPDF", "http://www.leptonica.org"),
+    ("tessdata_fast", "Apache-2.0", "the languages Tesseract reads; not bundled, downloaded when text recognition is turned on", "https://github.com/tesseract-ocr/tessdata_fast"),
     ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows, macOS and in the Flatpak, the system's elsewhere", "https://github.com/strukturag/libheif"),
     ("libde265", "LGPL-3.0-or-later", "HEVC decoder for libheif; bundled on Windows, macOS and in the Flatpak", "https://github.com/strukturag/libde265"),
     ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows and macOS", "https://aomedia.googlesource.com/aom"),

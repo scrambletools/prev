@@ -514,6 +514,25 @@ settings-input-language-note = تعیین می‌کند کادر متن خالی
 # The section for editing text files and Markdown's source.
 settings-remember = به خاطر سپردن پرونده‌ها و جای آن‌ها
 settings-remember-note = پنجرهٔ آغاز پرونده‌های اخیر را نشان می‌دهد و PDF از همان جایی که رها کردید باز می‌شود. با خاموش کردن آن همه فراموش می‌شوند.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = اسکن‌ها
+settings-recognize = تشخیص متن در اسکن‌ها
+settings-recognize-note = واژه‌های PDFهای اسکن‌شده را پیدا می‌کند تا بتوانید آن‌ها را جستجو، انتخاب، کپی و برجسته کنید. این کار روی همین رایانه انجام می‌شود و پرونده‌هایتان همان‌طور که هستند می‌مانند.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = با روشن کردن آن، { $languages } بارگیری می‌شود: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } از { $size }
+settings-recognize-waiting = { $size }، در انتظار بارگیری
+# Shown when every language was removed.
+settings-recognize-none = زبانی برای تشخیص متن اضافه کنید.
+settings-recognize-add = افزودن زبان…
+settings-recognize-remove = حذف { $language }
+settings-recognize-retry = تلاش دوباره
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = بارگیری نشد: { $detail }
+settings-recognize-unsaved = ذخیره نشد: { $detail }
+settings-recognize-mismatch = پروندهٔ بارگیری‌شده آن نیست که prev انتظار دارد، پس حذف شد.
 settings-text-editor = ویرایشگر متن
 # The first entry of the editor's font list.
 settings-editor-font-system = قلم هم‌عرض سیستم

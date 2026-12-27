@@ -113,15 +113,72 @@ impl TextLayout {
     }
 
     /// The caret nearest to `point`: on the closest line, before the first
-    /// character whose center is right of the point.
+    /// character whose center is right of the point. On a line with right to
+    /// left text, it is at the side of the closest character the point is on.
     pub fn caret_at(&self, point: Point) -> Option<Caret> {
         let line = self.nearest_line(point)?;
         let chars = &self.lines[line].chars;
-        let offset = chars
-            .iter()
-            .position(|char| char.quad.bounds().center().x > point.x)
-            .unwrap_or(chars.len());
+        let offset = if chars.iter().any(|char| is_right_to_left(char.character)) {
+            let index = nearest_char(chars, point.x)?;
+            let right = point.x >= chars[index].quad.bounds().center().x;
+            if right == reads_leftward(chars, index) {
+                index
+            } else {
+                index + 1
+            }
+        } else {
+            chars
+                .iter()
+                .position(|char| char.quad.bounds().center().x > point.x)
+                .unwrap_or(chars.len())
+        };
         Some(Caret { line, offset })
+    }
+
+    /// Every match of `needle`, ignoring case, in reading order. Any space
+    /// matches any other or the end of a line; a match over several lines
+    /// has a box on each.
+    pub fn search(&self, needle: &str) -> Vec<Quad> {
+        let needle: Vec<char> = squeezed(needle.trim())
+            .chars()
+            .flat_map(char::to_lowercase)
+            .collect();
+        if needle.is_empty() {
+            return Vec::new();
+        }
+        // Each character with its line and place; none for a line's end.
+        let mut text: Vec<(char, Option<(usize, usize)>)> = Vec::new();
+        for (row, line) in self.lines.iter().enumerate() {
+            for (offset, char) in line.chars.iter().enumerate() {
+                if !char.character.is_whitespace() {
+                    let folded = char.character.to_lowercase();
+                    text.extend(folded.map(|folded| (folded, Some((row, offset)))));
+                } else if text.last().is_some_and(|(last, _)| *last != ' ') {
+                    text.push((' ', Some((row, offset))));
+                }
+            }
+            if text.last().is_some_and(|(last, _)| *last != ' ') {
+                text.push((' ', None));
+            }
+        }
+        let mut quads = Vec::new();
+        let mut from = 0;
+        while let Some(found) = text.get(from..from + needle.len()) {
+            if !found.iter().map(|(character, _)| character).eq(&needle) {
+                from += 1;
+                continue;
+            }
+            from += needle.len();
+            let places: Vec<(usize, usize)> = found.iter().filter_map(|(_, at)| *at).collect();
+            for places in places.chunk_by(|a, b| a.0 == b.0) {
+                let whole = places
+                    .iter()
+                    .map(|(row, offset)| self.lines[*row].chars[*offset].quad.bounds())
+                    .reduce(|a, b| a.union(&b));
+                quads.extend(whole.map(Quad::from));
+            }
+        }
+        quads
     }
 
     fn nearest_line(&self, point: Point) -> Option<usize> {
@@ -292,6 +349,40 @@ impl TextLine {
             Some(last) if last.character == '-' || column_width(last.character) == 2 => "",
             _ => " ",
         }
+    }
+}
+
+/// Whether `character` is written from right to left, as in Hebrew and
+/// Arabic.
+pub(crate) fn is_right_to_left(character: char) -> bool {
+    matches!(character, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}'
+        | '\u{FE70}'..='\u{FEFF}' | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
+}
+
+fn nearest_char(chars: &[TextChar], x: f32) -> Option<usize> {
+    let distance = |char: &TextChar| {
+        let bounds = char.quad.bounds();
+        (bounds.x0 - x).max(x - bounds.x1).max(0.0)
+    };
+    chars
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b)))
+        .map(|(index, _)| index)
+}
+
+/// Whether the text goes left at `index`, by where the characters around it
+/// are, or by its own script where the direction changes.
+fn reads_leftward(chars: &[TextChar], index: usize) -> bool {
+    let x = |index: usize| chars.get(index).map(|char| char.quad.bounds().center().x);
+    let own = is_right_to_left(chars[index].character);
+    let Some(here) = x(index) else { return own };
+    let before = index.checked_sub(1).and_then(x).map(|before| before > here);
+    let after = x(index + 1).map(|after| after < here);
+    match (before, after) {
+        (Some(before), Some(after)) if before != after => own,
+        (Some(leftward), _) | (None, Some(leftward)) => leftward,
+        (None, None) => own,
     }
 }
 
@@ -541,6 +632,51 @@ mod tests {
         assert_eq!(found.chars().count(), SNIPPET_COLUMNS / 2 + 1);
         let nowhere = Rect::new(900.0, 900.0, 910.0, 910.0).into();
         assert_eq!(layout(&["text"]).snippet(&nowhere), Snippet::default());
+    }
+
+    #[test]
+    fn search_ignores_case_and_line_ends() {
+        let text = layout(&["The River  rose", "all night, the river"]);
+        let found: Vec<Rect> = text.search(" river ").iter().map(Quad::bounds).collect();
+        assert_eq!(
+            found,
+            [
+                Rect::new(40.0, 0.0, 90.0, 12.0),
+                Rect::new(150.0, 20.0, 200.0, 32.0)
+            ]
+        );
+        let found: Vec<Rect> = text.search("ROSE all").iter().map(Quad::bounds).collect();
+        assert_eq!(
+            found,
+            [
+                Rect::new(110.0, 0.0, 150.0, 12.0),
+                Rect::new(0.0, 20.0, 30.0, 32.0)
+            ]
+        );
+        assert_eq!(text.search("river rose").len(), 1);
+        assert!(text.search("  ").is_empty());
+        assert!(text.search("rivers").is_empty());
+    }
+
+    #[test]
+    fn right_to_left_text_is_selected_in_reading_order() {
+        // "שלום abc" as it is on the page: abc on the left, reading right.
+        let mut text = layout(&["שלום abc"]);
+        for (index, char) in text.lines[0].chars.iter_mut().enumerate() {
+            let column = if index < 5 { 7 - index } else { index - 5 };
+            let x = column as f32 * 10.0;
+            char.quad = Rect::new(x, 0.0, x + 10.0, 12.0).into();
+        }
+        let select = |from: f32, to: f32| {
+            let selection = text.select(Point::new(from, 5.0), Point::new(to, 5.0));
+            text.text(selection.unwrap())
+        };
+        assert_eq!(select(79.0, 58.0), "של");
+        assert_eq!(select(58.0, 79.0), "של");
+        assert_eq!(select(500.0, 41.0), "שלום");
+        assert_eq!(select(1.0, 18.0), "ab");
+        let word = text.select_word(Point::new(42.0, 5.0)).unwrap();
+        assert_eq!(text.text(word), "שלום");
     }
 
     #[test]

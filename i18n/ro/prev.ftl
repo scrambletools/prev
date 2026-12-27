@@ -444,6 +444,25 @@ settings-input-language-system = Urmează aspectul tastaturii
 settings-input-language-note = Stabilește partea din care pornește un câmp de text gol. Textul scris își păstrează propria direcție.
 settings-remember = Ține minte fișierele și pozițiile
 settings-remember-note = Fereastra de pornire arată fișierele recente, iar un PDF se deschide unde l-ați lăsat. Dezactivarea le uită pe toate.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Scanări
+settings-recognize = Recunoaște textul din scanări
+settings-recognize-note = Găsește cuvintele din PDF-urile scanate, ca să le puteți căuta, selecta, copia și evidenția. Totul se petrece pe acest computer, iar fișierele rămân așa cum sunt.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Activarea descarcă { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } din { $size }
+settings-recognize-waiting = { $size }, în așteptarea descărcării
+# Shown when every language was removed.
+settings-recognize-none = Adăugați o limbă în care să fie recunoscut textul.
+settings-recognize-add = Adaugă o limbă…
+settings-recognize-remove = Elimină { $language }
+settings-recognize-retry = Încearcă din nou
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Descărcarea nu a reușit: { $detail }
+settings-recognize-unsaved = Salvarea nu a reușit: { $detail }
+settings-recognize-mismatch = Fișierul descărcat nu este cel așteptat de prev, așa că a fost șters.
 settings-text-editor = Editor de text
 settings-editor-font-system = Fontul cu lățime fixă al sistemului
 settings-vim = Mișcări Vim
