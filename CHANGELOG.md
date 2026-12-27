@@ -9,6 +9,10 @@ All notable changes to prev. Versions follow
 
 - Search results in the PDF sidebar: every match by page, with the words
   around it. Click one to go to it. Ctrl+Alt+6 opens the list.
+- Back and Forward in PDFs: after following a link or jumping to another
+  page or search match, Alt+Left returns to where you were and Alt+Right
+  goes forward again (⌘[ and ⌘] on macOS). A mouse's back and forward
+  buttons do the same, and the toolbar has buttons when there is room.
 - On macOS, pinching on a trackpad zooms PDFs and images about the
   pointer.
 - On macOS, File > Open Recent and the Dock icon's menu list the files

@@ -19,7 +19,9 @@ use prev_pdf::worker::{Edited, PageMarkup, Restructured};
 
 pub mod editing;
 pub mod pages;
+mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
+pub use trail::Way;
 
 /// Device pixels across a page preview, used until sharp tiles arrive and
 /// for sidebar thumbnails.
@@ -118,6 +120,8 @@ pub enum PdfMessage {
     },
     NextPage,
     PreviousPage,
+    /// Goes back to where a jump left from, or forward again.
+    Retrace(Way),
     /// Shows `point` of `page`, in page points, in the middle of the view,
     /// at `fit` if given.
     Show {
@@ -258,6 +262,7 @@ pub struct PdfViewer {
     /// Whether a `SizeSettled` check is already on its way.
     settle_pending: bool,
     pub search: SearchState,
+    trail: trail::Trail,
     requests: Vec<Request>,
     pub markup: HashMap<usize, PageMarkup>,
     markup_requested: HashSet<usize>,
@@ -334,6 +339,7 @@ impl PdfViewer {
             resized_at: None,
             settle_pending: false,
             search: SearchState::default(),
+            trail: trail::Trail::default(),
             requests: Vec::new(),
             markup: HashMap::new(),
             markup_requested: HashSet::new(),
@@ -611,8 +617,10 @@ impl PdfViewer {
                 self.keep_position(|viewer| viewer.relayout());
                 self.schedule()
             }
-            PdfMessage::GoTo { page, point } => self.go_to(page, point),
-            PdfMessage::Show { page, point, fit } => self.show(page, point, fit),
+            PdfMessage::GoTo { page, point } => self.jump(|viewer| viewer.go_to(page, point)),
+            PdfMessage::Show { page, point, fit } => {
+                self.jump(|viewer| viewer.show(page, point, fit))
+            }
             PdfMessage::PointAt {
                 page,
                 rect,
@@ -637,6 +645,7 @@ impl PdfViewer {
             }
             PdfMessage::NextPage => self.step_page(1),
             PdfMessage::PreviousPage => self.step_page(-1),
+            PdfMessage::Retrace(way) => self.retrace(way),
             PdfMessage::ScrollBy { dx, dy } => {
                 self.scroll_to(self.view.x + dx, self.view.y + dy);
                 self.schedule()
@@ -1205,7 +1214,7 @@ impl PdfViewer {
         }
         if was_click && let Some(target) = self.link_at(x, y) {
             return match target {
-                LinkTarget::Page { index, point } => self.go_to(index, point),
+                LinkTarget::Page { index, point } => self.jump(|viewer| viewer.go_to(index, point)),
                 LinkTarget::Uri(uri) => {
                     self.requests.push(Request::OpenUri(uri));
                     Task::none()
@@ -1377,6 +1386,10 @@ impl PdfViewer {
     }
 
     fn select_match(&mut self, index: usize) {
+        self.jump_to_match(|viewer| viewer.show_match(index));
+    }
+
+    fn show_match(&mut self, index: usize) {
         self.search.current = Some(index);
         let Match { page, quad, .. } = self.search.matches[index];
         if self.mode != ViewMode::Continuous && self.current != page {

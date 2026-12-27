@@ -470,6 +470,7 @@ lists each shortcut too.
 | Find, next, previous | Ctrl+F, Ctrl+G, Ctrl+Shift+G |
 | Zoom in, out, actual size, fit | Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+9 |
 | Go to page | Ctrl+Alt+G |
+| Back, forward through the places you jumped from | Alt+Left, Alt+Right (⌘[ and ⌘] on macOS) |
 | Bookmark page | Ctrl+D |
 | Sidebar: hide, thumbnails, contents, highlights and notes, bookmarks, search results | Ctrl+Alt+1, 2, 3, 4, 5, 6 |
 | Show markup toolbar (PDFs and images) | Ctrl+Shift+A |
@@ -521,7 +522,7 @@ copy, paste, select-all, find, find-next, find-previous, zoom-in,
 zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
 notes, bookmarks, search-results, markup, bookmark, go-to-page,
 rotate-left, rotate-right, crop, undo, redo, adjust-color, inspector, export,
-next-page, previous-page, first-page, last-page.
+next-page, previous-page, first-page, last-page, back, forward.
 
 Menus on macOS and the hints prev shows name the shortcuts in effect.
 Entries prev cannot read are listed in the Settings dialog, and the rest

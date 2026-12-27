@@ -22,7 +22,7 @@ use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
 use super::layout::{Fit, ViewMode};
 use super::viewer::editing::EditMessage;
-use super::viewer::{PdfMessage, PdfViewer, Request, Zoom};
+use super::viewer::{PdfMessage, PdfViewer, Request, Way, Zoom};
 
 mod drag_ui;
 mod markup_ui;
@@ -1197,6 +1197,12 @@ impl PdfWindow {
             }
             Action::NextPage => self.viewer_update(PdfMessage::NextPage),
             Action::PreviousPage => self.viewer_update(PdfMessage::PreviousPage),
+            Action::Back if viewer.edit.text.is_none() => {
+                self.viewer_update(PdfMessage::Retrace(Way::Back))
+            }
+            Action::Forward if viewer.edit.text.is_none() => {
+                self.viewer_update(PdfMessage::Retrace(Way::Forward))
+            }
             Action::FirstPage => self.viewer_update(PdfMessage::GoTo {
                 page: 0,
                 point: None,
@@ -1848,6 +1854,7 @@ impl PdfWindow {
             .map(|(_, width, order)| (*width, *order))
             .collect();
         let shown = component::fitting_slots(width, &widths);
+        let all_shown = !shown.contains(&false);
         let search_slot = widths
             .iter()
             .position(|(_, order)| *order == Some(SEARCH_SLOT_ORDER));
@@ -1861,11 +1868,32 @@ impl PdfWindow {
             .filter(|(_, shown)| **shown)
             .map(|((width, _), _)| width + component::TOOLBAR_GAP)
             .sum();
-        let more = if shown.contains(&false) {
-            TOOL_WIDTH + component::TOOLBAR_GAP
-        } else {
+        let more = if all_shown {
             0.0
+        } else {
+            TOOL_WIDTH + component::TOOLBAR_GAP
         };
+        // Back and Forward take room only when nothing else has to go for it.
+        let retrace_width = TOOL_WIDTH * 2.0 + 4.0 + component::TOOLBAR_GAP;
+        let retrace_shown = all_shown && used + retrace_width <= width;
+        let used = if retrace_shown {
+            used + retrace_width
+        } else {
+            used
+        };
+        let retrace = |glyph: Icon, label: String, way: Way| {
+            component::tool(
+                glyph,
+                label,
+                viewer
+                    .can_retrace(way)
+                    .then_some(Message::Viewer(PdfMessage::Retrace(way))),
+            )
+        };
+        let mut retrace = Some(component::group([
+            retrace(Icon::ArrowBack, crate::fl!("menu-back"), Way::Back),
+            retrace(Icon::ArrowForward, crate::fl!("menu-forward"), Way::Forward),
+        ]));
         let search_width = SEARCH_WIDTH + (width - used - more).clamp(0.0, SEARCH_GROWTH);
         if let Some(slot) = slots
             .iter_mut()
@@ -1885,6 +1913,9 @@ impl PdfWindow {
             if index == right {
                 bar = bar.push(space::horizontal());
             }
+            if index == 1 && retrace_shown {
+                bar = bar.push(retrace.take());
+            }
             if !shown {
                 // The room kept for undo while the markup bar has its own is not a button.
                 if !(index == undo_slot && self.markup_bar) {
@@ -1902,6 +1933,7 @@ impl PdfWindow {
             }
         }
         if !hidden.is_empty() {
+            hidden.extend(retrace);
             let open = self.overflow == Some(Bar::Main);
             bar = bar.push(component::overflow(
                 hidden,

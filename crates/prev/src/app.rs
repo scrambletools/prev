@@ -298,6 +298,7 @@ pub enum Message {
     Markdown(window::Id, markdown::Message),
     SystemTheme(iced::theme::Mode),
     Key(window::Id, Key, Modifiers),
+    Shortcut(window::Id, Action),
     /// Escape was taken by a widget, such as a search field letting go.
     EscapeTaken(window::Id),
     Modifiers(window::Id, Modifiers),
@@ -1204,6 +1205,7 @@ impl Prev {
                         .unwrap_or_else(Task::none)
                 }
             },
+            Message::Shortcut(id, action) => self.shortcut(id, action),
             Message::Modifiers(id, modifiers) => {
                 // Shift, or Command on macOS, moves dropped pages instead of
                 // copying them; Ctrl puts drops in the sidebar.
@@ -1774,6 +1776,11 @@ impl Prev {
                     Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)),
                     _,
                 ) => Some(Message::MouseReleased(id)),
+                (Event::Mouse(iced::mouse::Event::ButtonPressed(button)), _) => match button {
+                    iced::mouse::Button::Back => Some(Message::Shortcut(id, Action::Back)),
+                    iced::mouse::Button::Forward => Some(Message::Shortcut(id, Action::Forward)),
+                    _ => None,
+                },
                 (Event::Mouse(iced::mouse::Event::CursorEntered), _) => {
                     Some(Message::Pointer(id, true))
                 }

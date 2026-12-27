@@ -60,9 +60,8 @@ Planned or considered, but not in prev today:
 - Text inside shapes, shadows, and editing a signature's ink after placing
   it.
 - Page thumbnails that scroll by themselves while a drag nears their edge.
-- A contact sheet view, navigation history (back and forward), a rotated
-  view that leaves the file alone, dark-mode page inversion, and Markdown
-  footnotes.
+- A contact sheet view, a rotated view that leaves the file alone,
+  dark-mode page inversion, and Markdown footnotes.
 - JPEG 2000 export (the `image` crate cannot encode it).
 - On Windows, a picture of what is dragged under the pointer (Windows
   shows its own drag cursor).

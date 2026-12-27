@@ -380,6 +380,7 @@ impl PdfViewer {
                 .filter_map(|(old, value)| Some((keep(&old)?, value)))
                 .collect();
         }
+        self.trail.renumber(&new_of);
         moved(&mut self.displays, keep);
         moved(&mut self.previews, keep);
         moved(&mut self.texts, keep);

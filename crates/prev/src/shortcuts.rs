@@ -45,6 +45,8 @@ pub enum Action {
     PreviousPage,
     FirstPage,
     LastPage,
+    Back,
+    Forward,
 }
 
 #[derive(Clone, Copy)]
@@ -57,6 +59,18 @@ const NONE: u8 = 0;
 const CTRL: u8 = 1;
 const SHIFT: u8 = 2;
 const ALT: u8 = 4;
+
+/// Option with an arrow moves by a word on macOS, whose apps go back with ⌘[.
+const BACK: (u8, Chord) = if cfg!(target_os = "macos") {
+    (CTRL, Chord::Character("["))
+} else {
+    (ALT, Chord::Named(Named::ArrowLeft))
+};
+const FORWARD: (u8, Chord) = if cfg!(target_os = "macos") {
+    (CTRL, Chord::Character("]"))
+} else {
+    (ALT, Chord::Named(Named::ArrowRight))
+};
 
 /// The default shortcuts: (modifiers, key, action); modifiers must match
 /// exactly. The first for each action is the one menus and hints show.
@@ -103,6 +117,8 @@ const TABLE: &[(u8, Chord, Action)] = &[
     (ALT, Chord::Named(Named::ArrowUp), Action::PreviousPage),
     (NONE, Chord::Named(Named::Home), Action::FirstPage),
     (NONE, Chord::Named(Named::End), Action::LastPage),
+    (BACK.0, BACK.1, Action::Back),
+    (FORWARD.0, FORWARD.1, Action::Forward),
 ];
 
 /// Each action's name in the `[keys]` table of the settings file. Escape
@@ -146,6 +162,8 @@ pub const NAMES: &[(Action, &str)] = &[
     (Action::PreviousPage, "previous-page"),
     (Action::FirstPage, "first-page"),
     (Action::LastPage, "last-page"),
+    (Action::Back, "back"),
+    (Action::Forward, "forward"),
 ];
 
 /// The settings file's name for this system's own table in `[keys]`.
@@ -587,6 +605,18 @@ mod tests {
             lookup(&Key::Named(Named::Home), Modifiers::empty()),
             Some(Action::FirstPage)
         );
+        let (back, forward) = if cfg!(target_os = "macos") {
+            (character("["), character("]"))
+        } else {
+            (Key::Named(Named::ArrowLeft), Key::Named(Named::ArrowRight))
+        };
+        let held = if cfg!(target_os = "macos") {
+            Modifiers::COMMAND
+        } else {
+            Modifiers::ALT
+        };
+        assert_eq!(lookup(&back, held), Some(Action::Back));
+        assert_eq!(lookup(&forward, held), Some(Action::Forward));
     }
 
     fn keys(text: &str) -> toml::Table {
