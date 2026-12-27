@@ -48,6 +48,9 @@ markup-tool-select = Вибір
 markup-tool-area = Прямокутне виділення
 markup-tool-sketch = Ескіз
 markup-tool-draw = Малювання
+markup-tool-eraser = Гумка
+markup-eraser-circle = Кругла гумка
+markup-eraser-stroke = Гумка для штрихів
 markup-tool-shapes = Фігури
 markup-tool-text-box = Текстове поле
 # The button that opens the menu of highlight, underline and strikethrough.

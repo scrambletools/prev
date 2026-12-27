@@ -57,6 +57,9 @@ markup-tool-select = 선택
 markup-tool-area = 사각형 선택
 markup-tool-sketch = 스케치
 markup-tool-draw = 그리기
+markup-tool-eraser = 지우개
+markup-eraser-circle = 원형 지우개
+markup-eraser-stroke = 획 지우개
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
 # The button that opens the menu of highlight, underline and strikethrough.

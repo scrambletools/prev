@@ -52,6 +52,11 @@ markup-tool-select = Select
 markup-tool-area = Rectangular selection
 markup-tool-sketch = Sketch
 markup-tool-draw = Draw
+markup-tool-eraser = Eraser
+# In the eraser's menu: erases the ink under a circle that follows the
+# pointer, and erases each pen stroke it touches as a whole.
+markup-eraser-circle = Circle Eraser
+markup-eraser-stroke = Stroke Eraser
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
 # The button that opens the menu of highlight, underline and strikethrough.

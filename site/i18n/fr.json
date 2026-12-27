@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Sélectionner</strong> déplace, redimensionne et modifie le style des annotations ; Delete supprime celle qui est sélectionnée.",
  "7173a9331f33": "<strong>Sélection rectangulaire</strong> choisit une zone à copier en image, ou selon laquelle rogner la page (Ctrl+K).",
  "d49141919eed": "<strong>Esquisser</strong> transforme les tracés qui ressemblent à un rectangle, un ovale ou une ligne en cette forme ; <strong>Dessiner</strong> les garde tels quels.",
+ "86c4874c4cc6": "<strong>Gomme</strong> : la gomme circulaire efface l’encre qui se trouve dessous, en quatre tailles, et la gomme de traits supprime en entier chaque trait de stylo qu’elle touche. Les formes, le texte et les surlignages restent.",
  "b8a5dc9e4e1a": "<strong>Formes</strong> : rectangle, rectangle arrondi, ovale, ligne, flèche, étoile, polygone, bulle de dialogue, une loupe qui agrandit la page en dessous, et un masque qui assombrit tout sauf une ouverture.",
  "499581862a15": "<strong>Zone de texte</strong> et <strong>Note</strong>, avec polices, tailles, couleurs et alignement. Pendant que vous tapez dans une zone de texte, une barre au-dessus met le texte sélectionné en gras (Ctrl+B) ou en italique (Ctrl+I), ou en change la couleur.",
  "3d014d05326a": "<strong>Surligner</strong>, souligner et barrer le texte sélectionné, en cinq couleurs.",

@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Auswählen</strong> verschiebt Anmerkungen, ändert ihre Größe und ihren Stil; Entf löscht die ausgewählte.",
  "7173a9331f33": "<strong>Rechteckige Auswahl</strong> wählt einen Bereich, der als Bild kopiert oder auf den die Seite beschnitten wird (Ctrl+K).",
  "d49141919eed": "<strong>Skizzieren</strong> macht aus Strichen, die wie ein Rechteck, Oval oder eine Linie aussehen, diese Form; <strong>Zeichnen</strong> behält sie so, wie sie gezeichnet wurden.",
+ "86c4874c4cc6": "<strong>Radierer</strong>: Der runde Radierer entfernt die Tinte unter ihm, in vier Größen, und der Strichradierer entfernt jeden Stiftstrich, den er berührt, als Ganzes. Formen, Text und Hervorhebungen bleiben.",
  "b8a5dc9e4e1a": "<strong>Formen</strong>: Rechteck, abgerundetes Rechteck, Oval, Linie, Pfeil, Stern, Polygon, Sprechblase, eine Lupe, die die Seite darunter vergrößert, und eine Maske, die alles außer einem Loch abdunkelt.",
  "499581862a15": "<strong>Textfeld</strong> und <strong>Notiz</strong>, mit Schriften, Größen, Farben und Ausrichtung. Während Sie in ein Textfeld tippen, macht eine Leiste darüber den ausgewählten Text fett (Ctrl+B), kursiv (Ctrl+I) oder andersfarbig.",
  "3d014d05326a": "<strong>Hervorheben</strong>, Unterstreichen und Durchstreichen von ausgewähltem Text, in fünf Farben.",

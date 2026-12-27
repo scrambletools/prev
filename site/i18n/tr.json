@@ -143,6 +143,7 @@
  "577db003ab50": "<strong>Seç</strong> ek açıklamaları taşır, yeniden boyutlandırır ve stilini değiştirir; Delete seçili olanı kaldırır.",
  "7173a9331f33": "<strong>Dikdörtgen seçim</strong> resim olarak kopyalanacak ya da sayfanın kırpılacağı bir alan seçer (Ctrl+K).",
  "d49141919eed": "<strong>Karalama</strong> dikdörtgene, ovale veya çizgiye benzeyen çizimleri o şekle dönüştürür; <strong>Çiz</strong> onları çizildiği gibi bırakır.",
+ "86c4874c4cc6": "<strong>Silgi</strong>: yuvarlak silgi altındaki mürekkebi dört boyutta siler, çizgi silgisi ise dokunduğu her kalem çizgisini bütünüyle kaldırır. Şekiller, metin ve vurgular kalır.",
  "b8a5dc9e4e1a": "<strong>Şekiller</strong>: dikdörtgen, yuvarlatılmış dikdörtgen, oval, çizgi, ok, yıldız, çokgen, konuşma balonu, altındaki sayfayı büyüten bir büyüteç ve bir delik dışında her şeyi karartan bir maske.",
  "3d014d05326a": "Seçili metin üzerinde beş renkte <strong>Vurgula</strong>, altı çizili ve üstü çizili.",
  "4a0cff4fe457": "<strong>İmzala</strong> ve <strong>Karart</strong>, aşağıda anlatılıyor.",

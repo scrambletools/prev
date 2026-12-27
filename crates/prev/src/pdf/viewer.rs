@@ -18,6 +18,7 @@ pub use pages::Pick;
 use prev_pdf::worker::{Edited, PageMarkup, Restructured};
 
 pub mod editing;
+mod erasing;
 pub mod pages;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
@@ -661,7 +662,11 @@ impl PdfViewer {
             PdfMessage::Drag { x, y } => {
                 self.drag(x, y);
                 self.edge = self.edge_scrolls().then_some((x, y));
-                Task::batch([self.request_draft(), self.start_edge_scroll()])
+                Task::batch([
+                    self.erase_to(x, y),
+                    self.request_draft(),
+                    self.start_edge_scroll(),
+                ])
             }
             PdfMessage::EdgeScroll => {
                 self.edge_ticking = false;
