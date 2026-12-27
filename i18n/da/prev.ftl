@@ -511,6 +511,25 @@ settings-input-language-note = Bestemmer, hvilken side et tomt tekstfelt starter
 # The section for editing text files and Markdown's source.
 settings-remember = Husk filer og steder
 settings-remember-note = Startvinduet viser de seneste filer, og en PDF åbnes, hvor du slap. Slår du det fra, glemmes de alle.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Scanninger
+settings-recognize = Genkend tekst i scanninger
+settings-recognize-note = Finder ordene i scannede PDF'er, så du kan søge i, markere, kopiere og fremhæve dem. Det sker på denne computer, og dine filer forbliver, som de er.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Når du slår det til, hentes { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } af { $size }
+settings-recognize-waiting = { $size }, venter på at blive hentet
+# Shown when every language was removed.
+settings-recognize-none = Tilføj et sprog at genkende tekst på.
+settings-recognize-add = Tilføj et sprog…
+settings-recognize-remove = Fjern { $language }
+settings-recognize-retry = Prøv igen
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Kunne ikke hentes: { $detail }
+settings-recognize-unsaved = Kunne ikke gemmes: { $detail }
+settings-recognize-mismatch = Den hentede fil er ikke den, prev forventer, så den blev slettet.
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemets skrift med fast bredde

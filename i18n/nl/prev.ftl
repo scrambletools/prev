@@ -514,6 +514,25 @@ settings-input-language-note = Bepaalt aan welke kant een leeg tekstveld begint.
 # The section for editing text files and Markdown's source.
 settings-remember = Bestanden en posities onthouden
 settings-remember-note = Het startvenster toont recente bestanden en een pdf opent waar je was gebleven. Als je dit uitzet, worden ze allemaal vergeten.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Scans
+settings-recognize = Tekst in scans herkennen
+settings-recognize-note = Vindt de woorden in gescande pdf's, zodat je ze kunt zoeken, selecteren, kopiëren en markeren. Dat gebeurt op deze computer en je bestanden blijven zoals ze zijn.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Als je dit aanzet, wordt { $languages } gedownload: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } van { $size }
+settings-recognize-waiting = { $size }, wacht op downloaden
+# Shown when every language was removed.
+settings-recognize-none = Voeg een taal toe om tekst in te herkennen.
+settings-recognize-add = Taal toevoegen…
+settings-recognize-remove = { $language } verwijderen
+settings-recognize-retry = Opnieuw proberen
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Downloaden is mislukt: { $detail }
+settings-recognize-unsaved = Opslaan is mislukt: { $detail }
+settings-recognize-mismatch = Het gedownloade bestand is niet het bestand dat prev verwacht en is daarom verwijderd.
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systeemlettertype met vaste breedte

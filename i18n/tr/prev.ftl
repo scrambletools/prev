@@ -511,6 +511,25 @@ settings-input-language-note = Boş bir metin alanının hangi taraftan başlaya
 # The section for editing text files and Markdown's source.
 settings-remember = Dosyaları ve yerleri hatırla
 settings-remember-note = Başlangıç penceresi son dosyaları listeler ve PDF kaldığınız yerden açılır. Kapatırsanız hepsi unutulur.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Taramalar
+settings-recognize = Taramalardaki metni tanı
+settings-recognize-note = Taranmış PDF'lerdeki sözcükleri bulur; böylece onları arayabilir, seçebilir, kopyalayabilir ve vurgulayabilirsiniz. Bu işlem bu bilgisayarda yapılır ve dosyalarınız olduğu gibi kalır.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Bunu açınca { $languages } indirilir: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } / { $size }
+settings-recognize-waiting = { $size }, indirilmeyi bekliyor
+# Shown when every language was removed.
+settings-recognize-none = Metnin tanınacağı bir dil ekleyin.
+settings-recognize-add = Dil ekle…
+settings-recognize-remove = Kaldır: { $language }
+settings-recognize-retry = Yeniden dene
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = İndirilemedi: { $detail }
+settings-recognize-unsaved = Kaydedilemedi: { $detail }
+settings-recognize-mismatch = İndirilen dosya prev'in beklediği dosya değil, bu yüzden silindi.
 settings-text-editor = Metin düzenleyici
 # The first entry of the editor's font list.
 settings-editor-font-system = Sistemin sabit genişlikli yazı tipi

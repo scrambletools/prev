@@ -7,6 +7,13 @@ All notable changes to prev. Versions follow
 
 ### Added
 
+- Text recognition in scanned PDFs: turn on "Recognize text in scans" in
+  Settings, General, and pages without text can be searched, selected,
+  copied and highlighted like any other. prev reads them on your
+  computer, the pages in view first, and does not change the file. It is
+  off until you turn it on, which downloads your interface's language and
+  English, 4 to 12 MB together; add any of over 100 languages there.
+  Turning it off deletes them.
 - Search results in the PDF sidebar: every match by page, with the words
   around it. Click one to go to it. Ctrl+Alt+6 opens the list.
 - A PDF opens where you left it, with the same zoom and page layout, and

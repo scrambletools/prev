@@ -427,6 +427,25 @@ settings-input-language-system = কীবোর্ড লেআউট অনু
 settings-input-language-note = খালি টেক্সট ফিল্ড কোন দিক থেকে শুরু হবে তা ঠিক করে। আপনার টাইপ করা টেক্সট নিজের দিক বজায় রাখে।
 settings-remember = ফাইল ও অবস্থান মনে রাখুন
 settings-remember-note = শুরুর উইন্ডোতে সাম্প্রতিক ফাইল দেখায়, আর PDF যেখানে ছেড়েছিলেন সেখানেই খোলে। এটি বন্ধ করলে সব ভুলে যায়।
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = স্ক্যান
+settings-recognize = স্ক্যানে লেখা শনাক্ত করুন
+settings-recognize-note = স্ক্যান করা PDF-এর শব্দ খুঁজে বের করে, যাতে আপনি সেগুলো খুঁজতে, নির্বাচন, কপি ও হাইলাইট করতে পারেন। এটি এই কম্পিউটারেই হয়, আর আপনার ফাইল যেমন আছে তেমনই থাকে।
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = এটি চালু করলে { $languages } ডাউনলোড হবে: { $size }।
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $size }-এর মধ্যে { $done }
+settings-recognize-waiting = { $size }, ডাউনলোডের অপেক্ষায়
+# Shown when every language was removed.
+settings-recognize-none = লেখা শনাক্ত করতে একটি ভাষা যোগ করুন।
+settings-recognize-add = ভাষা যোগ করুন…
+settings-recognize-remove = { $language } সরান
+settings-recognize-retry = আবার চেষ্টা করুন
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = ডাউনলোড করা যায়নি: { $detail }
+settings-recognize-unsaved = সংরক্ষণ করা যায়নি: { $detail }
+settings-recognize-mismatch = ডাউনলোড করা ফাইলটি prev-এর প্রত্যাশিত ফাইল নয়, তাই মুছে ফেলা হয়েছে।
 settings-text-editor = টেক্সট এডিটর
 settings-editor-font-system = সিস্টেমের নির্দিষ্ট-প্রস্থের ফন্ট
 settings-vim = Vim মোশন

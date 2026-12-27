@@ -433,6 +433,25 @@ settings-input-language-system = Seguir o esquema de teclado
 settings-input-language-note = Define o lado em que começa um campo de texto vazio. O texto escrito mantém a sua própria direção.
 settings-remember = Memorizar ficheiros e posições
 settings-remember-note = A janela inicial mostra os ficheiros recentes e um PDF abre onde o deixou. Desativar esta opção esquece todos.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Digitalizações
+settings-recognize = Reconhecer texto em digitalizações
+settings-recognize-note = Encontra as palavras em PDF digitalizados para que as possa procurar, selecionar, copiar e realçar. Acontece neste computador e os seus ficheiros ficam como estão.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Ativar esta opção transfere { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } de { $size }
+settings-recognize-waiting = { $size }, a aguardar transferência
+# Shown when every language was removed.
+settings-recognize-none = Adicione um idioma para reconhecer texto.
+settings-recognize-add = Adicionar um idioma…
+settings-recognize-remove = Remover { $language }
+settings-recognize-retry = Tentar novamente
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Não foi possível transferir: { $detail }
+settings-recognize-unsaved = Não foi possível guardar: { $detail }
+settings-recognize-mismatch = O ficheiro transferido não é o que o prev espera, por isso foi eliminado.
 settings-text-editor = Editor de texto
 settings-editor-font-system = Tipo de letra monoespaçado do sistema
 settings-vim = Movimentos do Vim

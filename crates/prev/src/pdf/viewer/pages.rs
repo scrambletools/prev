@@ -287,6 +287,9 @@ impl PdfViewer {
         let slots = slots(&sent.edit, &restructured.outcome, count);
         let changed: HashSet<usize> = changed(&sent.edit, count).into_iter().collect();
         let new_of = self.remap(&slots, &changed);
+        if matches!(sent.edit, PageEdit::ApplyRedactions) {
+            self.recognizing.read_again();
+        }
         self.info = restructured.info;
         let mut follow = sent
             .select
@@ -385,6 +388,7 @@ impl PdfViewer {
         moved(&mut self.previews, keep);
         moved(&mut self.texts, keep);
         moved(&mut self.links, keep);
+        self.recognizing.renumber(keep);
         // Generations carry on for changed pages too, so their tiles never
         // reuse a key.
         moved(&mut self.generations, |old| new_of.get(old).copied());

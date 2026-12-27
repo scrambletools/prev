@@ -431,6 +431,25 @@ settings-input-language-system = Fuata mpangilio wa kibodi
 settings-input-language-note = Huweka upande ambao sehemu tupu ya maandishi inaanzia. Maandishi unayoandika hubaki na mwelekeo wake.
 settings-remember = Kumbuka faili na mahali
 settings-remember-note = Dirisha la kuanzia linaonyesha faili za hivi karibuni, na PDF hufunguka ulipoiachia. Kuzima hili husahau zote.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Hati zilizochanganuliwa
+settings-recognize = Tambua maandishi katika hati zilizochanganuliwa
+settings-recognize-note = Hupata maneno katika PDF zilizochanganuliwa ili uweze kuyatafuta, kuyachagua, kuyanakili na kuyaangazia. Hufanyika kwenye kompyuta hii, na faili zako hubaki kama zilivyo.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Kuwasha hili hupakua { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } kati ya { $size }
+settings-recognize-waiting = { $size }, inasubiri kupakuliwa
+# Shown when every language was removed.
+settings-recognize-none = Ongeza lugha ya kutambua maandishi.
+settings-recognize-add = Ongeza lugha…
+settings-recognize-remove = Ondoa { $language }
+settings-recognize-retry = Jaribu tena
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Imeshindwa kupakua: { $detail }
+settings-recognize-unsaved = Imeshindwa kuhifadhi: { $detail }
+settings-recognize-mismatch = Faili iliyopakuliwa si ile prev inayoitarajia, kwa hiyo imefutwa.
 settings-text-editor = Kihariri cha maandishi
 settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
 settings-vim = Miondoko ya Vim

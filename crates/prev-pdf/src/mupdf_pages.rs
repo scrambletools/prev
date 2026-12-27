@@ -81,15 +81,16 @@ pub(crate) fn rotate_page(document: &PdfDocument, page: usize, quarter_turns: i3
     pdf_page.set_rotation(turned).map_err(engine_error)
 }
 
+/// The number of the page's object, if it has one.
+pub(crate) fn page_object(document: &PdfDocument, page: usize) -> Option<i32> {
+    let reference = document.find_page(page as i32).ok()?;
+    reference.as_indirect().ok().filter(|object| *object > 0)
+}
+
 pub(crate) fn remove_page(document: &mut PdfDocument, page: usize) -> Result<RemovedPage> {
     let index = check_page(document, page)?;
-    let object = document
-        .find_page(index)
-        .and_then(|reference| reference.as_indirect())
-        .map_err(engine_error)?;
-    if object <= 0 {
-        return Err(Error::Engine("the page is not an indirect object".into()));
-    }
+    let object = page_object(document, page)
+        .ok_or_else(|| Error::Engine("the page is not an indirect object".into()))?;
     keeping_labels(document, |document| {
         document.delete_page(index).map_err(engine_error)
     })?;

@@ -426,6 +426,25 @@ settings-input-language-system = Σύμφωνα με τη διάταξη πλη�
 settings-input-language-note = Ορίζει από ποια πλευρά ξεκινά ένα κενό πεδίο κειμένου. Το κείμενο που πληκτρολογείτε διατηρεί τη δική του κατεύθυνση.
 settings-remember = Απομνημόνευση αρχείων και θέσεων
 settings-remember-note = Το παράθυρο έναρξης δείχνει τα πρόσφατα αρχεία και κάθε PDF ανοίγει εκεί που το αφήσατε. Με την απενεργοποίηση διαγράφονται όλα.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Σαρώσεις
+settings-recognize = Αναγνώριση κειμένου σε σαρώσεις
+settings-recognize-note = Βρίσκει τις λέξεις σε σαρωμένα PDF, ώστε να μπορείτε να τις αναζητάτε, να τις επιλέγετε, να τις αντιγράφετε και να τις επισημαίνετε. Γίνεται σε αυτόν τον υπολογιστή και τα αρχεία σας μένουν όπως είναι.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Με την ενεργοποίηση γίνεται λήψη: { $languages }, { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } από { $size }
+settings-recognize-waiting = { $size }, σε αναμονή για λήψη
+# Shown when every language was removed.
+settings-recognize-none = Προσθέστε μια γλώσσα για την αναγνώριση κειμένου.
+settings-recognize-add = Προσθήκη γλώσσας…
+settings-recognize-remove = Αφαίρεση: { $language }
+settings-recognize-retry = Δοκιμή ξανά
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Η λήψη απέτυχε: { $detail }
+settings-recognize-unsaved = Η αποθήκευση απέτυχε: { $detail }
+settings-recognize-mismatch = Το αρχείο που λήφθηκε δεν είναι αυτό που περιμένει το prev, γι' αυτό διαγράφηκε.
 settings-text-editor = Επεξεργαστής κειμένου
 settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
 settings-vim = Κινήσεις Vim

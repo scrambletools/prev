@@ -57,13 +57,18 @@ PDF bookmarks.
 .TP
 .I ~/.local/state/prev/recent.toml
 Recent files and where each PDF was left.
+.TP
+.I ~/.local/state/prev/tessdata
+Languages downloaded for recognizing text in scans; deleted when that is
+turned off.
 .PP
 API keys for the assistant's cloud models are kept in the Secret Service,
 not in these files.
 .SH ENVIRONMENT
 .TP
 .B XDG_CONFIG_HOME\fR, \fBXDG_DATA_HOME\fR, \fBXDG_STATE_HOME\fR, \fBXDG_RUNTIME_DIR
-Where settings, data, recent files and the instance socket go, when set.
+Where settings, data, recent files, recognition languages and the instance
+socket go, when set.
 .SH NOTES
 prev uses these programs when they are installed:
 .B wl-copy

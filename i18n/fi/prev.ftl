@@ -424,6 +424,25 @@ settings-input-language-system = Seuraa näppäimistöasettelua
 settings-input-language-note = Määrittää, kummasta reunasta tyhjä tekstikenttä alkaa. Kirjoittamasi teksti säilyttää oman suuntansa.
 settings-remember = Muista tiedostot ja kohdat
 settings-remember-note = Aloitusikkuna näyttää viimeisimmät tiedostot, ja PDF avautuu siitä, mihin jäit. Kun tämä poistetaan käytöstä, kaikki unohdetaan.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Skannaukset
+settings-recognize = Tunnista teksti skannauksista
+settings-recognize-note = Löytää sanat skannatuista PDF-tiedostoista, jotta voit hakea, valita, kopioida ja korostaa niitä. Tämä tapahtuu tällä tietokoneella, ja tiedostosi pysyvät ennallaan.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Käyttöönotto lataa: { $languages }, { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } / { $size }
+settings-recognize-waiting = { $size }, odottaa latausta
+# Shown when every language was removed.
+settings-recognize-none = Lisää kieli, jolla teksti tunnistetaan.
+settings-recognize-add = Lisää kieli…
+settings-recognize-remove = Poista { $language }
+settings-recognize-retry = Yritä uudelleen
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Lataus epäonnistui: { $detail }
+settings-recognize-unsaved = Tallennus epäonnistui: { $detail }
+settings-recognize-mismatch = Ladattu tiedosto ei ole se, jota prev odottaa, joten se poistettiin.
 settings-text-editor = Tekstieditori
 settings-editor-font-system = Järjestelmän tasalevyinen fontti
 settings-vim = Vim-liikkeet

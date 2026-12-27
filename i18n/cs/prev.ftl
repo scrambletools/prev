@@ -449,6 +449,25 @@ settings-input-language-system = Podle rozložení klávesnice
 settings-input-language-note = Určuje, na které straně začíná prázdné textové pole. Napsaný text si zachovává vlastní směr.
 settings-remember = Pamatovat si soubory a místa
 settings-remember-note = Úvodní okno ukazuje nedávné soubory a PDF se otevře tam, kde jste skončili. Vypnutím se vše zapomene.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Skeny
+settings-recognize = Rozpoznávat text ve skenech
+settings-recognize-note = Najde slova v naskenovaných PDF, takže je můžete hledat, vybírat, kopírovat a zvýrazňovat. Probíhá to v tomto počítači a vaše soubory zůstanou, jak jsou.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Zapnutím se stáhne { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } z { $size }
+settings-recognize-waiting = { $size }, čeká na stažení
+# Shown when every language was removed.
+settings-recognize-none = Přidejte jazyk, ve kterém se má text rozpoznávat.
+settings-recognize-add = Přidat jazyk…
+settings-recognize-remove = Odebrat: { $language }
+settings-recognize-retry = Zkusit znovu
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Nepodařilo se stáhnout: { $detail }
+settings-recognize-unsaved = Nepodařilo se uložit: { $detail }
+settings-recognize-mismatch = Stažený soubor není ten, který prev očekává, a proto byl smazán.
 settings-text-editor = Textový editor
 settings-editor-font-system = Systémové písmo s pevnou šířkou
 settings-vim = Pohyby Vim

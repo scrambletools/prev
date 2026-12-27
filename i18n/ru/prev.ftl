@@ -539,6 +539,25 @@ settings-input-language-note = Определяет, с какой сторон�
 # The section for editing text files and Markdown's source.
 settings-remember = Запоминать файлы и места
 settings-remember-note = В начальном окне показаны недавние файлы, а PDF открывается там, где вы остановились. При выключении всё забывается.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Сканы
+settings-recognize = Распознавать текст в сканах
+settings-recognize-note = Находит слова в отсканированных PDF, чтобы их можно было искать, выделять, копировать и подсвечивать. Всё происходит на этом компьютере, а ваши файлы остаются без изменений.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = При включении загрузится { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } из { $size }
+settings-recognize-waiting = { $size }, ожидает загрузки
+# Shown when every language was removed.
+settings-recognize-none = Добавьте язык, на котором распознавать текст.
+settings-recognize-add = Добавить язык…
+settings-recognize-remove = Удалить: { $language }
+settings-recognize-retry = Повторить
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Не удалось загрузить: { $detail }
+settings-recognize-unsaved = Не удалось сохранить: { $detail }
+settings-recognize-mismatch = Загруженный файл не тот, которого ожидает prev, поэтому он удалён.
 settings-text-editor = Текстовый редактор
 # The first entry of the editor's font list.
 settings-editor-font-system = Системный моноширинный шрифт

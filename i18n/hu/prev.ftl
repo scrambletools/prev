@@ -426,6 +426,25 @@ settings-input-language-system = A billentyűzetkiosztás szerint
 settings-input-language-note = Meghatározza, melyik oldalon kezdődik egy üres szövegmező. A begépelt szöveg megtartja a saját irányát.
 settings-remember = Fájlok és helyek megjegyzése
 settings-remember-note = A kezdőablak a legutóbbi fájlokat mutatja, a PDF pedig ott nyílik meg, ahol abbahagyta. Kikapcsoláskor mindet elfelejti.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Beolvasott oldalak
+settings-recognize = Szöveg felismerése a beolvasott oldalakon
+settings-recognize-note = Megkeresi a szavakat a beolvasott PDF-ekben, így kereshet bennük, kijelölheti, másolhatja és kiemelheti őket. Mindez ezen a számítógépen történik, a fájljai pedig változatlanok maradnak.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Bekapcsoláskor letöltődik: { $languages }, { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } / { $size }
+settings-recognize-waiting = { $size }, letöltésre vár
+# Shown when every language was removed.
+settings-recognize-none = Adjon hozzá egy nyelvet a szövegfelismeréshez.
+settings-recognize-add = Nyelv hozzáadása…
+settings-recognize-remove = { $language } eltávolítása
+settings-recognize-retry = Próbálja újra
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Nem sikerült letölteni: { $detail }
+settings-recognize-unsaved = Nem sikerült menteni: { $detail }
+settings-recognize-mismatch = A letöltött fájl nem az, amelyet a prev vár, ezért törölve lett.
 settings-text-editor = Szövegszerkesztő
 settings-editor-font-system = Rendszer fix szélességű betűtípusa
 settings-vim = Vim-mozgások

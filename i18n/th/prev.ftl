@@ -415,6 +415,25 @@ settings-input-language-system = ตามรูปแบบแป้นพิ�
 settings-input-language-note = กำหนดว่าช่องข้อความว่างจะเริ่มจากด้านใด ข้อความที่คุณพิมพ์จะคงทิศทางของตัวเองไว้
 settings-remember = จดจำไฟล์และตำแหน่ง
 settings-remember-note = หน้าต่างเริ่มต้นแสดงไฟล์ล่าสุด และ PDF จะเปิดตรงที่คุณค้างไว้ หากปิดตัวเลือกนี้ ข้อมูลทั้งหมดจะถูกลืม
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = เอกสารสแกน
+settings-recognize = จดจำข้อความในเอกสารสแกน
+settings-recognize-note = ค้นหาคำใน PDF ที่สแกนไว้ เพื่อให้คุณค้นหา เลือก คัดลอก และไฮไลต์ได้ ทั้งหมดทำบนคอมพิวเตอร์เครื่องนี้ และไฟล์ของคุณยังคงเดิม
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = การเปิดตัวเลือกนี้จะดาวน์โหลด { $languages }: { $size }
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } จาก { $size }
+settings-recognize-waiting = { $size } กำลังรอดาวน์โหลด
+# Shown when every language was removed.
+settings-recognize-none = เพิ่มภาษาที่ต้องการจดจำข้อความ
+settings-recognize-add = เพิ่มภาษา…
+settings-recognize-remove = ลบ { $language }
+settings-recognize-retry = ลองอีกครั้ง
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = ดาวน์โหลดไม่ได้: { $detail }
+settings-recognize-unsaved = บันทึกไม่ได้: { $detail }
+settings-recognize-mismatch = ไฟล์ที่ดาวน์โหลดไม่ใช่ไฟล์ที่ prev คาดไว้ จึงถูกลบแล้ว
 settings-text-editor = ตัวแก้ไขข้อความ
 settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
 settings-vim = Vim โมชัน

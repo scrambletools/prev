@@ -511,6 +511,25 @@ settings-input-language-note = Define o lado em que um campo de texto vazio come
 # The section for editing text files and Markdown's source.
 settings-remember = Lembrar arquivos e posições
 settings-remember-note = A janela inicial lista os arquivos recentes, e um PDF abre onde você parou. Desativar esta opção esquece todos.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Digitalizações
+settings-recognize = Reconhecer texto em digitalizações
+settings-recognize-note = Encontra as palavras em PDFs digitalizados para que você possa pesquisar, selecionar, copiar e destacar. Isso acontece neste computador, e seus arquivos ficam como estão.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Ativar esta opção baixa { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } de { $size }
+settings-recognize-waiting = { $size }, aguardando download
+# Shown when every language was removed.
+settings-recognize-none = Adicione um idioma para reconhecer texto.
+settings-recognize-add = Adicionar um idioma…
+settings-recognize-remove = Remover { $language }
+settings-recognize-retry = Tentar novamente
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Não foi possível baixar: { $detail }
+settings-recognize-unsaved = Não foi possível salvar: { $detail }
+settings-recognize-mismatch = O arquivo baixado não é o que o prev espera, por isso foi excluído.
 settings-text-editor = Editor de texto
 # The first entry of the editor's font list.
 settings-editor-font-system = Fonte monoespaçada do sistema

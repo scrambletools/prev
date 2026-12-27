@@ -432,6 +432,25 @@ settings-input-language-system = Segueix la disposició del teclat
 settings-input-language-note = Defineix el costat on comença un camp de text buit. El text que escrius manté la seva pròpia direcció.
 settings-remember = Recorda els fitxers i les posicions
 settings-remember-note = La finestra d'inici mostra els fitxers recents, i un PDF s'obre on el vas deixar. Si ho desactives, s'obliden tots.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Documents escanejats
+settings-recognize = Reconeix el text dels documents escanejats
+settings-recognize-note = Troba les paraules dels PDF escanejats perquè les puguis cercar, seleccionar, copiar i ressaltar. Es fa en aquest ordinador i els teus fitxers queden com estan.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = En activar-ho es baixa { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } de { $size }
+settings-recognize-waiting = { $size }, esperant per baixar
+# Shown when every language was removed.
+settings-recognize-none = Afegeix una llengua per reconèixer-hi text.
+settings-recognize-add = Afegeix una llengua…
+settings-recognize-remove = Elimina { $language }
+settings-recognize-retry = Torna-ho a provar
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = No s'ha pogut baixar: { $detail }
+settings-recognize-unsaved = No s'ha pogut desar: { $detail }
+settings-recognize-mismatch = El fitxer baixat no és el que prev espera i s'ha suprimit.
 settings-text-editor = Editor de text
 settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
 settings-vim = Moviments del Vim

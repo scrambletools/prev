@@ -519,6 +519,25 @@ settings-input-language-note = यह तय करता है कि खा�
 # The section for editing text files and Markdown's source.
 settings-remember = फ़ाइलें और जगहें याद रखें
 settings-remember-note = शुरुआती विंडो हाल की फ़ाइलें दिखाती है और PDF वहीं खुलती है जहाँ आपने छोड़ी थी। इसे बंद करने पर सब भुला दिया जाता है।
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = स्कैन
+settings-recognize = स्कैन में टेक्स्ट पहचानें
+settings-recognize-note = स्कैन की गई PDF में शब्द ढूँढता है, ताकि आप उन्हें खोज, चुन, कॉपी और हाइलाइट कर सकें। यह इसी कंप्यूटर पर होता है और आपकी फ़ाइलें जैसी हैं वैसी ही रहती हैं।
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = इसे चालू करने पर { $languages } डाउनलोड होगी: { $size }।
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $size } में से { $done }
+settings-recognize-waiting = { $size }, डाउनलोड की प्रतीक्षा में
+# Shown when every language was removed.
+settings-recognize-none = टेक्स्ट पहचानने के लिए कोई भाषा जोड़ें।
+settings-recognize-add = भाषा जोड़ें…
+settings-recognize-remove = { $language } हटाएँ
+settings-recognize-retry = फिर कोशिश करें
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = डाउनलोड नहीं हो सका: { $detail }
+settings-recognize-unsaved = सहेजा नहीं जा सका: { $detail }
+settings-recognize-mismatch = डाउनलोड की गई फ़ाइल वह नहीं है जिसकी prev को अपेक्षा है, इसलिए उसे हटा दिया गया।
 settings-text-editor = टेक्स्ट संपादक
 # The first entry of the editor's font list.
 settings-editor-font-system = सिस्टम का निश्चित चौड़ाई वाला फ़ॉन्ट

@@ -547,6 +547,25 @@ settings-input-language-note = يحدد الجانب الذي يبدأ منه ح
 # The section for editing text files and Markdown's source.
 settings-remember = تذكّر الملفات والمواضع
 settings-remember-note = تعرض نافذة البدء الملفات الأخيرة، ويُفتح ملف PDF حيث تركته. إيقاف هذا الخيار يمحوها كلها.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = المستندات الممسوحة
+settings-recognize = التعرّف على النص في المستندات الممسوحة
+settings-recognize-note = يعثر على الكلمات في ملفات PDF الممسوحة ضوئيًا، لتتمكن من البحث فيها وتحديدها ونسخها وتمييزها. يحدث ذلك على هذا الكمبيوتر، وتبقى ملفاتك كما هي.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = تشغيل هذا الخيار ينزّل { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } من { $size }
+settings-recognize-waiting = { $size }، بانتظار التنزيل
+# Shown when every language was removed.
+settings-recognize-none = أضف لغة للتعرّف على النص بها.
+settings-recognize-add = إضافة لغة…
+settings-recognize-remove = إزالة { $language }
+settings-recognize-retry = إعادة المحاولة
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = تعذّر التنزيل: { $detail }
+settings-recognize-unsaved = تعذّر الحفظ: { $detail }
+settings-recognize-mismatch = الملف الذي نُزّل ليس الملف الذي يتوقعه prev، لذلك حُذف.
 settings-text-editor = محرر النصوص
 # The first entry of the editor's font list.
 settings-editor-font-system = خط النظام ذو العرض الثابت
