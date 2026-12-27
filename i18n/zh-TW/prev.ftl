@@ -487,6 +487,25 @@ settings-input-language-note = 決定空白文字欄位從哪一側開始。你�
 # The section for editing text files and Markdown's source.
 settings-remember = 記住檔案和位置
 settings-remember-note = 開始視窗會列出最近的檔案，PDF 會在您上次離開的位置開啟。關閉後將全部清除。
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = 掃描文件
+settings-recognize = 辨識掃描文件中的文字
+settings-recognize-note = 找出掃描版 PDF 中的文字，讓您可以搜尋、選取、複製和醒目提示。辨識在這部電腦上進行，您的檔案維持不變。
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = 開啟後將下載 { $languages }：{ $size }。
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done }，共 { $size }
+settings-recognize-waiting = { $size }，等待下載
+# Shown when every language was removed.
+settings-recognize-none = 加入要辨識的語言。
+settings-recognize-add = 加入語言…
+settings-recognize-remove = 移除{ $language }
+settings-recognize-retry = 再試一次
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = 無法下載：{ $detail }
+settings-recognize-unsaved = 無法儲存：{ $detail }
+settings-recognize-mismatch = 下載的檔案不是 prev 預期的檔案，因此已刪除。
 settings-text-editor = 文字編輯器
 # The first entry of the editor's font list.
 settings-editor-font-system = 系統等寬字體

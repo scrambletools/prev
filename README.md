@@ -44,6 +44,11 @@ For a walkthrough of every feature with more screenshots, see
   switch in Settings turns this off and forgets them.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
+- **Text in scans:** with "Recognize text in scans" on in Settings, pages
+  that are pictures of paper can be searched, selected, copied and
+  highlighted too, in over 100 languages. prev reads them on your
+  computer and leaves the file as it is. It is off at first; turning it
+  on downloads your language and English.
 - **PDF markup,** as in Preview's markup toolbar:
   - Highlight, underline and strikethrough text, in five colors.
   - Sketch (strokes become rectangles, ovals and lines when they look like
@@ -169,7 +174,8 @@ For a walkthrough of every feature with more screenshots, see
     pointer is outside the window.
 - **Settings** (the gear button or Ctrl+,), in tabs: appearance, the
   system accent color, the floating toolbar and its transparency,
-  animations, corner radius, the interface and input languages, the
+  animations, corner radius, the interface and input languages, text
+  recognition in scans and its languages, the
   assistant's models, the agents allowed to control prev, and where
   signatures, version history and bookmarks are kept. They are saved in `~/.config/prev.toml`
   (`%APPDATA%\prev\prev.toml` on Windows,

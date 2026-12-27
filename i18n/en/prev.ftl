@@ -525,6 +525,25 @@ settings-input-language-note = Sets the side an empty text field starts on. Text
 # The section for editing text files and Markdown's source.
 settings-remember = Remember files and places
 settings-remember-note = The start window lists recent files, and a PDF opens where you left it. Turning this off forgets them all.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Scans
+settings-recognize = Recognize text in scans
+settings-recognize-note = Finds the words in scanned PDFs, so you can search, select, copy and highlight them. It happens on this computer, and your files stay as they are.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Turning this on downloads { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } of { $size }
+settings-recognize-waiting = { $size }, waiting to download
+# Shown when every language was removed.
+settings-recognize-none = Add a language to recognize text in.
+settings-recognize-add = Add a language…
+settings-recognize-remove = Remove { $language }
+settings-recognize-retry = Try again
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Could not download it: { $detail }
+settings-recognize-unsaved = Could not save it: { $detail }
+settings-recognize-mismatch = The downloaded file is not the one prev expects, so it was deleted.
 settings-text-editor = Text editor
 # The first entry of the editor's font list.
 settings-editor-font-system = System fixed width font

@@ -432,6 +432,25 @@ settings-input-language-system = کی بورڈ لے آؤٹ کے مطابق
 settings-input-language-note = طے کرتا ہے کہ خالی ٹیکسٹ فیلڈ کس طرف سے شروع ہو۔ آپ جو متن ٹائپ کرتے ہیں وہ اپنی سمت برقرار رکھتا ہے۔
 settings-remember = فائلیں اور جگہیں یاد رکھیں
 settings-remember-note = ابتدائی ونڈو حالیہ فائلیں دکھاتی ہے اور PDF وہیں کھلتی ہے جہاں آپ نے چھوڑی تھی۔ اسے بند کرنے سے سب بھلا دی جاتی ہیں۔
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = اسکین
+settings-recognize = اسکین میں متن پہچانیں
+settings-recognize-note = اسکین شدہ PDF میں الفاظ ڈھونڈتا ہے تاکہ آپ انہیں تلاش، منتخب، کاپی اور نمایاں کر سکیں۔ یہ اسی کمپیوٹر پر ہوتا ہے اور آپ کی فائلیں ویسی ہی رہتی ہیں۔
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = اسے آن کرنے سے { $languages } ڈاؤن لوڈ ہوگی: { $size }۔
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $size } میں سے { $done }
+settings-recognize-waiting = { $size }، ڈاؤن لوڈ کا انتظار ہے
+# Shown when every language was removed.
+settings-recognize-none = متن پہچاننے کے لیے کوئی زبان شامل کریں۔
+settings-recognize-add = زبان شامل کریں…
+settings-recognize-remove = { $language } ہٹائیں
+settings-recognize-retry = دوبارہ کوشش کریں
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = ڈاؤن لوڈ نہیں ہو سکا: { $detail }
+settings-recognize-unsaved = محفوظ نہیں ہو سکا: { $detail }
+settings-recognize-mismatch = ڈاؤن لوڈ کی گئی فائل وہ نہیں جس کی prev کو توقع ہے، اس لیے اسے حذف کر دیا گیا۔
 settings-text-editor = ٹیکسٹ ایڈیٹر
 settings-editor-font-system = سسٹم کا یکساں چوڑائی والا فونٹ
 settings-vim = Vim موشنز

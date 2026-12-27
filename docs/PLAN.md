@@ -56,7 +56,9 @@ Planned or considered, but not in prev today:
 - Images dropped on an image window's sidebar going where they are let
   go, not after the others.
 - Cryptographic (PAdES) signatures; the save path leaves room for them.
-- OCR (possible with MuPDF and Tesseract) and markup on SVG drawings.
+- Writing the text recognized in a scan into an exported copy, and
+  recognizing pages scanned sideways or with vertical text.
+- Markup on SVG drawings.
 - Text inside shapes, shadows, and editing a signature's ink after placing
   it.
 - Page thumbnails that scroll by themselves while a drag nears their edge.
@@ -113,6 +115,29 @@ without touching the interface if MuPDF's license ever became a problem.
   that scrolling or zooming made stale are cancelled.
 - Selections and annotations being edited are drawn by iced over the
   tiles, so they never cause a re-render.
+
+### Text recognition
+
+Off until turned on in Settings. Tesseract comes built into MuPDF on
+every platform; `prev-pdf` calls its C interface itself
+(`tesseract.rs`), as MuPDF's OCR device spreads a word's letters evenly
+from left to right, which misplaces those of right to left words.
+
+- One thread reads pages for every window, those in view first, then the
+  rest of the document from there on. A page being read in the background
+  gives way to one that comes into view.
+- Only pages without text of their own are read, without their
+  annotations, at 300 dpi. The text goes to a slot the page's displays
+  share, so search, selection, copying, highlighting and the agents'
+  tools find it like any other. Slots follow pages as they move, and are
+  dropped when a page turns or is cropped or redactions are applied.
+- The text stays in memory while the document is open. It is not written
+  to the file, nor kept on disk.
+- Languages are Tesseract's `tessdata_fast` files at a pinned commit,
+  downloaded from GitHub. prev holds each one's size and SHA-256
+  (`recognition/languages.rs`) and refuses a file that differs.
+- Tests read `crates/prev-pdf/tests/scans/scans.pdf` with languages from
+  `scripts/fetch-tessdata.sh`, in CI on Linux, Windows and macOS.
 
 ### Editing and saving
 

@@ -1,1 +1,5 @@
 i18n/** linguist-detectable=false
+# Read by bash and sha256sum on Windows too.
+scripts/fetch-tessdata.sh text eol=lf
+crates/prev-pdf/tests/scans/tessdata.sha256 text eol=lf
+*.pdf binary

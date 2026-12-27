@@ -419,6 +419,25 @@ settings-input-language-system = Theo bố cục bàn phím
 settings-input-language-note = Đặt phía bắt đầu của trường văn bản trống. Văn bản bạn nhập vẫn giữ hướng riêng của nó.
 settings-remember = Ghi nhớ tệp và vị trí
 settings-remember-note = Cửa sổ bắt đầu liệt kê các tệp gần đây, và PDF mở ra ở chỗ bạn dừng lại. Tắt mục này sẽ quên tất cả.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Bản quét
+settings-recognize = Nhận dạng văn bản trong bản quét
+settings-recognize-note = Tìm các từ trong PDF được quét để bạn có thể tìm kiếm, chọn, sao chép và tô sáng. Việc này diễn ra trên máy tính này, và các tệp của bạn vẫn giữ nguyên.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Bật mục này sẽ tải xuống { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } trên { $size }
+settings-recognize-waiting = { $size }, đang chờ tải xuống
+# Shown when every language was removed.
+settings-recognize-none = Thêm một ngôn ngữ để nhận dạng văn bản.
+settings-recognize-add = Thêm ngôn ngữ…
+settings-recognize-remove = Xóa { $language }
+settings-recognize-retry = Thử lại
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Không thể tải xuống: { $detail }
+settings-recognize-unsaved = Không thể lưu: { $detail }
+settings-recognize-mismatch = Tệp tải xuống không phải là tệp prev mong đợi nên đã bị xóa.
 settings-text-editor = Trình soạn thảo văn bản
 settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
 settings-vim = Chuyển động Vim

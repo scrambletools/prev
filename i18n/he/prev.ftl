@@ -433,6 +433,25 @@ settings-input-language-system = לפי פריסת המקלדת
 settings-input-language-note = קובעת מאיזה צד מתחיל שדה טקסט ריק. טקסט שמקלידים נשאר בכיוון שלו.
 settings-remember = לזכור קבצים ומיקומים
 settings-remember-note = חלון הפתיחה מציג קבצים אחרונים, וקובץ PDF נפתח במקום שבו הפסקתם. כיבוי האפשרות מוחק את הכול.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = סריקות
+settings-recognize = זיהוי טקסט בסריקות
+settings-recognize-note = מוצא את המילים בקובצי PDF סרוקים, כדי שתוכלו לחפש, לבחור, להעתיק ולהדגיש אותן. הזיהוי נעשה במחשב הזה, והקבצים שלכם נשארים כמו שהם.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = הפעלת האפשרות מורידה { $languages }: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } מתוך { $size }
+settings-recognize-waiting = { $size }, בהמתנה להורדה
+# Shown when every language was removed.
+settings-recognize-none = הוסיפו שפה לזיהוי טקסט.
+settings-recognize-add = הוספת שפה…
+settings-recognize-remove = הסרת { $language }
+settings-recognize-retry = ניסיון נוסף
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = ההורדה נכשלה: { $detail }
+settings-recognize-unsaved = השמירה נכשלה: { $detail }
+settings-recognize-mismatch = הקובץ שהורד אינו הקובץ ש־prev מצפה לו, ולכן הוא נמחק.
 settings-text-editor = עורך טקסט
 settings-editor-font-system = גופן ברוחב קבוע של המערכת
 settings-vim = תנועות Vim

@@ -1,6 +1,7 @@
 //! `Engine` implementation backed by MuPDF.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use crate::engine::{
     OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
+use crate::recognize::{Recognized, Scan};
 use crate::text::{TextChar, TextLayout, TextLine, whole_matches};
 use crate::{mupdf_annotations, mupdf_pages};
 
@@ -45,6 +47,7 @@ impl Engine for MupdfEngine {
             rewrite: false,
             draft: None,
             own_appearance: HashSet::new(),
+            recognized: RefCell::default(),
         }))
     }
 
@@ -71,6 +74,9 @@ struct MupdfDocument {
     draft: Option<(usize, String, PdfDocument)>,
     /// Form boxes whose appearance was made since the file was opened.
     own_appearance: HashSet<i32>,
+    /// Text recognized in scanned pages, by the page's object number, which
+    /// stays the same as pages move.
+    recognized: RefCell<HashMap<i32, Recognized>>,
 }
 
 impl MupdfDocument {
@@ -88,6 +94,26 @@ impl MupdfDocument {
             return Err(Error::PageOutOfRange(index));
         }
         self.document.load_page(index as i32).map_err(engine_error)
+    }
+
+    /// Where text recognized in the page goes.
+    fn recognized_in(&self, index: usize) -> Recognized {
+        match mupdf_pages::page_object(&self.document, index) {
+            Some(object) => self
+                .recognized
+                .borrow_mut()
+                .entry(object)
+                .or_default()
+                .clone(),
+            None => Recognized::default(),
+        }
+    }
+
+    /// Forgets text recognized in a page that no longer looks the same.
+    fn forget_recognized(&mut self, index: usize) {
+        if let Some(object) = mupdf_pages::page_object(&self.document, index) {
+            self.recognized.get_mut().remove(&object);
+        }
     }
 
     /// Converts a destination to a target in top-left page space. MuPDF
@@ -225,7 +251,52 @@ impl Document for MupdfDocument {
             list,
             bounds,
             transparent: false,
+            recognized: self.recognized_in(index),
         }))
+    }
+
+    fn scan(&self, index: usize) -> Result<Option<Scan>> {
+        let page = self.load_page(index)?;
+        let bounds = page.bounds().map_err(engine_error)?;
+        let list = page.to_display_list(false).map_err(engine_error)?;
+        if list.is_empty() {
+            return Ok(None);
+        }
+        let bare = MupdfPage {
+            list,
+            bounds,
+            transparent: false,
+            recognized: Recognized::default(),
+        };
+        let has_text = bare
+            .text()?
+            .lines
+            .iter()
+            .flat_map(|line| &line.chars)
+            .any(|char| !char.character.is_whitespace());
+        Ok((!has_text).then(|| Scan {
+            page: Arc::new(bare),
+            recognized: self.recognized_in(index),
+        }))
+    }
+
+    fn recognized(&self) -> Vec<(usize, Recognized)> {
+        let recognized = self.recognized.borrow();
+        (0..self.page_count().unwrap_or(0))
+            .filter_map(|index| {
+                let object = mupdf_pages::page_object(&self.document, index)?;
+                Some((index, recognized.get(&object)?.clone()))
+            })
+            .take(recognized.len())
+            .collect()
+    }
+
+    fn keep_recognized(&mut self, pages: Vec<(usize, Recognized)>) {
+        for (index, recognized) in pages {
+            if let Some(object) = mupdf_pages::page_object(&self.document, index) {
+                self.recognized.get_mut().insert(object, recognized);
+            }
+        }
     }
 
     fn annotations(&self, page: usize) -> Result<Vec<Annotation>> {
@@ -318,6 +389,7 @@ impl Document for MupdfDocument {
     }
 
     fn rotate_page(&mut self, page: usize, quarter_turns: i32) -> Result<()> {
+        self.forget_recognized(page);
         mupdf_pages::rotate_page(&self.document, page, quarter_turns)
     }
 
@@ -346,10 +418,12 @@ impl Document for MupdfDocument {
     }
 
     fn crop_page(&mut self, page: usize, rect: Rect) -> Result<CropBox> {
+        self.forget_recognized(page);
         mupdf_pages::crop_page(&self.document, page, rect)
     }
 
     fn set_crop_box(&mut self, page: usize, crop: &CropBox) -> Result<CropBox> {
+        self.forget_recognized(page);
         mupdf_pages::set_crop_box(&self.document, page, crop)
     }
 
@@ -357,6 +431,8 @@ impl Document for MupdfDocument {
         let applied = mupdf_pages::apply_redactions(&self.document)?;
         if applied > 0 {
             self.rewrite = true;
+            // It may hold words that are now gone.
+            self.recognized.get_mut().clear();
         }
         Ok(applied)
     }
@@ -411,6 +487,7 @@ fn page_display(document: &PdfDocument, transparent: bool) -> Result<Arc<dyn Pag
         list,
         bounds,
         transparent,
+        recognized: Recognized::default(),
     }))
 }
 
@@ -419,6 +496,7 @@ struct MupdfPage {
     bounds: mupdf::Rect,
     /// Renders on a transparent background instead of white paper.
     transparent: bool,
+    recognized: Recognized,
 }
 
 fn offset_rect(rect: mupdf::Rect, origin: mupdf::Rect) -> Rect {
@@ -554,6 +632,9 @@ impl PageDisplay for MupdfPage {
                 }
             }
         }
+        if let Some(recognized) = self.recognized.text() {
+            lines.extend(recognized.lines.iter().cloned());
+        }
         Ok(TextLayout { lines })
     }
 
@@ -569,26 +650,29 @@ impl PageDisplay for MupdfPage {
             .iter()
             .map(|quad| offset_quad(quad.clone(), &self.bounds))
             .collect();
-        let hits = whole_matches(boxes, needle.trim().chars().count());
-        if !needle.chars().any(arabic::is_arabic) {
-            return Ok(hits);
-        }
-        let letters = self.letters()?;
-        let mut found = arabic::search(&letters, needle);
-        // MuPDF also finds what goes on over the end of a line, and text
-        // that isn't horizontal.
-        for hit in hits.iter().map(Quad::bounds) {
-            let center = hit.center();
-            if !found.iter().any(|(_, area)| area.contains(center)) {
-                let line = letters
-                    .iter()
-                    .find(|letter| letter.bounds.contains(center))
-                    .map_or(usize::MAX, |letter| letter.line);
-                found.push((line, hit));
+        let mut matches = whole_matches(boxes, needle.trim().chars().count());
+        if needle.chars().any(arabic::is_arabic) {
+            let letters = self.letters()?;
+            let mut found = arabic::search(&letters, needle);
+            // MuPDF also finds what goes on over the end of a line, and text
+            // that isn't horizontal.
+            for hit in matches.iter().map(Quad::bounds) {
+                let center = hit.center();
+                if !found.iter().any(|(_, area)| area.contains(center)) {
+                    let line = letters
+                        .iter()
+                        .find(|letter| letter.bounds.contains(center))
+                        .map_or(usize::MAX, |letter| letter.line);
+                    found.push((line, hit));
+                }
             }
+            found.sort_by_key(|(line, _)| *line);
+            matches = found.into_iter().map(|(_, area)| area.into()).collect();
         }
-        found.sort_by_key(|(line, _)| *line);
-        Ok(found.into_iter().map(|(_, area)| area.into()).collect())
+        if let Some(recognized) = self.recognized.text() {
+            matches.extend(recognized.search(needle));
+        }
+        Ok(matches)
     }
 }
 

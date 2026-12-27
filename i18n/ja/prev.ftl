@@ -487,6 +487,25 @@ settings-input-language-note = 空のテキストフィールドで入力を始�
 # The section for editing text files and Markdown's source.
 settings-remember = ファイルと位置を記憶する
 settings-remember-note = 開始ウインドウに最近使ったファイルを表示し、PDFは前回の位置で開きます。オフにするとすべて消去されます。
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = スキャン
+settings-recognize = スキャンの文字を認識する
+settings-recognize-note = スキャンしたPDFから文字を見つけ、検索、選択、コピー、ハイライトができるようにします。処理はこのコンピュータで行われ、ファイルは変更されません。
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = オンにすると{ $languages }をダウンロードします（{ $size }）。
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } / { $size }
+settings-recognize-waiting = { $size }、ダウンロード待ち
+# Shown when every language was removed.
+settings-recognize-none = 文字を認識する言語を追加してください。
+settings-recognize-add = 言語を追加…
+settings-recognize-remove = { $language }を削除
+settings-recognize-retry = 再試行
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = ダウンロードできませんでした: { $detail }
+settings-recognize-unsaved = 保存できませんでした: { $detail }
+settings-recognize-mismatch = ダウンロードしたファイルがprevの想定するものと異なるため、削除しました。
 settings-text-editor = テキストエディタ
 # The first entry of the editor's font list.
 settings-editor-font-system = システムの等幅フォント

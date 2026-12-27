@@ -506,6 +506,25 @@ settings-input-language-note = 빈 텍스트 필드에서 입력이 시작되는
 # The section for editing text files and Markdown's source.
 settings-remember = 파일과 위치 기억
 settings-remember-note = 시작 창에 최근 파일이 표시되고 PDF는 마지막으로 보던 위치에서 열립니다. 끄면 모두 지워집니다.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = 스캔
+settings-recognize = 스캔에서 텍스트 인식
+settings-recognize-note = 스캔한 PDF에서 단어를 찾아 검색, 선택, 복사, 강조 표시할 수 있게 합니다. 이 컴퓨터에서 처리되며 파일은 그대로 유지됩니다.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = 켜면 { $languages }을(를) 다운로드합니다: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $size } 중 { $done }
+settings-recognize-waiting = { $size }, 다운로드 대기 중
+# Shown when every language was removed.
+settings-recognize-none = 텍스트를 인식할 언어를 추가하세요.
+settings-recognize-add = 언어 추가…
+settings-recognize-remove = { $language } 제거
+settings-recognize-retry = 다시 시도
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = 다운로드할 수 없습니다: { $detail }
+settings-recognize-unsaved = 저장할 수 없습니다: { $detail }
+settings-recognize-mismatch = 다운로드한 파일이 prev가 예상한 파일이 아니어서 삭제했습니다.
 settings-text-editor = 텍스트 편집기
 # The first entry of the editor's font list.
 settings-editor-font-system = 시스템 고정폭 서체

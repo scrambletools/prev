@@ -426,6 +426,25 @@ settings-input-language-system = Følg tastaturoppsettet
 settings-input-language-note = Bestemmer hvilken side et tomt tekstfelt starter på. Tekst du skriver, beholder sin egen retning.
 settings-remember = Husk filer og steder
 settings-remember-note = Startvinduet viser nylige filer, og en PDF åpnes der du slapp. Slår du dette av, glemmes alle.
+# The section for scanned PDFs: pages that are pictures of paper.
+settings-scans = Skanninger
+settings-recognize = Gjenkjenn tekst i skanninger
+settings-recognize-note = Finner ordene i skannede PDF-er, så du kan søke i, merke, kopiere og utheve dem. Det skjer på denne datamaskinen, og filene dine forblir som de er.
+# $languages names one or two languages, such as "עברית, English"; $size is
+# a file size such as "5.1 MB".
+settings-recognize-download = Når du slår dette på, lastes { $languages } ned: { $size }.
+# How much of a language is downloaded, such as "1.2 MB of 4.1 MB".
+settings-recognize-progress = { $done } av { $size }
+settings-recognize-waiting = { $size }, venter på nedlasting
+# Shown when every language was removed.
+settings-recognize-none = Legg til et språk å gjenkjenne tekst på.
+settings-recognize-add = Legg til et språk…
+settings-recognize-remove = Fjern { $language }
+settings-recognize-retry = Prøv igjen
+# $detail is what the network or the system says, such as "timeout".
+settings-recognize-failed = Kunne ikke laste ned: { $detail }
+settings-recognize-unsaved = Kunne ikke lagre: { $detail }
+settings-recognize-mismatch = Den nedlastede filen er ikke den prev forventer, så den ble slettet.
 settings-text-editor = Tekstredigering
 settings-editor-font-system = Systemets skrift med fast bredde
 settings-vim = Vim-bevegelser
