@@ -45,6 +45,9 @@ All notable changes to prev. Versions follow
   before it replaces the old one. The check came after.
 - Searching right to left text counts and steps through whole matches.
   Each letter counted as one.
+- Searching a PDF for an Arabic word finds it in files whose font draws
+  the dots of letters apart, as many made in a browser do, and with or
+  without its vowel marks. Most words with dotted letters weren't found.
 - Remove Location Info also clears the location from a TIFF's XMP data.
 - Dragging a zoomed-in image no longer makes it jump, and a drag moves
   an image or page by the whole distance. The distance to the first
