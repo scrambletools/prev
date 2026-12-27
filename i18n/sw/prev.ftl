@@ -330,6 +330,8 @@ pages-export-stopped = kuhamisha kumesimama
 
 app-start-hint = Fungua au dondosha faili ya PDF, picha, SVG au Markdown.
 app-start-open = Fungua…
+app-recent = Faili za hivi karibuni
+app-recent-clear = Futa
 app-title-dev = { $title } (usanidi)
 app-viewer-missing = { $kind }: kitazamaji hiki bado hakijatengenezwa.
 app-cannot-open = prev haiwezi kufungua aina hii ya faili.
@@ -427,6 +429,8 @@ settings-language-system = Chaguomsingi la mfumo: { $language }
 settings-input-language = Lugha ya kuingiza
 settings-input-language-system = Fuata mpangilio wa kibodi
 settings-input-language-note = Huweka upande ambao sehemu tupu ya maandishi inaanzia. Maandishi unayoandika hubaki na mwelekeo wake.
+settings-remember = Kumbuka faili na mahali
+settings-remember-note = Dirisha la kuanzia linaonyesha faili za hivi karibuni, na PDF hufunguka ulipoiachia. Kuzima hili husahau zote.
 settings-text-editor = Kihariri cha maandishi
 settings-editor-font-system = Fonti ya mfumo ya upana usiobadilika
 settings-vim = Miondoko ya Vim

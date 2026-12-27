@@ -14,6 +14,7 @@ use prev::filetype::{self, FileKind};
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, MarkdownWindow};
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
+use prev::recents::{self, Recent};
 use prev::shortcuts::{self, Action};
 use prev::ui::button::{self, Kind};
 use prev::ui::component::Backdrop;
@@ -45,6 +46,9 @@ fn app_id() -> String {
 
 /// How long a notice shows before it goes away by itself.
 const NOTICE_TIME: std::time::Duration = std::time::Duration::from_secs(10);
+/// How many recent files the start window lists.
+const RECENT_SHOWN: usize = 12;
+const RECENT_ROW_HEIGHT: f32 = 52.0;
 
 pub struct Prev {
     /// The window that started the drag under way, told how it ends.
@@ -54,6 +58,7 @@ pub struct Prev {
     /// window's images.
     control: bool,
     windows: BTreeMap<window::Id, Window>,
+    recent: Vec<Recent>,
     settings: Settings,
     settings_path: Option<PathBuf>,
     settings_error: Option<String>,
@@ -396,6 +401,12 @@ pub enum Message {
     FinalSaveDone,
     /// Window `id` got the keyboard focus.
     WindowFocused(window::Id),
+    WindowUnfocused(window::Id),
+    /// The recent files, for the start window.
+    RecentFiles(Vec<Recent>),
+    OpenRecent(PathBuf),
+    ClearRecent,
+    RememberFilesToggled(bool),
     /// Files chosen in an Open dialog shown with no window open.
     #[cfg(target_os = "macos")]
     OpenChosen(Result<Vec<PathBuf>, String>),
@@ -425,11 +436,13 @@ impl Prev {
             settings_error.or_else(|| (!key_problems.is_empty()).then(|| key_problems.join("\n")));
         // Signatures, versions and bookmarks live where the settings say.
         prev_store::paths::set_locations(settings.locations());
+        recents::set_remembering(settings.remember_files);
         prev::i18n::set_language(settings.chosen_language());
         let mut prev = Self {
             drag_origin: None,
             control: false,
             windows: BTreeMap::new(),
+            recent: Vec::new(),
             settings,
             settings_path,
             settings_error,
@@ -509,7 +522,7 @@ impl Prev {
     /// Opens a window per path; an empty list opens a start window.
     fn open_paths(&mut self, paths: Vec<PathBuf>) -> Task<Message> {
         if paths.is_empty() {
-            return self.open_window(Content::Start);
+            return Task::batch([self.open_window(Content::Start), load_recent()]);
         }
         let start_windows: Vec<window::Id> = self
             .windows
@@ -524,6 +537,7 @@ impl Prev {
             if let Some(id) = self.window_showing(&path) {
                 #[cfg(target_os = "macos")]
                 prev::recents_macos::note(&path);
+                recents::opened(&path);
                 tasks.push(tools::bring_forward(id));
                 let index = self
                     .images_mut(id)
@@ -539,6 +553,12 @@ impl Prev {
             #[cfg(target_os = "macos")]
             if matches!(kind, Ok(Some(_))) {
                 prev::recents_macos::note(&path);
+            }
+            // Images opened together are one entry.
+            let another_image =
+                !images.is_empty() && matches!(kind, Ok(Some(FileKind::Image(_) | FileKind::Svg)));
+            if matches!(kind, Ok(Some(_))) && !another_image {
+                recents::opened(&path);
             }
             match kind {
                 Ok(Some(FileKind::Image(format))) => images.push((path, Source::Raster(format))),
@@ -761,8 +781,24 @@ impl Prev {
         }
     }
 
+    fn place_to_keep(&self, id: window::Id) -> Option<(PathBuf, prev_store::recent::Place)> {
+        match &self.windows.get(&id)?.content {
+            Content::Document(Document {
+                path,
+                pdf: Some(pdf),
+                ..
+            }) => Some((path.clone(), pdf.place_to_keep()?)),
+            _ => None,
+        }
+    }
+
     /// Writes the text edits not saved yet and lets prev go.
     fn quit_now(&mut self) -> Task<Message> {
+        for id in self.windows.keys() {
+            if let Some((path, place)) = self.place_to_keep(*id) {
+                recents::left_at(&path, place);
+            }
+        }
         for window in self.windows.values_mut() {
             if let Content::Document(Document {
                 markdown: Some(document),
@@ -911,6 +947,33 @@ impl Prev {
                     (None, _) => Task::none(),
                 }
             }
+            // Logging out may give a window no chance to close, so its place is kept here too.
+            Message::WindowUnfocused(id) => {
+                if let Some((path, place)) = self.place_to_keep(id) {
+                    std::thread::spawn(move || recents::left_at(&path, place));
+                }
+                Task::none()
+            }
+            Message::RecentFiles(files) => {
+                self.recent = files;
+                Task::none()
+            }
+            Message::OpenRecent(path) => self.open_paths(vec![path]),
+            Message::ClearRecent => {
+                recents::clear();
+                self.recent.clear();
+                Task::none()
+            }
+            Message::RememberFilesToggled(remember) => {
+                self.settings.remember_files = remember;
+                recents::set_remembering(remember);
+                if !remember {
+                    recents::clear();
+                    self.recent.clear();
+                }
+                self.save_settings();
+                Task::none()
+            }
             Message::WindowFocused(id) => {
                 self.focused = Some(id);
                 // Back from the system's own dialogs or settings, where the
@@ -921,6 +984,12 @@ impl Prev {
                     .is_some_and(|window| window.settings_open)
                 {
                     refresh_default_app_status()
+                } else if self
+                    .windows
+                    .get(&id)
+                    .is_some_and(|window| matches!(window.content, Content::Start))
+                {
+                    load_recent()
                 } else {
                     Task::none()
                 }
@@ -1086,6 +1155,9 @@ impl Prev {
             }
             Message::WindowClosed(id) => {
                 self.window_gone(id);
+                if let Some((path, place)) = self.place_to_keep(id) {
+                    recents::left_at(&path, place);
+                }
                 let flush = self
                     .windows
                     .remove(&id)
@@ -1791,6 +1863,7 @@ impl Prev {
                     Some(Message::ScaleFactor(id, scale))
                 }
                 (Event::Window(window::Event::Focused), _) => Some(Message::WindowFocused(id)),
+                (Event::Window(window::Event::Unfocused), _) => Some(Message::WindowUnfocused(id)),
                 (Event::Window(window::Event::Resized(size)), _) => {
                     Some(Message::Resized(id, size))
                 }
@@ -1822,7 +1895,7 @@ impl Prev {
         let body = match &window.content {
             Content::Start => {
                 beside = self.panel_view(id);
-                start_view(id)
+                start_view(id, &self.recent)
             }
             Content::Document(Document { pdf: Some(pdf), .. }) => pdf
                 .view_with(side().map(|panel| panel.map(pdf_window::Message::Side)))
@@ -2252,6 +2325,14 @@ fn font_field<'a>(
 }
 
 /// Reads again how many file types prev opens.
+/// Reads the recent files away from the interface: one may be on a slow or missing drive.
+fn load_recent() -> Task<Message> {
+    Task::perform(
+        prev::image::editor::spawn(|| recents::latest(RECENT_SHOWN)),
+        |files| Message::RecentFiles(files.unwrap_or_default()),
+    )
+}
+
 fn refresh_default_app_status() -> Task<Message> {
     Task::perform(default_app::status(), Message::DefaultAppStatus)
 }
@@ -2431,7 +2512,52 @@ fn with_close<'a>(id: window::Id, content: Element<'a, Message>) -> Element<'a, 
     }
 }
 
-fn start_view(id: window::Id) -> Element<'static, Message> {
+/// The start window's list of recent files.
+fn recent_view(files: &[Recent]) -> Element<'_, Message> {
+    let entry = |file: &Recent| {
+        let glyph = match file.kind {
+            FileKind::Pdf => Icon::PictureAsPdf,
+            FileKind::Image(_) | FileKind::Svg => Icon::Image,
+            FileKind::Markdown | FileKind::Text => Icon::Draft,
+        };
+        let name = file.path.file_name().unwrap_or_default();
+        let folder = file.path.parent().unwrap_or(Path::new(""));
+        let folder = prev_store::paths::abbreviate_home(folder);
+        let line = |line: String, role: Type| ui::styled(line, role).wrapping(text::Wrapping::None);
+        let names = column![
+            line(name.to_string_lossy().into_owned(), Type::BodyMedium),
+            line(folder.display().to_string(), Type::BodySmall).style(style::on_surface_variant),
+        ];
+        button::custom(
+            Kind::Row,
+            row![
+                icon::icon(glyph, 24),
+                container(names).width(Fill).clip(true)
+            ]
+            .spacing(12)
+            .align_y(Center),
+        )
+        .shape(button::Shape::Square)
+        .height(RECENT_ROW_HEIGHT)
+        .width(Fill)
+        .on_press(Message::OpenRecent(file.path.clone()))
+        .into()
+    };
+    let heading = row![
+        ui::styled(prev::fl!("app-recent"), Type::TitleSmall),
+        space::horizontal(),
+        ui::button(Kind::Text, prev::fl!("app-recent-clear")).on_press(Message::ClearRecent),
+    ]
+    .align_y(Center);
+    column![
+        heading,
+        iced::widget::scrollable(prev::ui::dir::column(files.iter().map(entry))),
+    ]
+    .max_width(480)
+    .into()
+}
+
+fn start_view(id: window::Id, recent: &[Recent]) -> Element<'_, Message> {
     let hints = [Action::Open, Action::Settings]
         .into_iter()
         .filter_map(|action| Some((action, shortcuts::label(action)?)))
@@ -2443,7 +2569,7 @@ fn start_view(id: window::Id) -> Element<'static, Message> {
             .spacing(8)
             .into()
         });
-    let content = container(
+    let welcome = if recent.is_empty() {
         column![
             icon::filled(Icon::Draft, 64).style(style::primary_text),
             ui::styled("prev", Type::DisplaySmall),
@@ -2454,11 +2580,21 @@ fn start_view(id: window::Id) -> Element<'static, Message> {
                 .on_press(Message::Perform(id, Action::Open)),
             row(hints).spacing(24),
         ]
-        .spacing(16)
-        .align_x(Center),
-    )
-    .center(Fill)
-    .style(style::surface);
+    } else {
+        column![
+            ui::styled("prev", Type::DisplaySmall),
+            ui::styled(prev::fl!("app-start-hint"), Type::BodyLarge)
+                .style(style::on_surface_variant),
+            ui::with_icon(Kind::Filled, Icon::FolderOpen, prev::fl!("app-start-open"))
+                .size(button::Size::Medium)
+                .on_press(Message::Perform(id, Action::Open)),
+            recent_view(recent),
+        ]
+    };
+    let content = container(welcome.spacing(16).align_x(Center))
+        .center(Fill)
+        .padding(24)
+        .style(style::surface);
     let settings = component::tool(
         Icon::Settings,
         action_name(Action::Settings),

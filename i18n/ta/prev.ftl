@@ -327,6 +327,8 @@ pages-export-stopped = ஏற்றுமதி நின்றுவிட்�
 
 app-start-hint = PDF, படம், SVG அல்லது Markdown கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
 app-start-open = திற…
+app-recent = சமீபத்திய கோப்புகள்
+app-recent-clear = அழி
 app-title-dev = { $title } (மேம்பாடு)
 app-viewer-missing = { $kind }: இந்தக் காட்டி இன்னும் உருவாக்கப்படவில்லை.
 app-cannot-open = prev-ஆல் இந்த வகைக் கோப்பைத் திறக்க முடியாது.
@@ -424,6 +426,8 @@ settings-language-system = கணினி இயல்புநிலை: { $la
 settings-input-language = உள்ளீட்டு மொழி
 settings-input-language-system = விசைப்பலகை தளவமைப்பைப் பின்பற்று
 settings-input-language-note = வெற்று உரைப் புலம் எந்தப் பக்கத்திலிருந்து தொடங்கும் என்பதை அமைக்கும். நீங்கள் தட்டச்சிடும் உரை அதன் சொந்தத் திசையைத் தக்கவைக்கும்.
+settings-remember = கோப்புகளையும் இடங்களையும் நினைவில் கொள்
+settings-remember-note = தொடக்கச் சாளரம் சமீபத்திய கோப்புகளைக் காட்டும்; PDF நீங்கள் விட்ட இடத்தில் திறக்கும். இதை அணைத்தால் அனைத்தும் மறக்கப்படும்.
 settings-text-editor = உரைத் திருத்தி
 settings-editor-font-system = கணினியின் நிலையான அகல எழுத்துரு
 settings-vim = Vim மோஷன்கள்

@@ -392,6 +392,8 @@ pages-export-stopped = das Exportieren wurde abgebrochen
 # Under the app name in a window with no file open.
 app-start-hint = Öffnen Sie eine PDF-, Bild-, SVG- oder Markdown-Datei oder legen Sie sie hier ab.
 app-start-open = Öffnen …
+app-recent = Zuletzt geöffnet
+app-recent-clear = Leeren
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (dev)
 # $kind is one of the app-kind- names below.
@@ -507,6 +509,8 @@ settings-input-language = Eingabesprache
 settings-input-language-system = Tastaturbelegung verwenden
 settings-input-language-note = Legt fest, auf welcher Seite ein leeres Textfeld beginnt. Eingegebener Text behält seine eigene Richtung.
 # The section for editing text files and Markdown's source.
+settings-remember = Dateien und Positionen merken
+settings-remember-note = Das Startfenster zeigt zuletzt geöffnete Dateien, und eine PDF öffnet sich dort, wo du aufgehört hast. Beim Ausschalten wird alles vergessen.
 settings-text-editor = Texteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemschrift mit fester Breite

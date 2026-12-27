@@ -33,6 +33,7 @@ pub mod print;
 mod print_macos;
 #[cfg(windows)]
 mod print_windows;
+pub mod recents;
 #[cfg(target_os = "macos")]
 pub mod recents_macos;
 pub mod shortcuts;

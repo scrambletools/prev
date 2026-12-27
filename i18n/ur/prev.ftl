@@ -328,6 +328,8 @@ pages-export-stopped = برآمد کرنا رک گیا
 
 app-start-hint = کوئی PDF، تصویر، SVG یا Markdown فائل کھولیں یا یہاں ڈراپ کریں۔
 app-start-open = کھولیں…
+app-recent = حالیہ فائلیں
+app-recent-clear = صاف کریں
 app-title-dev = { $title } (ڈیولپمنٹ)
 app-viewer-missing = { $kind }: یہ ویوئر ابھی تیار نہیں ہوا۔
 app-cannot-open = prev اس قسم کی فائل نہیں کھول سکتا۔
@@ -425,6 +427,8 @@ settings-language-system = سسٹم ڈیفالٹ: { $language }
 settings-input-language = ان پٹ زبان
 settings-input-language-system = کی بورڈ لے آؤٹ کے مطابق
 settings-input-language-note = طے کرتا ہے کہ خالی ٹیکسٹ فیلڈ کس طرف سے شروع ہو۔ آپ جو متن ٹائپ کرتے ہیں وہ اپنی سمت برقرار رکھتا ہے۔
+settings-remember = فائلیں اور جگہیں یاد رکھیں
+settings-remember-note = ابتدائی ونڈو حالیہ فائلیں دکھاتی ہے اور PDF وہیں کھلتی ہے جہاں آپ نے چھوڑی تھی۔ اسے بند کرنے سے سب بھلا دی جاتی ہیں۔
 settings-text-editor = ٹیکسٹ ایڈیٹر
 settings-editor-font-system = سسٹم کا یکساں چوڑائی والا فونٹ
 settings-vim = Vim موشنز

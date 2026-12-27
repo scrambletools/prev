@@ -210,6 +210,13 @@ impl Prev {
             ),
             component::section(prev::fl!("settings-default-app")),
             self.default_app_view(),
+            component::section(prev::fl!("app-recent")),
+            switch_row(
+                prev::fl!("settings-remember"),
+                prev::fl!("settings-remember-note"),
+                self.settings.remember_files,
+                Message::RememberFilesToggled,
+            ),
             component::section(prev::fl!("settings-text-editor")),
             switch_row(
                 prev::fl!("settings-vim"),

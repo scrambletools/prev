@@ -39,6 +39,9 @@ For a walkthrough of every feature with more screenshots, see
   - Password protected documents.
 - **Sidebar:** page thumbnails, table of contents and bookmarks, resizable
   by dragging its edge.
+- **Picks up where you left off:** a PDF opens at the page, zoom and
+  layout you left it at, and the start window lists recent files. One
+  switch in Settings turns this off and forgets them.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
 - **PDF markup,** as in Preview's markup toolbar:
@@ -452,7 +455,8 @@ On Linux, this puts the binary in `~/.local/bin` and the desktop entry, icons an
 man page under `~/.local/share`, and on Hyprland setups that make windows see-through adds the opacity
 rule above (set `PREV_NO_HYPRLAND=1` to skip it). Settings are in
 `~/.config/prev.toml`, which also says where signatures, version history
-and bookmarks are kept. Builds made with plain `cargo build` or
+and bookmarks are kept. Recent files are listed in
+`~/.local/state/prev/recent.toml`. Builds made with plain `cargo build` or
 `cargo run` are development builds: they keep their own settings
 (`~/.config/prev-dev.toml`) and data under `prev-dev`, show "(dev)" in
 window titles, and run alongside the installed copy without handing files

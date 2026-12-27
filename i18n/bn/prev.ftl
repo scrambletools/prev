@@ -326,6 +326,8 @@ pages-export-stopped = রপ্তানি থেমে গেছে
 
 app-start-hint = একটি PDF, ছবি, SVG বা Markdown ফাইল খুলুন অথবা এখানে ছেড়ে দিন।
 app-start-open = খুলুন…
+app-recent = সাম্প্রতিক ফাইল
+app-recent-clear = মুছুন
 app-title-dev = { $title } (ডেভেলপমেন্ট)
 app-viewer-missing = { $kind }: এই ভিউয়ার এখনও তৈরি হয়নি।
 app-cannot-open = prev এই ধরনের ফাইল খুলতে পারে না।
@@ -423,6 +425,8 @@ settings-language-system = সিস্টেম ডিফল্ট: { $language
 settings-input-language = ইনপুট ভাষা
 settings-input-language-system = কীবোর্ড লেআউট অনুসরণ করুন
 settings-input-language-note = খালি টেক্সট ফিল্ড কোন দিক থেকে শুরু হবে তা ঠিক করে। আপনার টাইপ করা টেক্সট নিজের দিক বজায় রাখে।
+settings-remember = ফাইল ও অবস্থান মনে রাখুন
+settings-remember-note = শুরুর উইন্ডোতে সাম্প্রতিক ফাইল দেখায়, আর PDF যেখানে ছেড়েছিলেন সেখানেই খোলে। এটি বন্ধ করলে সব ভুলে যায়।
 settings-text-editor = টেক্সট এডিটর
 settings-editor-font-system = সিস্টেমের নির্দিষ্ট-প্রস্থের ফন্ট
 settings-vim = Vim মোশন

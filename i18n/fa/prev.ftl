@@ -392,6 +392,8 @@ pages-export-stopped = صادر کردن متوقف شد
 # Under the app name in a window with no file open.
 app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
 app-start-open = باز کردن…
+app-recent = پرونده‌های اخیر
+app-recent-clear = پاک کردن
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (نسخهٔ توسعه)
 # $kind is one of the app-kind- names below.
@@ -507,6 +509,8 @@ settings-input-language = زبان ورودی
 settings-input-language-system = پیروی از چیدمان صفحه‌کلید
 settings-input-language-note = تعیین می‌کند کادر متن خالی از کدام سمت شروع شود. متنی که تایپ می‌کنید جهت خودش را حفظ می‌کند.
 # The section for editing text files and Markdown's source.
+settings-remember = به خاطر سپردن پرونده‌ها و جای آن‌ها
+settings-remember-note = پنجرهٔ آغاز پرونده‌های اخیر را نشان می‌دهد و PDF از همان جایی که رها کردید باز می‌شود. با خاموش کردن آن همه فراموش می‌شوند.
 settings-text-editor = ویرایشگر متن
 # The first entry of the editor's font list.
 settings-editor-font-system = قلم هم‌عرض سیستم

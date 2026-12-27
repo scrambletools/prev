@@ -336,6 +336,8 @@ pages-export-stopped = exportul s-a oprit
 
 app-start-hint = Deschide sau trage aici un fișier PDF, o imagine, un desen SVG sau un fișier Markdown.
 app-start-open = Deschide…
+app-recent = Fișiere recente
+app-recent-clear = Golește
 app-title-dev = { $title } (dezvoltare)
 app-viewer-missing = { $kind }: acest vizualizator nu este încă gata.
 app-cannot-open = prev nu poate deschide acest tip de fișier.
@@ -437,6 +439,8 @@ settings-language-system = Limba sistemului: { $language }
 settings-input-language = Limba de introducere
 settings-input-language-system = Urmează aspectul tastaturii
 settings-input-language-note = Stabilește partea din care pornește un câmp de text gol. Textul scris își păstrează propria direcție.
+settings-remember = Ține minte fișierele și pozițiile
+settings-remember-note = Fereastra de pornire arată fișierele recente, iar un PDF se deschide unde l-ați lăsat. Dezactivarea le uită pe toate.
 settings-text-editor = Editor de text
 settings-editor-font-system = Fontul cu lățime fixă al sistemului
 settings-vim = Mișcări Vim

@@ -1,0 +1,199 @@
+//! Files opened lately, newest first, and where each PDF was left, in
+//! `$XDG_STATE_HOME/prev/recent.toml`.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{atomic, paths};
+
+const FILES_MAX: usize = 200;
+
+/// Where a PDF was left and how it was shown.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    /// Zero-based page index.
+    pub page: usize,
+    /// The view's top left corner, in points from the page's.
+    pub x: f32,
+    pub y: f32,
+    pub layout: Layout,
+    pub fit: Fit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Layout {
+    Continuous,
+    SinglePage,
+    TwoPages,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fit {
+    Width,
+    Page,
+    Zoom(f32),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct RecentFile {
+    path: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place: Option<Place>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct RecentStore {
+    #[serde(default, rename = "file")]
+    files: Vec<RecentFile>,
+}
+
+pub fn default_path() -> Option<PathBuf> {
+    paths::state_dir().map(|dir| dir.join("recent.toml"))
+}
+
+/// Changes the store at `path`, one change at a time, writing it only when `change` says it did.
+pub fn update(path: &Path, change: impl FnOnce(&mut RecentStore) -> bool) -> io::Result<()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|poison| poison.into_inner());
+    let mut store = RecentStore::load_from(path);
+    if change(&mut store) {
+        store.save_to(path)?;
+    }
+    Ok(())
+}
+
+impl RecentStore {
+    /// A missing or unreadable file yields an empty store.
+    pub fn load_from(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|text| toml::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn save_to(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string(self).map_err(io::Error::other)?;
+        atomic::write(path, text.as_bytes())
+    }
+
+    pub fn files(&self) -> impl Iterator<Item = &Path> {
+        self.files.iter().map(|file| file.path.as_path())
+    }
+
+    pub fn place(&self, path: &Path) -> Option<Place> {
+        self.files.iter().find(|file| file.path == path)?.place
+    }
+
+    /// Puts `path` first. Returns whether that changed anything.
+    pub fn opened(&mut self, path: &Path) -> bool {
+        // TOML holds only UTF-8, and one such path would keep the rest from being written.
+        if path.to_str().is_none() {
+            return false;
+        }
+        let file = match self.files.iter().position(|file| file.path == path) {
+            Some(0) => return false,
+            Some(index) => self.files.remove(index),
+            None => RecentFile {
+                path: path.to_path_buf(),
+                place: None,
+            },
+        };
+        self.files.insert(0, file);
+        self.files.truncate(FILES_MAX);
+        true
+    }
+
+    /// Keeps where `path` was left, if it is listed. Returns whether that changed anything.
+    pub fn left_at(&mut self, path: &Path, place: Place) -> bool {
+        match self.files.iter_mut().find(|file| file.path == path) {
+            Some(file) if file.place != Some(place) => {
+                file.place = Some(place);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn place(page: usize, fit: Fit) -> Place {
+        Place {
+            page,
+            x: -9.0,
+            y: 120.5,
+            layout: Layout::TwoPages,
+            fit,
+        }
+    }
+
+    fn listed(store: &RecentStore) -> Vec<&str> {
+        store.files().filter_map(Path::to_str).collect()
+    }
+
+    #[test]
+    fn the_latest_file_comes_first_and_keeps_its_place() {
+        let mut store = RecentStore::default();
+        assert!(store.opened(Path::new("/a.pdf")));
+        assert!(store.left_at(Path::new("/a.pdf"), place(3, Fit::Width)));
+        assert!(!store.left_at(Path::new("/a.pdf"), place(3, Fit::Width)));
+        assert!(store.opened(Path::new("/b.pdf")));
+        assert!(store.opened(Path::new("/a.pdf")));
+        assert!(!store.opened(Path::new("/a.pdf")));
+        assert_eq!(listed(&store), ["/a.pdf", "/b.pdf"]);
+        assert_eq!(store.place(Path::new("/a.pdf")), Some(place(3, Fit::Width)));
+        assert_eq!(store.place(Path::new("/b.pdf")), None);
+    }
+
+    #[test]
+    fn a_forgotten_file_stays_forgotten() {
+        let mut store = RecentStore::default();
+        assert!(!store.left_at(Path::new("/a.pdf"), place(1, Fit::Page)));
+        assert_eq!(store, RecentStore::default());
+    }
+
+    #[test]
+    fn old_files_drop_off_the_end() {
+        let mut store = RecentStore::default();
+        for number in 0..FILES_MAX + 1 {
+            store.opened(Path::new(&format!("/{number}.pdf")));
+        }
+        assert_eq!(store.files().count(), FILES_MAX);
+        assert!(!listed(&store).contains(&"/0.pdf"));
+    }
+
+    #[test]
+    fn round_trip_and_tolerates_bad_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state/recent.toml");
+        assert_eq!(RecentStore::load_from(&path), RecentStore::default());
+        let mut kept = RecentStore::default();
+        for (name, fit) in [
+            ("/c.pdf", Fit::Width),
+            ("/b.pdf", Fit::Zoom(1.25)),
+            ("/a.pdf", Fit::Page),
+        ] {
+            kept.opened(Path::new(name));
+            kept.left_at(Path::new(name), place(7, fit));
+        }
+        kept.opened(Path::new("/plain.txt"));
+        update(&path, |store| {
+            *store = kept.clone();
+            true
+        })
+        .unwrap();
+        assert_eq!(RecentStore::load_from(&path), kept);
+        std::fs::write(&path, "not toml [").unwrap();
+        assert_eq!(RecentStore::load_from(&path), RecentStore::default());
+    }
+}

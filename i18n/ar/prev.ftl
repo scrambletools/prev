@@ -428,6 +428,8 @@ pages-export-stopped = توقف التصدير
 # Under the app name in a window with no file open.
 app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
 app-start-open = فتح…
+app-recent = الملفات الأخيرة
+app-recent-clear = مسح
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (إصدار التطوير)
 # $kind is one of the app-kind- names below.
@@ -543,6 +545,8 @@ settings-input-language = لغة الإدخال
 settings-input-language-system = اتباع تخطيط لوحة المفاتيح
 settings-input-language-note = يحدد الجانب الذي يبدأ منه حقل النص الفارغ. يحتفظ النص الذي تكتبه باتجاهه الخاص.
 # The section for editing text files and Markdown's source.
+settings-remember = تذكّر الملفات والمواضع
+settings-remember-note = تعرض نافذة البدء الملفات الأخيرة، ويُفتح ملف PDF حيث تركته. إيقاف هذا الخيار يمحوها كلها.
 settings-text-editor = محرر النصوص
 # The first entry of the editor's font list.
 settings-editor-font-system = خط النظام ذو العرض الثابت

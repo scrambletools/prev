@@ -384,6 +384,8 @@ pages-export-stopped = 내보내기가 중단됨
 # Under the app name in a window with no file open.
 app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
 app-start-open = 열기…
+app-recent = 최근 파일
+app-recent-clear = 지우기
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (개발)
 # $kind is one of the app-kind- names below.
@@ -499,6 +501,8 @@ settings-input-language = 입력 언어
 settings-input-language-system = 키보드 레이아웃 따르기
 settings-input-language-note = 빈 텍스트 필드에서 입력이 시작되는 쪽을 설정합니다. 입력한 텍스트는 원래 방향을 유지합니다.
 # The section for editing text files and Markdown's source.
+settings-remember = 파일과 위치 기억
+settings-remember-note = 시작 창에 최근 파일이 표시되고 PDF는 마지막으로 보던 위치에서 열립니다. 끄면 모두 지워집니다.
 settings-text-editor = 텍스트 편집기
 # The first entry of the editor's font list.
 settings-editor-font-system = 시스템 고정폭 서체

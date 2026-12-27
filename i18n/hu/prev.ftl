@@ -325,6 +325,8 @@ pages-export-stopped = az exportálás leállt
 
 app-start-hint = Nyisson meg vagy húzzon ide egy PDF-, kép-, SVG- vagy Markdown-fájlt.
 app-start-open = Megnyitás…
+app-recent = Legutóbbi fájlok
+app-recent-clear = Törlés
 app-title-dev = { $title } (fejlesztői)
 app-viewer-missing = { $kind }: ez a megjelenítő még nem készült el.
 app-cannot-open = A prev nem tudja megnyitni ezt a fájltípust.
@@ -422,6 +424,8 @@ settings-language-system = Rendszer alapértelmezése: { $language }
 settings-input-language = Beviteli nyelv
 settings-input-language-system = A billentyűzetkiosztás szerint
 settings-input-language-note = Meghatározza, melyik oldalon kezdődik egy üres szövegmező. A begépelt szöveg megtartja a saját irányát.
+settings-remember = Fájlok és helyek megjegyzése
+settings-remember-note = A kezdőablak a legutóbbi fájlokat mutatja, a PDF pedig ott nyílik meg, ahol abbahagyta. Kikapcsoláskor mindet elfelejti.
 settings-text-editor = Szövegszerkesztő
 settings-editor-font-system = Rendszer fix szélességű betűtípusa
 settings-vim = Vim-mozgások

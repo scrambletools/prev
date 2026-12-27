@@ -252,6 +252,8 @@ pub struct PdfViewer {
     /// A zoom and a point of the first page, as fractions of its size, to
     /// centre once the view's real size is known.
     pub pending_view: Option<(f32, (f32, f32))>,
+    /// The place to open at, until the view's real size is known.
+    pending_place: Option<prev_store::recent::Place>,
     /// Where an annotation drag last had the pointer, in document space,
     /// for scrolling while it is at the view's edge.
     edge: Option<(f32, f32)>,
@@ -334,6 +336,7 @@ impl PdfViewer {
             dragged: false,
             pending_copy: false,
             pending_view: None,
+            pending_place: None,
             edge: None,
             edge_ticking: false,
             resized_at: None,
@@ -508,6 +511,10 @@ impl PdfViewer {
                 self.view = view;
                 if let Some((zoom, fraction)) = self.pending_view.take() {
                     self.center_on(zoom, fraction);
+                    return self.schedule();
+                }
+                if let Some(place) = self.pending_place.take() {
+                    self.show_kept(place);
                     return self.schedule();
                 }
                 if self.mode == ViewMode::Continuous

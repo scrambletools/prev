@@ -314,6 +314,8 @@ pages-export-stopped = การส่งออกหยุดลง
 
 app-start-hint = เปิดหรือวางไฟล์ PDF รูปภาพ SVG หรือ Markdown
 app-start-open = เปิด…
+app-recent = ไฟล์ล่าสุด
+app-recent-clear = ล้าง
 app-title-dev = { $title } (รุ่นพัฒนา)
 app-viewer-missing = { $kind }: ยังไม่มีตัวแสดงผลนี้
 app-cannot-open = prev เปิดไฟล์ประเภทนี้ไม่ได้
@@ -411,6 +413,8 @@ settings-language-system = ค่าเริ่มต้นของระบ�
 settings-input-language = ภาษาสำหรับป้อนข้อความ
 settings-input-language-system = ตามรูปแบบแป้นพิมพ์
 settings-input-language-note = กำหนดว่าช่องข้อความว่างจะเริ่มจากด้านใด ข้อความที่คุณพิมพ์จะคงทิศทางของตัวเองไว้
+settings-remember = จดจำไฟล์และตำแหน่ง
+settings-remember-note = หน้าต่างเริ่มต้นแสดงไฟล์ล่าสุด และ PDF จะเปิดตรงที่คุณค้างไว้ หากปิดตัวเลือกนี้ ข้อมูลทั้งหมดจะถูกลืม
 settings-text-editor = ตัวแก้ไขข้อความ
 settings-editor-font-system = แบบอักษรความกว้างคงที่ของระบบ
 settings-vim = Vim โมชัน

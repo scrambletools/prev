@@ -329,6 +329,8 @@ pages-export-stopped = a exportação foi interrompida
 
 app-start-hint = Abra ou largue aqui um ficheiro PDF, de imagem, SVG ou Markdown.
 app-start-open = Abrir…
+app-recent = Ficheiros recentes
+app-recent-clear = Limpar
 app-title-dev = { $title } (desenvolvimento)
 app-viewer-missing = { $kind }: este visualizador ainda não está feito.
 app-cannot-open = O prev não consegue abrir este tipo de ficheiro.
@@ -429,6 +431,8 @@ settings-language-system = Predefinição do sistema: { $language }
 settings-input-language = Idioma de introdução
 settings-input-language-system = Seguir o esquema de teclado
 settings-input-language-note = Define o lado em que começa um campo de texto vazio. O texto escrito mantém a sua própria direção.
+settings-remember = Memorizar ficheiros e posições
+settings-remember-note = A janela inicial mostra os ficheiros recentes e um PDF abre onde o deixou. Desativar esta opção esquece todos.
 settings-text-editor = Editor de texto
 settings-editor-font-system = Tipo de letra monoespaçado do sistema
 settings-vim = Movimentos do Vim

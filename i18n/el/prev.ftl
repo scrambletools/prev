@@ -325,6 +325,8 @@ pages-export-stopped = η εξαγωγή διακόπηκε
 
 app-start-hint = Ανοίξτε ή αφήστε εδώ ένα αρχείο PDF, εικόνας, SVG ή Markdown.
 app-start-open = Άνοιγμα…
+app-recent = Πρόσφατα αρχεία
+app-recent-clear = Εκκαθάριση
 app-title-dev = { $title } (ανάπτυξη)
 app-viewer-missing = { $kind }: αυτό το πρόγραμμα προβολής δεν έχει υλοποιηθεί ακόμη.
 app-cannot-open = Το prev δεν μπορεί να ανοίξει αυτό το είδος αρχείου.
@@ -422,6 +424,8 @@ settings-language-system = Προεπιλογή συστήματος: { $languag
 settings-input-language = Γλώσσα εισαγωγής
 settings-input-language-system = Σύμφωνα με τη διάταξη πληκτρολογίου
 settings-input-language-note = Ορίζει από ποια πλευρά ξεκινά ένα κενό πεδίο κειμένου. Το κείμενο που πληκτρολογείτε διατηρεί τη δική του κατεύθυνση.
+settings-remember = Απομνημόνευση αρχείων και θέσεων
+settings-remember-note = Το παράθυρο έναρξης δείχνει τα πρόσφατα αρχεία και κάθε PDF ανοίγει εκεί που το αφήσατε. Με την απενεργοποίηση διαγράφονται όλα.
 settings-text-editor = Επεξεργαστής κειμένου
 settings-editor-font-system = Γραμματοσειρά σταθερού πλάτους του συστήματος
 settings-vim = Κινήσεις Vim

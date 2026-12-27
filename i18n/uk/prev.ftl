@@ -415,6 +415,8 @@ pages-export-stopped = експорт перервано
 # Under the app name in a window with no file open.
 app-start-hint = Відкрийте або перетягніть сюди документ PDF, зображення, малюнок SVG чи файл Markdown.
 app-start-open = Відкрити…
+app-recent = Недавні файли
+app-recent-clear = Очистити
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (розробка)
 # $kind is one of the app-kind- names below.
@@ -535,6 +537,8 @@ settings-input-language = Мова введення
 settings-input-language-system = За розкладкою клавіатури
 settings-input-language-note = Визначає, з якого боку починається порожнє текстове поле. Введений текст зберігає свій напрямок.
 # The section for editing text files and Markdown's source.
+settings-remember = Запам'ятовувати файли й місця
+settings-remember-note = У початковому вікні показано недавні файли, а PDF відкривається там, де ви зупинилися. Після вимкнення все забувається.
 settings-text-editor = Текстовий редактор
 # The first entry of the editor's font list.
 settings-editor-font-system = Системний моноширинний шрифт

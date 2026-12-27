@@ -52,6 +52,8 @@ pub struct Settings {
     pub document_font: Option<String>,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
+    /// Remember recent files and where each PDF was left.
+    pub remember_files: bool,
     /// The share of a Markdown window's width the source takes beside the document, where the line between them was
     /// last left.
     pub source_share: f32,
@@ -108,6 +110,7 @@ impl Default for Settings {
             editor_font: None,
             document_font: None,
             vim_mode: false,
+            remember_files: true,
             source_share: 0.5,
             outside_control: true,
             allowed_agents: Vec::new(),

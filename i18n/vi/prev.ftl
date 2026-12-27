@@ -315,6 +315,8 @@ pages-export-stopped = việc xuất đã dừng
 
 app-start-hint = Mở hoặc thả tệp PDF, hình ảnh, SVG hoặc Markdown.
 app-start-open = Mở…
+app-recent = Tệp gần đây
+app-recent-clear = Xóa
 app-title-dev = { $title } (phát triển)
 app-viewer-missing = { $kind }: trình xem này chưa được xây dựng.
 app-cannot-open = prev không thể mở loại tệp này.
@@ -412,6 +414,8 @@ settings-language-system = Mặc định của hệ thống: { $language }
 settings-input-language = Ngôn ngữ nhập
 settings-input-language-system = Theo bố cục bàn phím
 settings-input-language-note = Đặt phía bắt đầu của trường văn bản trống. Văn bản bạn nhập vẫn giữ hướng riêng của nó.
+settings-remember = Ghi nhớ tệp và vị trí
+settings-remember-note = Cửa sổ bắt đầu liệt kê các tệp gần đây, và PDF mở ra ở chỗ bạn dừng lại. Tắt mục này sẽ quên tất cả.
 settings-text-editor = Trình soạn thảo văn bản
 settings-editor-font-system = Phông chữ độ rộng cố định của hệ thống
 settings-vim = Chuyển động Vim

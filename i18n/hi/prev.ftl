@@ -400,6 +400,8 @@ pages-export-stopped = एक्सपोर्ट करना रुक गय
 # Under the app name in a window with no file open.
 app-start-hint = कोई PDF, छवि, SVG या Markdown फ़ाइल खोलें या यहाँ छोड़ें।
 app-start-open = खोलें…
+app-recent = हाल की फ़ाइलें
+app-recent-clear = साफ़ करें
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (डेवलपमेंट)
 # $kind is one of the app-kind- names below.
@@ -515,6 +517,8 @@ settings-input-language = इनपुट भाषा
 settings-input-language-system = कीबोर्ड लेआउट का पालन करें
 settings-input-language-note = यह तय करता है कि खाली टेक्स्ट फ़ील्ड किस ओर से शुरू हो। आपका टाइप किया गया टेक्स्ट अपनी दिशा बनाए रखता है।
 # The section for editing text files and Markdown's source.
+settings-remember = फ़ाइलें और जगहें याद रखें
+settings-remember-note = शुरुआती विंडो हाल की फ़ाइलें दिखाती है और PDF वहीं खुलती है जहाँ आपने छोड़ी थी। इसे बंद करने पर सब भुला दिया जाता है।
 settings-text-editor = टेक्स्ट संपादक
 # The first entry of the editor's font list.
 settings-editor-font-system = सिस्टम का निश्चित चौड़ाई वाला फ़ॉन्ट

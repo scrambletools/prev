@@ -392,6 +392,8 @@ pages-export-stopped = exporteren is gestopt
 # Under the app name in a window with no file open.
 app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
 app-start-open = Openen…
+app-recent = Recente bestanden
+app-recent-clear = Wissen
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (dev)
 # $kind is one of the app-kind- names below.
@@ -510,6 +512,8 @@ settings-input-language = Invoertaal
 settings-input-language-system = Toetsenbordindeling volgen
 settings-input-language-note = Bepaalt aan welke kant een leeg tekstveld begint. Getypte tekst houdt zijn eigen richting.
 # The section for editing text files and Markdown's source.
+settings-remember = Bestanden en posities onthouden
+settings-remember-note = Het startvenster toont recente bestanden en een pdf opent waar je was gebleven. Als je dit uitzet, worden ze allemaal vergeten.
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systeemlettertype met vaste breedte

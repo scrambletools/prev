@@ -315,6 +315,8 @@ pages-export-stopped = pengeksportan terhenti
 
 app-start-hint = Buka atau lepaskan fail PDF, imej, SVG atau Markdown.
 app-start-open = Buka…
+app-recent = Fail terkini
+app-recent-clear = Kosongkan
 app-title-dev = { $title } (pembangunan)
 app-viewer-missing = { $kind }: pemapar ini belum dibina.
 app-cannot-open = prev tidak dapat membuka jenis fail ini.
@@ -412,6 +414,8 @@ settings-language-system = Lalai sistem: { $language }
 settings-input-language = Bahasa input
 settings-input-language-system = Ikut susun atur papan kekunci
 settings-input-language-note = Menetapkan sisi permulaan medan teks yang kosong. Teks yang anda taip mengekalkan arahnya sendiri.
+settings-remember = Ingat fail dan kedudukan
+settings-remember-note = Tetingkap mula menyenaraikan fail terkini, dan PDF dibuka di tempat anda berhenti. Mematikannya akan melupakan semuanya.
 settings-text-editor = Penyunting teks
 settings-editor-font-system = Fon lebar tetap sistem
 settings-vim = Gerakan Vim

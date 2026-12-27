@@ -328,6 +328,8 @@ pages-export-stopped = l'exportació s'ha aturat
 
 app-start-hint = Obre o deixa anar aquí un fitxer PDF, una imatge, un dibuix SVG o un fitxer Markdown.
 app-start-open = Obre…
+app-recent = Fitxers recents
+app-recent-clear = Esborra
 app-title-dev = { $title } (desenvolupament)
 app-viewer-missing = { $kind }: aquest visualitzador encara no està fet.
 app-cannot-open = El prev no pot obrir aquest tipus de fitxer.
@@ -428,6 +430,8 @@ settings-language-system = Llengua del sistema: { $language }
 settings-input-language = Llengua d'entrada
 settings-input-language-system = Segueix la disposició del teclat
 settings-input-language-note = Defineix el costat on comença un camp de text buit. El text que escrius manté la seva pròpia direcció.
+settings-remember = Recorda els fitxers i les posicions
+settings-remember-note = La finestra d'inici mostra els fitxers recents, i un PDF s'obre on el vas deixar. Si ho desactives, s'obliden tots.
 settings-text-editor = Editor de text
 settings-editor-font-system = Tipus de lletra d'amplada fixa del sistema
 settings-vim = Moviments del Vim

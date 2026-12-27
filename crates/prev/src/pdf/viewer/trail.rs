@@ -1,12 +1,13 @@
 //! Back and Forward: the places jumps left from. Scrolling and stepping
-//! by a page are not jumps.
+//! by a page are not jumps. Also the place a document opens at.
 
 use std::collections::HashMap;
 
 use iced::Task;
 use prev_pdf::geometry::Point;
+use prev_store::recent;
 
-use super::{PdfMessage, PdfViewer, ViewMode};
+use super::{Fit, PdfMessage, PdfViewer, ViewMode};
 
 /// Moves shorter than this many logical pixels are not worth going back over.
 const NEAR: f32 = 40.0;
@@ -106,6 +107,7 @@ impl PdfViewer {
         &mut self,
         go: impl FnOnce(&mut Self) -> Task<PdfMessage>,
     ) -> Task<PdfMessage> {
+        self.pending_place = None;
         let before = self.place();
         let task = go(self);
         if let Some(before) = before
@@ -119,6 +121,7 @@ impl PdfViewer {
 
     /// Runs `show`, which shows a search match; going from one match to the next is one jump.
     pub(super) fn jump_to_match(&mut self, show: impl FnOnce(&mut Self)) {
+        self.pending_place = None;
         let before = self.place();
         let from_match = self.trail.found.is_some_and(|found| self.is_at(&found));
         show(self);
@@ -142,6 +145,11 @@ impl PdfViewer {
         let Some(place) = place.filter(|place| place.page < self.page_count()) else {
             return Task::none();
         };
+        self.show_place(place);
+        self.schedule()
+    }
+
+    fn show_place(&mut self, place: Place) {
         self.current = place.page;
         if self.mode != ViewMode::Continuous {
             self.relayout();
@@ -149,7 +157,59 @@ impl PdfViewer {
         if let Some((x, y)) = self.layout.to_document(place.page, place.corner) {
             self.scroll_to(x, y);
         }
-        self.schedule()
+    }
+
+    /// Where the view is, to open the document there next time.
+    pub fn place_to_keep(&self) -> Option<recent::Place> {
+        if self.pending_place.is_some() {
+            return self.pending_place;
+        }
+        let Place { page, corner } = self.place()?;
+        Some(recent::Place {
+            page,
+            x: corner.x,
+            y: corner.y,
+            layout: match self.mode {
+                ViewMode::Continuous => recent::Layout::Continuous,
+                ViewMode::SinglePage => recent::Layout::SinglePage,
+                ViewMode::TwoPages => recent::Layout::TwoPages,
+            },
+            fit: match self.fit {
+                Fit::Width => recent::Fit::Width,
+                Fit::Page => recent::Fit::Page,
+                Fit::Zoom(zoom) => recent::Fit::Zoom(zoom),
+            },
+        })
+    }
+
+    /// Shows `kept` now, and again once the view's real size is known.
+    pub fn open_at(&mut self, kept: recent::Place) {
+        let finite = kept.x.is_finite() && kept.y.is_finite();
+        if kept.page >= self.page_count() || !finite {
+            return;
+        }
+        self.mode = match kept.layout {
+            recent::Layout::Continuous => ViewMode::Continuous,
+            recent::Layout::SinglePage => ViewMode::SinglePage,
+            recent::Layout::TwoPages => ViewMode::TwoPages,
+        };
+        self.fit = match kept.fit {
+            recent::Fit::Width => Fit::Width,
+            recent::Fit::Page => Fit::Page,
+            recent::Fit::Zoom(zoom) if zoom.is_finite() => Fit::Zoom(zoom.clamp(0.1, 64.0)),
+            recent::Fit::Zoom(_) => Fit::Width,
+        };
+        self.show_kept(kept);
+        self.pending_place = Some(kept);
+    }
+
+    pub(super) fn show_kept(&mut self, kept: recent::Place) {
+        self.current = kept.page;
+        self.relayout();
+        self.show_place(Place {
+            page: kept.page,
+            corner: Point::new(kept.x, kept.y),
+        });
     }
 }
 

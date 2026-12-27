@@ -392,6 +392,8 @@ pages-export-stopped = dışa aktarma durdu
 # Under the app name in a window with no file open.
 app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
 app-start-open = Aç…
+app-recent = Son dosyalar
+app-recent-clear = Temizle
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (geliştirme)
 # $kind is one of the app-kind- names below.
@@ -507,6 +509,8 @@ settings-input-language = Giriş dili
 settings-input-language-system = Klavye düzenine uy
 settings-input-language-note = Boş bir metin alanının hangi taraftan başlayacağını belirler. Yazdığınız metin kendi yönünü korur.
 # The section for editing text files and Markdown's source.
+settings-remember = Dosyaları ve yerleri hatırla
+settings-remember-note = Başlangıç penceresi son dosyaları listeler ve PDF kaldığınız yerden açılır. Kapatırsanız hepsi unutulur.
 settings-text-editor = Metin düzenleyici
 # The first entry of the editor's font list.
 settings-editor-font-system = Sistemin sabit genişlikli yazı tipi

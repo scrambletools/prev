@@ -323,6 +323,8 @@ pages-export-stopped = vieminen keskeytyi
 
 app-start-hint = Avaa tai pudota tähän PDF-, kuva-, SVG- tai Markdown-tiedosto.
 app-start-open = Avaa…
+app-recent = Viimeisimmät tiedostot
+app-recent-clear = Tyhjennä
 app-title-dev = { $title } (kehitys)
 app-viewer-missing = { $kind }: tätä katseluohjelmaa ei ole vielä tehty.
 app-cannot-open = prev ei voi avata tämäntyyppistä tiedostoa.
@@ -420,6 +422,8 @@ settings-language-system = Järjestelmän oletus: { $language }
 settings-input-language = Syöttökieli
 settings-input-language-system = Seuraa näppäimistöasettelua
 settings-input-language-note = Määrittää, kummasta reunasta tyhjä tekstikenttä alkaa. Kirjoittamasi teksti säilyttää oman suuntansa.
+settings-remember = Muista tiedostot ja kohdat
+settings-remember-note = Aloitusikkuna näyttää viimeisimmät tiedostot, ja PDF avautuu siitä, mihin jäit. Kun tämä poistetaan käytöstä, kaikki unohdetaan.
 settings-text-editor = Tekstieditori
 settings-editor-font-system = Järjestelmän tasalevyinen fontti
 settings-vim = Vim-liikkeet

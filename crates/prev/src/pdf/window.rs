@@ -422,6 +422,15 @@ impl PdfWindow {
         }
     }
 
+    /// Where the document is, to open it there next time.
+    pub fn place_to_keep(&self) -> Option<prev_store::recent::Place> {
+        match &self.state {
+            // A slideshow is left for the view it started from.
+            State::Ready(viewer) if self.slideshow.is_none() => viewer.place_to_keep(),
+            _ => None,
+        }
+    }
+
     /// Whether the page has any annotations.
     pub fn has_annotations(&self) -> bool {
         match &self.state {
@@ -1054,7 +1063,14 @@ impl PdfWindow {
             self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
         }
         let outline = handle.outline();
-        self.state = State::Ready(Box::new(PdfViewer::new(handle, info, render_pool())));
+        let mut viewer = PdfViewer::new(handle, info, render_pool());
+        if !self.image_mode
+            && self.bench.is_none()
+            && let Some(place) = crate::recents::place(&self.path)
+        {
+            viewer.open_at(place);
+        }
+        self.state = State::Ready(Box::new(viewer));
         let outline = Task::perform(outline, |result| {
             Message::OutlineLoaded(flatten(result).unwrap_or_default())
         });

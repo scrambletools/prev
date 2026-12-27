@@ -365,6 +365,8 @@ pages-export-stopped = 書き出しが中断されました
 # Under the app name in a window with no file open.
 app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
 app-start-open = 開く…
+app-recent = 最近使ったファイル
+app-recent-clear = 消去
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title }（開発版）
 # $kind is one of the app-kind- names below.
@@ -480,6 +482,8 @@ settings-input-language = 入力言語
 settings-input-language-system = キーボードレイアウトに従う
 settings-input-language-note = 空のテキストフィールドで入力を始める側を決めます。入力したテキストはそれぞれの方向を保ちます。
 # The section for editing text files and Markdown's source.
+settings-remember = ファイルと位置を記憶する
+settings-remember-note = 開始ウインドウに最近使ったファイルを表示し、PDFは前回の位置で開きます。オフにするとすべて消去されます。
 settings-text-editor = テキストエディタ
 # The first entry of the editor's font list.
 settings-editor-font-system = システムの等幅フォント

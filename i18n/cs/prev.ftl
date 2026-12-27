@@ -343,6 +343,8 @@ pages-export-stopped = export byl přerušen
 
 app-start-hint = Otevřete nebo sem přetáhněte soubor PDF, obrázek, SVG nebo Markdown.
 app-start-open = Otevřít…
+app-recent = Nedávné soubory
+app-recent-clear = Vymazat
 app-title-dev = { $title } (vývoj)
 app-viewer-missing = { $kind }: tento prohlížeč zatím není hotový.
 app-cannot-open = prev tento typ souboru neumí otevřít.
@@ -445,6 +447,8 @@ settings-language-system = Podle systému: { $language }
 settings-input-language = Jazyk zadávání
 settings-input-language-system = Podle rozložení klávesnice
 settings-input-language-note = Určuje, na které straně začíná prázdné textové pole. Napsaný text si zachovává vlastní směr.
+settings-remember = Pamatovat si soubory a místa
+settings-remember-note = Úvodní okno ukazuje nedávné soubory a PDF se otevře tam, kde jste skončili. Vypnutím se vše zapomene.
 settings-text-editor = Textový editor
 settings-editor-font-system = Systémové písmo s pevnou šířkou
 settings-vim = Pohyby Vim

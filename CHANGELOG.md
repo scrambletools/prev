@@ -9,6 +9,10 @@ All notable changes to prev. Versions follow
 
 - Search results in the PDF sidebar: every match by page, with the words
   around it. Click one to go to it. Ctrl+Alt+6 opens the list.
+- A PDF opens where you left it, with the same zoom and page layout, and
+  the start window lists recent files. "Remember files and places" in
+  Settings turns both off and forgets them; Clear in the start window
+  empties the list. Files in the temporary folder are not remembered.
 - Back and Forward in PDFs: after following a link or jumping to another
   page or search match, Alt+Left returns to where you were and Alt+Right
   goes forward again (⌘[ and ⌘] on macOS). A mouse's back and forward

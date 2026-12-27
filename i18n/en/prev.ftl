@@ -395,6 +395,8 @@ pages-export-stopped = exporting stopped
 # Under the app name in a window with no file open.
 app-start-hint = Open or drop a PDF, image, SVG or Markdown file.
 app-start-open = Open…
+app-recent = Recent files
+app-recent-clear = Clear
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (dev)
 # $kind is one of the app-kind- names below.
@@ -516,6 +518,8 @@ settings-input-language = Input language
 settings-input-language-system = Follow the keyboard layout
 settings-input-language-note = Sets the side an empty text field starts on. Text you type keeps its own direction.
 # The section for editing text files and Markdown's source.
+settings-remember = Remember files and places
+settings-remember-note = The start window lists recent files, and a PDF opens where you left it. Turning this off forgets them all.
 settings-text-editor = Text editor
 # The first entry of the editor's font list.
 settings-editor-font-system = System fixed width font

@@ -392,6 +392,8 @@ pages-export-stopped = eksporten stoppede
 # Under the app name in a window with no file open.
 app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
 app-start-open = Åbn…
+app-recent = Seneste filer
+app-recent-clear = Ryd
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title } (udvikling)
 # $kind is one of the app-kind- names below.
@@ -507,6 +509,8 @@ settings-input-language = Indtastningssprog
 settings-input-language-system = Følg tastaturlayoutet
 settings-input-language-note = Bestemmer, hvilken side et tomt tekstfelt starter i. Tekst, du skriver, beholder sin egen retning.
 # The section for editing text files and Markdown's source.
+settings-remember = Husk filer og steder
+settings-remember-note = Startvinduet viser de seneste filer, og en PDF åbnes, hvor du slap. Slår du det fra, glemmes de alle.
 settings-text-editor = Teksteditor
 # The first entry of the editor's font list.
 settings-editor-font-system = Systemets skrift med fast bredde

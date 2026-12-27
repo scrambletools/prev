@@ -322,6 +322,8 @@ pages-export-stopped = eksporten stoppet
 
 app-start-hint = Åpne eller slipp en PDF-, bilde-, SVG- eller Markdown-fil.
 app-start-open = Åpne…
+app-recent = Nylige filer
+app-recent-clear = Tøm
 app-title-dev = { $title } (utvikling)
 app-viewer-missing = { $kind }: denne visningen er ikke laget ennå.
 app-cannot-open = prev kan ikke åpne denne filtypen.
@@ -419,6 +421,8 @@ settings-language-system = Systemstandard: { $language }
 settings-input-language = Inndataspråk
 settings-input-language-system = Følg tastaturoppsettet
 settings-input-language-note = Bestemmer hvilken side et tomt tekstfelt starter på. Tekst du skriver, beholder sin egen retning.
+settings-remember = Husk filer og steder
+settings-remember-note = Startvinduet viser nylige filer, og en PDF åpnes der du slapp. Slår du dette av, glemmes alle.
 settings-text-editor = Tekstredigering
 settings-editor-font-system = Systemets skrift med fast bredde
 settings-vim = Vim-bevegelser

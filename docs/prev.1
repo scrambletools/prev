@@ -54,13 +54,16 @@ Earlier versions of edited files.
 .TP
 .I ~/.local/share/prev/bookmarks.toml
 PDF bookmarks.
+.TP
+.I ~/.local/state/prev/recent.toml
+Recent files and where each PDF was left.
 .PP
 API keys for the assistant's cloud models are kept in the Secret Service,
 not in these files.
 .SH ENVIRONMENT
 .TP
-.B XDG_CONFIG_HOME\fR, \fBXDG_DATA_HOME\fR, \fBXDG_RUNTIME_DIR
-Where settings, data and the instance socket go, when set.
+.B XDG_CONFIG_HOME\fR, \fBXDG_DATA_HOME\fR, \fBXDG_STATE_HOME\fR, \fBXDG_RUNTIME_DIR
+Where settings, data, recent files and the instance socket go, when set.
 .SH NOTES
 prev uses these programs when they are installed:
 .B wl-copy

@@ -329,6 +329,8 @@ pages-export-stopped = הייצוא הופסק
 
 app-start-hint = אפשר לפתוח או לשחרר כאן קובץ PDF, תמונה, SVG או Markdown.
 app-start-open = פתיחה…
+app-recent = קבצים אחרונים
+app-recent-clear = ניקוי
 app-title-dev = { $title } (פיתוח)
 app-viewer-missing = { $kind }: המציג הזה עדיין לא קיים.
 app-cannot-open = prev לא יכול לפתוח קבצים מהסוג הזה.
@@ -426,6 +428,8 @@ settings-language-system = ברירת המחדל של המערכת: { $language 
 settings-input-language = שפת הקלדה
 settings-input-language-system = לפי פריסת המקלדת
 settings-input-language-note = קובעת מאיזה צד מתחיל שדה טקסט ריק. טקסט שמקלידים נשאר בכיוון שלו.
+settings-remember = לזכור קבצים ומיקומים
+settings-remember-note = חלון הפתיחה מציג קבצים אחרונים, וקובץ PDF נפתח במקום שבו הפסקתם. כיבוי האפשרות מוחק את הכול.
 settings-text-editor = עורך טקסט
 settings-editor-font-system = גופן ברוחב קבוע של המערכת
 settings-vim = תנועות Vim

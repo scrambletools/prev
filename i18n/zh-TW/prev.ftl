@@ -365,6 +365,8 @@ pages-export-stopped = 輸出已中斷
 # Under the app name in a window with no file open.
 app-start-hint = 開啟或拖入 PDF、影像、SVG 或 Markdown 檔案。
 app-start-open = 開啟…
+app-recent = 最近的檔案
+app-recent-clear = 清除
 # A window title in a development build; $title is the usual title.
 app-title-dev = { $title }（開發版）
 # $kind is one of the app-kind- names below.
@@ -480,6 +482,8 @@ settings-input-language = 輸入語言
 settings-input-language-system = 依照鍵盤配置
 settings-input-language-note = 決定空白文字欄位從哪一側開始。你輸入的文字會保有其本身的方向。
 # The section for editing text files and Markdown's source.
+settings-remember = 記住檔案和位置
+settings-remember-note = 開始視窗會列出最近的檔案，PDF 會在您上次離開的位置開啟。關閉後將全部清除。
 settings-text-editor = 文字編輯器
 # The first entry of the editor's font list.
 settings-editor-font-system = 系統等寬字體

@@ -32,7 +32,7 @@ pub fn note(path: &Path) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    if is_disposable(path) || !path.is_file() {
+    if !crate::recents::remembering() || crate::recents::is_disposable(path) || !path.is_file() {
         return;
     }
     let Some(url) = file_url(path) else {
@@ -41,10 +41,12 @@ pub fn note(path: &Path) {
     NSDocumentController::sharedDocumentController(mtm).noteNewRecentDocumentURL(&url);
 }
 
-fn is_disposable(path: &Path) -> bool {
-    [std::env::temp_dir(), crate::drag::drag_folder()]
-        .into_iter()
-        .any(|folder| path.starts_with(std::fs::canonicalize(&folder).unwrap_or(folder)))
+/// Empties the system's list; main thread only.
+pub fn clear() {
+    if let Some(mtm) = MainThreadMarker::new() {
+        // SAFETY: no sender is needed.
+        unsafe { NSDocumentController::sharedDocumentController(mtm).clearRecentDocuments(None) };
+    }
 }
 
 /// A file URL for `path` from its bytes, so names that are not UTF-8 work.
@@ -138,9 +140,7 @@ define_class!(
 
         #[unsafe(method(clearRecent:))]
         fn clear_recent(&self, _item: &NSMenuItem) {
-            let mtm = self.mtm();
-            // SAFETY: the sender is only passed on as the action's sender.
-            unsafe { NSDocumentController::sharedDocumentController(mtm).clearRecentDocuments(None) };
+            crate::recents::clear();
         }
     }
 );
