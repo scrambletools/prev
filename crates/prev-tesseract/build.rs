@@ -73,7 +73,11 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
     ] {
         base.include(source.join(part));
     }
-    let is_msvc = base.get_compiler().is_like_msvc();
+    let compiler = base.get_compiler();
+    let is_msvc = compiler.is_like_msvc();
+    // Tesseract's NEON code is not for MSVC, which builds the slow code
+    // instead. Clang's cl can build it.
+    let has_neon = !is_msvc || compiler.is_like_clang_cl();
     if is_msvc {
         base.flag("/utf-8").flag("/EHsc");
     }
@@ -97,7 +101,7 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
                 "/arch:AVX2",
             ),
         ],
-        "aarch64" => &[(
+        "aarch64" if has_neon => &[(
             &[
                 "dotproductneon",
                 "functionsneon",
@@ -118,13 +122,8 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
                 base.define("__SSE4_1__", None);
             }
         }
-        "aarch64" => {
+        "aarch64" if has_neon => {
             base.define("HAVE_NEON", None);
-            if is_msvc {
-                // MSVC has NEON on ARM64, but does not say so as others do.
-                base.define("__aarch64__", None);
-                base.define("__ARM_NEON", None);
-            }
         }
         _ => {}
     }
