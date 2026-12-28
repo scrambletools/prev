@@ -53,12 +53,12 @@ mod tests {
     /// clockwise: red ends up on top.
     #[test]
     fn turned_photos_are_shown_upright() {
-        for bytes in [
-            &include_bytes!("../tests/data/turned.heic")[..],
-            &include_bytes!("../tests/data/turned.avif")[..],
+        for (name, bytes) in [
+            ("HEIC", &include_bytes!("../tests/data/turned.heic")[..]),
+            ("AVIF", &include_bytes!("../tests/data/turned.avif")[..]),
         ] {
             let Some(frame) = frame(bytes) else { continue };
-            assert_eq!((frame.width, frame.height), (32, 64));
+            assert_eq!((frame.width, frame.height), (32, 64), "{name}");
             assert_pixel(&frame, 4, 4, [200, 30, 30, 255]);
             assert_pixel(&frame, 28, 4, [200, 30, 30, 255]);
             assert_pixel(&frame, 4, 60, [30, 30, 200, 255]);
