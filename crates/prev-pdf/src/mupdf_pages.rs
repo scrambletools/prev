@@ -1,11 +1,10 @@
-//! Page operations, redaction and export with MuPDF.
+//! Page operations and export with MuPDF.
 
 use std::collections::{HashMap, HashSet};
 
 use mupdf::pdf::{
     Encryption, InsertPdfOptions, InsertPosition, PageSelection, PdfAnnotationType, PdfDocument,
-    PdfObject, PdfRedactImageMethod, PdfRedactLineArtMethod, PdfRedactOptions, PdfRedactTextMethod,
-    PdfWriteOptions, Permission,
+    PdfObject, PdfWriteOptions, Permission,
 };
 use mupdf::{Buffer, Size as MupdfSize};
 
@@ -690,31 +689,6 @@ pub(crate) fn set_crop_box(document: &PdfDocument, page: usize, crop: &CropBox) 
         None => object.dict_delete("CropBox").map_err(engine_error)?,
     }
     Ok(before)
-}
-
-/// Text, images and drawings touching a mark are removed; the marks become
-/// black boxes.
-const REDACT: PdfRedactOptions = PdfRedactOptions {
-    black_boxes: true,
-    image_method: PdfRedactImageMethod::Pixels,
-    line_art: PdfRedactLineArtMethod::RemoveIfCovered,
-    text: PdfRedactTextMethod::Remove,
-};
-
-pub(crate) fn apply_redactions(document: &PdfDocument) -> Result<usize> {
-    let mut applied = 0;
-    for index in 0..page_count(document)? {
-        let mut page = document.load_pdf_page(index as i32).map_err(engine_error)?;
-        let marks = page
-            .annotations()
-            .filter(|annot| annot.r#type().ok() == Some(PdfAnnotationType::Redact))
-            .count();
-        if marks > 0 {
-            page.redact_with_options(REDACT).map_err(engine_error)?;
-            applied += marks;
-        }
-    }
-    Ok(applied)
 }
 
 pub(crate) fn export(document: &PdfDocument, options: &ExportOptions) -> Result<Vec<u8>> {

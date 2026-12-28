@@ -19,6 +19,7 @@ use crate::engine::{
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::recognize::{Recognized, Scan};
+use crate::redact;
 use crate::text::{TextChar, TextLayout, TextLine, whole_matches};
 use crate::{mupdf_annotations, mupdf_colors, mupdf_pages};
 
@@ -430,9 +431,12 @@ impl Document for MupdfDocument {
     }
 
     fn apply_redactions(&mut self) -> Result<usize> {
-        let applied = mupdf_pages::apply_redactions(&self.document)?;
-        if applied > 0 {
-            self.rewrite = true;
+        // Should it fail partway, what it did remove must not survive either.
+        let rewrite = std::mem::replace(&mut self.rewrite, true);
+        let applied = redact::apply(&mut self.document)?;
+        if applied == 0 {
+            self.rewrite = rewrite;
+        } else {
             // It may hold words that are now gone.
             self.recognized.get_mut().clear();
         }

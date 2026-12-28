@@ -158,6 +158,14 @@ from left to right, which misplaces those of right to left words.
 - Redaction never saves incrementally: applying removes text, image
   pixels and drawings under each mark, and the next save rewrites the
   whole file with unused objects dropped. Tests check the saved bytes.
+- MuPDF redacts a page's content and the forms it draws. prev does the
+  rest (`redact.rs`): it removes annotations and form fields under a mark,
+  redacts tiling patterns and soft masks, and erases objects no page draws
+  any more even if another page's resources name them. Marked content is
+  tagged before and compared after, so `/ActualText` and `/Alt` go, in the
+  content and the structure tree, only where something was removed.
+- Not redacted: bookmarks, document information, attached files, and the
+  part of a vector drawing under a mark that does not cover all of it.
 - Annotations go through an engine-neutral model; each carries an `/NM`
   id, and prev names its shapes in `/Subj` so they read back as drawn.
   Loupes and masks are stamps with prev's own appearance. Signatures are
@@ -270,8 +278,8 @@ driver mappings.
   stored hashes.
 - Round trips: annotations, page edits and form values written by prev are
   read back by MuPDF and by Poppler.
-- Redaction: text, image pixels and drawings under a mark must be gone
-  from the saved bytes.
+- Redaction: text, image pixels, drawings, form values, notes and spoken
+  text under a mark must be gone from the saved bytes.
 - Every push and pull request: `cargo fmt`, clippy with warnings as
   errors, the tests and the render regression on Linux, the same build,
   lint and tests on Windows (which also builds the MSI and zip) and on

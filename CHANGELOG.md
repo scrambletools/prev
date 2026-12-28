@@ -10,6 +10,17 @@ All notable changes to prev. Versions follow
 - Settings shows its tabs as icons, with their names in tooltips.
 - About prev on macOS names Scramble Tools LLC.
 
+### Fixed
+
+- Redaction left hidden data in the saved file. These now go too when they
+  are under a mark: form fields with their values, notes, the text screen
+  readers use, text in repeating patterns and soft masks, and drawings and
+  images that another page lists without showing them. A redacted page also
+  loses its thumbnail and other programs' private copies of it. A
+  highlight or shape only partly under a mark stays, without its note.
+  Files redacted with an earlier version may still hold such data: redact
+  the original again.
+
 ## [2.6.0] - 2026-12-27
 
 ### Added

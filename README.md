@@ -105,9 +105,10 @@ For a walkthrough of every feature with more screenshots, see
     with their annotations and form fields.
   - Every page edit can be undone.
 - **Redaction:** mark areas or selected text with the Redact tool, then
-  apply: the text, images and drawings underneath are removed from the
-  file for good, not just covered, and the file is rewritten so no earlier
-  revision keeps them.
+  apply: the text, images, drawings, form fields and notes underneath are
+  removed from the file for good, not just covered, with the text screen
+  readers use for them, and the file is rewritten so no earlier revision
+  keeps them.
 - **Export** the whole document or selected pages as PDF, optionally
   flattened (markup and filled-in fields drawn into the pages, no longer
   editable), encrypted with a password (AES-256) or made smaller by
