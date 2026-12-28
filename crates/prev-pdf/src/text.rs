@@ -452,31 +452,6 @@ fn shortened_start(text: &str, limit: usize) -> String {
     format!("…{}", cut.trim_start())
 }
 
-/// Joins the boxes of right to left matches, which MuPDF gives one per letter, `letters` to a match.
-pub(crate) fn whole_matches(boxes: Vec<Quad>, letters: usize) -> Vec<Quad> {
-    let mut matches: Vec<Quad> = Vec::new();
-    let mut joined = 1;
-    for quad in boxes {
-        let next = quad.bounds();
-        if let Some(last) = matches.last_mut() {
-            let whole = last.bounds();
-            let near = whole.height() * 0.2;
-            if joined < letters
-                && (whole.x0 - next.x1).abs() <= near
-                && (whole.y0 - next.y0).abs() <= near
-                && (whole.y1 - next.y1).abs() <= near
-            {
-                *last = whole.union(&next).into();
-                joined += 1;
-                continue;
-            }
-        }
-        matches.push(quad);
-        joined = 1;
-    }
-    matches
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -593,30 +568,6 @@ mod tests {
         apart.lines.drain(1..3);
         let body = apart.snippet(&Rect::new(0.0, 60.0, 40.0, 72.0).into());
         assert_eq!((body.before.as_str(), body.found.as_str()), ("", "Body"));
-    }
-
-    #[test]
-    fn right_to_left_matches_are_whole() {
-        let letter = |x: f32, y: f32| Quad::from(Rect::new(x, y, x + 10.0, y + 12.0));
-        let bounds = |quads: Vec<Quad>, letters| -> Vec<Rect> {
-            let whole = whole_matches(quads, letters);
-            whole.iter().map(Quad::bounds).collect()
-        };
-        let twice = vec![
-            letter(90.0, 0.0),
-            letter(80.0, 0.0),
-            letter(70.0, 0.0),
-            letter(60.0, 0.0),
-        ];
-        assert_eq!(
-            bounds(twice, 2),
-            [
-                Rect::new(80.0, 0.0, 100.0, 12.0),
-                Rect::new(60.0, 0.0, 80.0, 12.0)
-            ]
-        );
-        let left_to_right = vec![letter(0.0, 0.0), letter(10.0, 0.0), letter(0.0, 20.0)];
-        assert_eq!(bounds(left_to_right, 5).len(), 3);
     }
 
     #[test]

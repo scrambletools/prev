@@ -14,7 +14,7 @@ use iced::widget::{
 };
 use iced::{Center, Color, Element, Fill, Length, Task};
 use prev_pdf::engine::{Engine, LinkTarget, OutlineItem};
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 use prev_store::bookmarks::{self, Bookmark, BookmarkStore};
 use prev_store::versions::{Version, VersionStore};
@@ -62,7 +62,7 @@ fn write_document(path: &std::path::Path, bytes: &[u8], keep_original: bool) -> 
 
 fn engine() -> Arc<dyn Engine> {
     static ENGINE: OnceLock<Arc<dyn Engine>> = OnceLock::new();
-    Arc::clone(ENGINE.get_or_init(|| Arc::new(MupdfEngine)))
+    Arc::clone(ENGINE.get_or_init(|| Arc::new(PdfiumEngine)))
 }
 
 fn render_pool() -> Arc<RenderPool> {

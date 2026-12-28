@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use prev_pdf::engine::{Engine, page_pixels};
 use prev_pdf::geometry::PixelRect;
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 
 const REFERENCE_WIDTH: f32 = 128.0;
 /// A pixel differs when its gray level is off by more than this.
@@ -37,7 +37,7 @@ fn corpus_files() -> Vec<String> {
 }
 
 fn render_first_page(path: &Path) -> Gray {
-    let document = MupdfEngine
+    let document = PdfiumEngine
         .open(path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let display = document.display(0).unwrap();

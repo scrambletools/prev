@@ -112,7 +112,7 @@ pub fn decode(bytes: &[u8], format: ImageFormat) -> Result<Decoded> {
         Png | Jpeg | WebP | Bmp | Ico | Tiff | Tga | Pnm | Qoi | Hdr | OpenExr => {
             still(bytes, format)
         }
-        Jpeg2000 => crate::mupdf_image::decode(bytes),
+        Jpeg2000 => crate::jpeg2000::decode(bytes),
         Avif | Heif => crate::heif::decode(bytes),
         #[cfg(feature = "raw")]
         Raw => crate::raw::decode(bytes),

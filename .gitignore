@@ -3,3 +3,4 @@
 .DS_Store
 /vcpkg_installed/
 BUILD
+/pdfium/

@@ -1,20 +1,29 @@
-//! PDF engine interface and its MuPDF implementation.
+//! PDF engine interface and its PDFium implementation.
 
 pub mod annotation;
+mod appearance;
 mod arabic;
 mod content;
 pub mod engine;
+mod erase;
+mod functions;
 pub mod geometry;
-mod mupdf_annotations;
-mod mupdf_colors;
-pub mod mupdf_engine;
-mod mupdf_pages;
+mod kept;
+mod lines;
+mod measure;
+mod object;
 
-pub use mupdf_pages::{PictureDocument, image_document, image_page_document, select_pages};
+pub use pdf_pages::{PictureDocument, image_document, image_page_document, select_pages};
 pub mod pages;
+mod pdf_annotations;
+mod pdf_fields;
+mod pdf_pages;
+pub mod pdfium;
+pub mod pdfium_engine;
 pub mod recognize;
 mod redact;
 pub mod rich;
 mod tesseract;
 pub mod text;
+mod typeset;
 pub mod worker;

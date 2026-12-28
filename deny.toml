@@ -30,17 +30,6 @@ allow = [
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
-# The mupdf crates declare the deprecated "AGPL-3.0" id. MuPDF itself is
-# AGPL-3.0-or-later; the bindings do not say "or later", so treat them as
-# AGPL-3.0-only, which prev's AGPL-3.0-or-later license satisfies.
-[[licenses.exceptions]]
-crate = "mupdf"
-allow = ["AGPL-3.0"]
-
-[[licenses.exceptions]]
-crate = "mupdf-sys"
-allow = ["AGPL-3.0"]
-
 # rawler declares the deprecated "LGPL-2.1" id (2.1 only). LGPL-2.1 section 3
 # allows relicensing to GPL-2.0-or-later, which combines with AGPL-3.0.
 [[licenses.exceptions]]

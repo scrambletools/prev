@@ -13,7 +13,6 @@ runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-  - org.freedesktop.Sdk.Extension.llvm20
 command: prev
 finish-args:
   - --share=ipc
@@ -78,14 +77,13 @@ modules:
   - name: prev
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm20/bin
-      prepend-ld-library-path: /usr/lib/sdk/llvm20/lib
+      append-path: /usr/lib/sdk/rust-stable/bin
       env:
         CARGO_HOME: /run/build/prev/cargo
         CARGO_NET_OFFLINE: 'true'
-        LIBCLANG_PATH: /usr/lib/sdk/llvm20/lib
         PREV_PRODUCTION: '1'
     build-commands:
+      - scripts/unpack-pdfium.sh pdfium-binaries pdfium
       - cargo --offline build --release --locked -p prev
       # Exported under the Flatpak's id, which takes three parts.
       - scripts/dist-install.sh target/release/prev "" /app run.prev.Prev
@@ -94,5 +92,19 @@ modules:
         path: ../..
         skip:
           - target
+          - pdfium
           - .git
+      # The PDFium of scripts/fetch-pdfium.sh.
+      - type: archive
+        only-arches: [x86_64]
+        dest: pdfium-binaries
+        strip-components: 0
+        url: https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8230/pdfium-linux-x64.tgz
+        sha256: c6574db9540041abed514ec5ab51a764a281b9c36bee764b81397ac39ead63a8
+      - type: archive
+        only-arches: [aarch64]
+        dest: pdfium-binaries
+        strip-components: 0
+        url: https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8230/pdfium-linux-arm64.tgz
+        sha256: 2aa7b6864f8640a3d529ccbb9658c57c43a95eb311e0e6eafcf663dd44ae5842
       - cargo-sources.json

@@ -9,14 +9,14 @@ use futures::executor::block_on;
 use prev_pdf::annotation::{Annotation, Kind, new_id};
 use prev_pdf::engine::{Engine, ExportOptions, Reduce};
 use prev_pdf::geometry::{Rect, Size};
-use prev_pdf::mupdf_engine::MupdfEngine;
 use prev_pdf::pages;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{
     DocumentHandle, DocumentInfo, Edit, Opened, PageEdit, PageOutcome, Restructured, flatten,
 };
 
 fn engine() -> Arc<dyn Engine> {
-    Arc::new(MupdfEngine)
+    Arc::new(PdfiumEngine)
 }
 
 fn open(dir: &tempfile::TempDir, bytes: &[u8]) -> (DocumentHandle, DocumentInfo, PathBuf) {
@@ -99,12 +99,12 @@ fn removed_pages_come_back_even_after_a_save() {
         [0, 2]
     );
     save(&handle, &path);
-    assert_eq!(MupdfEngine.open(&path).unwrap().page_count().unwrap(), 1);
+    assert_eq!(PdfiumEngine.open(&path).unwrap().page_count().unwrap(), 1);
     let restored = edit(&handle, PageEdit::Restore(tokens));
     assert_eq!(restored.info.page_sizes.len(), 3);
     assert_eq!(page_names(&handle, 3), [HELLO, TWO, ROTATED]);
     save(&handle, &path);
-    let reopened = MupdfEngine.open(&path).unwrap();
+    let reopened = PdfiumEngine.open(&path).unwrap();
     assert_eq!(reopened.page_count().unwrap(), 3);
     // Links on the restored first page still work.
     assert_eq!(reopened.links(0).unwrap().len(), 2);
@@ -130,7 +130,7 @@ fn reordering_and_undoing_it() {
     );
     assert_eq!(page_names(&handle, 3), [TWO, ROTATED, HELLO]);
     save(&handle, &path);
-    let reopened = MupdfEngine.open(&path).unwrap();
+    let reopened = PdfiumEngine.open(&path).unwrap();
     assert_eq!(reopened.page_size(2).unwrap(), Size::new(612.0, 792.0));
     edit(&handle, PageEdit::Reorder(pages::inverse(&order)));
     assert_eq!(page_names(&handle, 3), [HELLO, TWO, ROTATED]);
@@ -179,7 +179,7 @@ fn inserting_blank_pages_and_other_documents() {
     let removed = edit(&handle, PageEdit::Remove((4..7).collect()));
     assert_eq!(removed.info.page_sizes.len(), 4);
     save(&handle, &path);
-    assert_eq!(MupdfEngine.open(&path).unwrap().page_count().unwrap(), 4);
+    assert_eq!(PdfiumEngine.open(&path).unwrap().page_count().unwrap(), 4);
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn extracted_pages_make_a_new_document() {
     let reopened = {
         let path = dir.path().join("extracted.pdf");
         std::fs::write(&path, &bytes).unwrap();
-        MupdfEngine.open(&path).unwrap()
+        PdfiumEngine.open(&path).unwrap()
     };
     assert_eq!(reopened.page_size(0).unwrap(), Size::new(792.0, 612.0));
     // The web link comes along; the one to a page left behind does not.
@@ -343,17 +343,23 @@ q 200 0 0 100 72 400 cm /Im1 Do Q\n\
 
 /// Every stream in the file, decoded.
 fn decoded_streams(path: &Path) -> Vec<Vec<u8>> {
-    let document = mupdf::pdf::PdfDocument::open(path.to_str().unwrap()).unwrap();
-    let count = document.xref_len().unwrap();
-    (1..count as i32)
-        .filter_map(|number| {
-            let object = document.new_indirect(number, 0).ok()?;
-            object
-                .is_stream()
-                .ok()?
-                .then(|| object.read_stream().ok())?
-        })
+    let document = lopdf::Document::load(path).unwrap();
+    document
+        .objects
+        .values()
+        .filter_map(|object| object.as_stream().ok()?.get_plain_content().ok())
         .collect()
+}
+
+/// The width and height of the images in the file.
+fn image_sizes(path: &Path) -> Vec<(i64, i64)> {
+    let document = lopdf::Document::load(path).unwrap();
+    let size = |object: &lopdf::Object| {
+        let dict = &object.as_stream().ok()?.dict;
+        let side = |key: &[u8]| dict.get(key).ok()?.as_i64().ok();
+        Some((side(b"Width")?, side(b"Height")?))
+    };
+    document.objects.values().filter_map(size).collect()
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
@@ -406,7 +412,7 @@ fn redaction_removes_text_images_and_drawings_for_good() {
     for stream in &streams {
         assert!(!contains(stream, b"SECRET"), "a stream still has the text");
         assert!(!contains(stream, &red_run), "the image's pixels survived");
-        assert!(!contains(stream, b"0 0 1 rg"), "the drawing survived");
+        assert!(!contains(stream, b"300 200 50 50"), "the drawing survived");
     }
     assert!(
         streams
@@ -415,7 +421,7 @@ fn redaction_removes_text_images_and_drawings_for_good() {
         "text outside the marks was removed"
     );
     // The marks are gone; black boxes are drawn in their place.
-    let reopened = MupdfEngine.open(&path).unwrap();
+    let reopened = PdfiumEngine.open(&path).unwrap();
     assert!(reopened.annotations(0).unwrap().is_empty());
     let display = reopened.display(0).unwrap();
     let text: String = display
@@ -480,19 +486,12 @@ fn exports_encrypt_and_reduce() {
         reduced_size * 4 < plain_size,
         "reduced {reduced_size} bytes, plain {plain_size}"
     );
-    let document = mupdf::pdf::PdfDocument::open(reduced.to_str().unwrap()).unwrap();
-    let page = document.load_pdf_page(0).unwrap();
-    let image = &page.images().unwrap()[0];
     // Four inches at 150 dpi.
-    assert_eq!((image.width, image.height), (600, 600));
+    assert_eq!(image_sizes(&reduced), [(600, 600)]);
     // The open document keeps its images.
-    let original = mupdf::pdf::PdfDocument::open(path.to_str().unwrap()).unwrap();
-    assert_eq!(
-        original.load_pdf_page(0).unwrap().images().unwrap()[0].width,
-        1000
-    );
+    assert_eq!(image_sizes(&path)[0].0, 1000);
     let pixel = |path: &Path| {
-        let display = MupdfEngine.open(path).unwrap().display(0).unwrap();
+        let display = PdfiumEngine.open(path).unwrap().display(0).unwrap();
         let bitmap = display
             .render(
                 1.0,
@@ -519,7 +518,7 @@ fn exports_encrypt_and_reduce() {
         },
         "locked.pdf",
     );
-    let mut document = MupdfEngine.open(&locked).unwrap();
+    let mut document = PdfiumEngine.open(&locked).unwrap();
     assert!(!document.authenticate(""));
     assert!(document.needs_password());
     assert!(!document.authenticate("wrong"));
@@ -564,7 +563,7 @@ fn flattened_exports_draw_annotations_into_the_page() {
         Box::new(move |bytes| std::fs::write(&destination, bytes).map_err(|e| e.to_string())),
     )))
     .unwrap();
-    let flat = MupdfEngine.open(&target).unwrap();
+    let flat = PdfiumEngine.open(&target).unwrap();
     assert!(
         flat.annotations(0).unwrap().is_empty(),
         "annotations remain"

@@ -25,7 +25,6 @@ rust_arch() {
     case $1 in
     amd64 | x64 | x86_64) echo x86_64 ;;
     arm64 | aarch64) echo aarch64 ;;
-    riscv64) echo riscv64 ;;
     *) fail "no processor for $1" ;;
     esac
 }

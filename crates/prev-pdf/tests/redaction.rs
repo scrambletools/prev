@@ -8,11 +8,11 @@ use std::sync::Arc;
 
 use common::{assemble_pdf, stream_object};
 use futures::executor::block_on;
-use mupdf::pdf::{PdfDocument, PdfObject};
+use lopdf::{Dictionary, Object};
 use prev_pdf::annotation::{Annotation, Kind, new_id};
 use prev_pdf::engine::Engine;
 use prev_pdf::geometry::Rect;
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, Edit, Opened, PageEdit, PageOutcome, flatten};
 
 /// Marks `areas` of the first page, in PDF coordinates, applies the marks
@@ -21,7 +21,7 @@ fn redact(pdf: &[u8], areas: &[[f32; 4]]) -> Saved {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("fixture.pdf");
     std::fs::write(&path, pdf).unwrap();
-    let engine: Arc<dyn Engine> = Arc::new(MupdfEngine);
+    let engine: Arc<dyn Engine> = Arc::new(PdfiumEngine);
     let (handle, opened) = DocumentHandle::open(engine, path.clone());
     assert!(matches!(
         flatten(block_on(opened)).unwrap(),
@@ -43,48 +43,38 @@ fn redact(pdf: &[u8], areas: &[[f32; 4]]) -> Saved {
 }
 
 struct Saved {
-    document: PdfDocument,
+    document: lopdf::Document,
     /// Everything in the file that can be read: the bytes, each object's
     /// strings, and each stream with the text it shows joined.
     readable: Vec<Vec<u8>>,
+    /// The text of each page.
+    text: Vec<String>,
 }
 
-fn strings(object: &PdfObject, found: &mut Vec<Vec<u8>>) {
-    if object.is_indirect().unwrap() {
-        return;
-    }
-    if object.is_string().unwrap() {
-        // An empty string has no bytes to give.
-        let bytes = object.as_bytes().unwrap_or_default();
-        found.push(bytes.iter().copied().filter(|byte| *byte != 0).collect());
-        found.push(bytes);
-    } else if object.is_array().unwrap() {
-        for index in 0..object.len().unwrap() {
-            if let Some(value) = object.get_array(index as i32).unwrap() {
-                strings(&value, found);
-            }
+fn strings(object: &Object, found: &mut Vec<Vec<u8>>) {
+    match object {
+        Object::String(bytes, _) => {
+            found.push(bytes.iter().copied().filter(|byte| *byte != 0).collect());
+            found.push(bytes.clone());
         }
-    } else if object.is_dict().unwrap() {
-        for index in 0..object.dict_len().unwrap() {
-            if let Some(value) = object.get_dict_val(index as i32).unwrap() {
-                strings(&value, found);
-            }
-        }
+        Object::Array(items) => items.iter().for_each(|item| strings(item, found)),
+        Object::Dictionary(dict) => dict.iter().for_each(|(_, value)| strings(value, found)),
+        Object::Stream(stream) => stream
+            .dict
+            .iter()
+            .for_each(|(_, value)| strings(value, found)),
+        _ => {}
     }
 }
 
 impl Saved {
     fn read(path: &Path) -> Self {
         let mut readable = vec![std::fs::read(path).unwrap()];
-        let document = PdfDocument::open(path.to_str().unwrap()).unwrap();
-        for number in 1..document.xref_len().unwrap() as i32 {
-            let reference = document.new_indirect(number, 0).unwrap();
-            let Some(object) = reference.resolve().unwrap() else {
-                continue;
-            };
-            strings(&object, &mut readable);
-            if reference.is_stream().unwrap() {
-                let data = reference.read_stream().unwrap();
+        let document = lopdf::Document::load(path).unwrap();
+        for object in document.objects.values() {
+            strings(object, &mut readable);
+            if let Object::Stream(stream) = object {
+                let data = stream.get_plain_content().unwrap();
                 // Letters shown in pieces, "[(SEC) -20 (RET)] TJ".
                 let mut joined = Vec::new();
                 let mut inside = false;
@@ -99,7 +89,19 @@ impl Saved {
                 readable.extend([data, joined]);
             }
         }
-        Self { document, readable }
+        let opened = PdfiumEngine.open(path).unwrap();
+        let text = (0..opened.page_count().unwrap())
+            .map(|page| {
+                let text = opened.display(page).unwrap().text().unwrap();
+                let chars = text.lines.iter().flat_map(|line| &line.chars);
+                chars.map(|char| char.character).collect()
+            })
+            .collect();
+        Self {
+            document,
+            readable,
+            text,
+        }
     }
 
     fn holds(&self, words: &str) -> bool {
@@ -124,8 +126,23 @@ impl Saved {
         assert!(!self.holds("PrevRedact"), "a tag was left behind");
     }
 
-    fn page(&self, index: i32) -> PdfObject {
-        self.document.find_page(index).unwrap()
+    fn page(&self, index: usize) -> &Dictionary {
+        let page = self.document.page_iter().nth(index).unwrap();
+        self.document.get_dictionary(page).unwrap()
+    }
+
+    /// What `dict` has under `key`, wherever it is.
+    fn entry<'a>(&'a self, dict: &'a Dictionary, key: &str) -> &'a Object {
+        dict.get_deref(key.as_bytes(), &self.document).unwrap()
+    }
+
+    fn dict<'a>(&'a self, dict: &'a Dictionary, key: &str) -> &'a Dictionary {
+        self.entry(dict, key).as_dict().unwrap()
+    }
+
+    /// How many items the array under `key` has.
+    fn count(&self, dict: &Dictionary, key: &str) -> usize {
+        self.entry(dict, key).as_array().unwrap().len()
     }
 }
 
@@ -226,12 +243,8 @@ fn drawings_another_page_shows_stay_there() {
         )],
     );
     let saved = redact(&pdf, &[MARK]);
-    let text = |page| {
-        let page = saved.document.load_page(page).unwrap();
-        page.text(Default::default()).unwrap()
-    };
-    assert!(!text(0).contains("LETTERHEAD"));
-    assert!(text(1).contains("LETTERHEAD"));
+    assert!(!saved.text[0].contains("LETTERHEAD"));
+    assert!(saved.text[1].contains("LETTERHEAD"));
 }
 
 /// `SPOKEN` is what screen readers say for `words` in marked content.
@@ -338,24 +351,12 @@ fn spoken_text_of_a_drawing_goes_only_where_it_is_covered() {
     saved.assert_gone(&["QFIRST", "QPRIVATE"]);
     saved.assert_kept(&["KSECOND", "SAID", "first", "second"]);
     // The elements point at a drawing that is on the page.
-    let kid = saved
-        .document
-        .catalog()
-        .unwrap()
-        .get_dict("StructTreeRoot")
-        .unwrap()
-        .unwrap()
-        .get_dict("K")
-        .unwrap()
-        .unwrap()
-        .get_array(1)
-        .unwrap()
-        .unwrap()
-        .get_dict("K")
-        .unwrap()
-        .unwrap();
-    let drawing = kid.get_dict("Stm").unwrap().unwrap();
-    assert!(drawing.is_stream().unwrap());
+    let root = saved.dict(saved.document.catalog().unwrap(), "StructTreeRoot");
+    let elements = saved.entry(root, "K").as_array().unwrap();
+    let second = elements[1].as_reference().unwrap();
+    let second = saved.document.get_dictionary(second).unwrap();
+    let drawing = saved.entry(saved.dict(second, "K"), "Stm");
+    assert!(drawing.as_stream().is_ok());
 }
 
 fn annotation(subtype: &str, rect: &str, rest: &str) -> Vec<u8> {
@@ -418,8 +419,7 @@ fn notes_and_links_under_a_mark_are_erased() {
         "QSPOKEN",
     ]);
     saved.assert_kept(&["KNOTE", "KNEXT", "Rectangle", "This stays"]);
-    let annotations = saved.page(0).get_dict("Annots").unwrap().unwrap();
-    assert_eq!(annotations.len().unwrap(), 3);
+    assert_eq!(saved.count(saved.page(0), "Annots"), 3);
 }
 
 #[test]
@@ -461,12 +461,10 @@ fn form_values_under_a_mark_are_erased() {
         "QNAME", "QTIP", "QVALUE", "QDEFAULT", "QBOTH", "QTWICE", "QXFA",
     ]);
     saved.assert_kept(&["KNAME", "KVALUE", "KBOTH", "KTWICE"]);
-    let form = saved.document.catalog().unwrap();
-    let form = form.get_dict("AcroForm").unwrap().unwrap();
-    assert_eq!(form.get_dict("Fields").unwrap().unwrap().len().unwrap(), 2);
-    assert_eq!(form.get_dict("CO").unwrap().unwrap().len().unwrap(), 0);
-    let annotations = saved.page(0).get_dict("Annots").unwrap().unwrap();
-    assert_eq!(annotations.len().unwrap(), 2);
+    let form = saved.dict(saved.document.catalog().unwrap(), "AcroForm");
+    assert_eq!(saved.count(form, "Fields"), 2);
+    assert_eq!(saved.count(form, "CO"), 0);
+    assert_eq!(saved.count(saved.page(0), "Annots"), 2);
 }
 
 fn pattern(bounds: &str, step: (i32, i32), content: &str) -> Vec<u8> {
@@ -482,10 +480,9 @@ fn pattern(bounds: &str, step: (i32, i32), content: &str) -> Vec<u8> {
 
 /// The content of the page's pattern `name`.
 fn tile(saved: &Saved, name: &str) -> String {
-    let resources = saved.page(0).get_dict("Resources").unwrap().unwrap();
-    let patterns = resources.get_dict("Pattern").unwrap().unwrap();
-    let pattern = patterns.get_dict(name).unwrap().unwrap();
-    String::from_utf8(pattern.read_stream().unwrap()).unwrap()
+    let patterns = saved.dict(saved.dict(saved.page(0), "Resources"), "Pattern");
+    let pattern = saved.entry(patterns, name).as_stream().unwrap();
+    String::from_utf8(pattern.get_plain_content().unwrap()).unwrap()
 }
 
 #[test]

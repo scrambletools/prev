@@ -14,7 +14,7 @@ use futures::StreamExt;
 use futures::executor::block_on;
 use prev_pdf::engine::{Engine, Result};
 use prev_pdf::geometry::{Point, Rect};
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::recognize::{Languages, Recognizer, language_file};
 use prev_pdf::text::TextLayout;
 use prev_pdf::worker::{DocumentHandle, Opened, PageEdit, SearchEvent, Ticket, flatten};
@@ -26,7 +26,7 @@ const TYPED: usize = 2;
 fn open(folder: &Path) -> (DocumentHandle, PathBuf) {
     let path = folder.join("scans.pdf");
     std::fs::write(&path, include_bytes!("scans/scans.pdf")).unwrap();
-    let engine: Arc<dyn Engine> = Arc::new(MupdfEngine);
+    let engine: Arc<dyn Engine> = Arc::new(PdfiumEngine);
     let (handle, opened) = DocumentHandle::open(engine, path.clone());
     let opened = flatten(block_on(opened)).unwrap();
     assert!(matches!(opened, Opened::Ready(_)));
@@ -186,7 +186,7 @@ fn scans_can_be_searched_selected_and_saved() {
     .unwrap();
     assert_eq!(text(&handle, 0), hebrew);
     assert_eq!(text(&handle, 1), english);
-    let engine: Arc<dyn Engine> = Arc::new(MupdfEngine);
+    let engine: Arc<dyn Engine> = Arc::new(PdfiumEngine);
     let (saved, opened) = DocumentHandle::open(engine, path);
     flatten(block_on(opened)).unwrap();
     assert_eq!(text(&saved, 0), "");

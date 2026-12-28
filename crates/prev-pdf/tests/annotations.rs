@@ -1,5 +1,5 @@
 //! Annotations and form fields written through the engine read back the
-//! same in MuPDF, and render in Poppler, so other viewers see them.
+//! same, and render in Poppler, so other viewers see them.
 
 mod common;
 
@@ -11,13 +11,13 @@ use prev_pdf::annotation::{
 };
 use prev_pdf::engine::{Bitmap, Document, Engine};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 
 fn open(bytes: &[u8]) -> (tempfile::TempDir, Box<dyn Document>) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("fixture.pdf");
     std::fs::write(&path, bytes).unwrap();
-    let document = MupdfEngine.open(&path).unwrap();
+    let document = PdfiumEngine.open(&path).unwrap();
     (dir, document)
 }
 
@@ -408,21 +408,14 @@ fn a_checkbox_under_a_container_keeps_its_value_to_itself() {
     assert_eq!(first.value, "", "the text field took the box's value");
 }
 
-/// Every `/AS` entry in the file, uncompressed by MuPDF first.
+/// Every `/AS` entry in the file.
 fn appearance_states(path: &Path) -> Vec<String> {
-    let document = mupdf::pdf::PdfDocument::open(path.to_str().unwrap()).unwrap();
-    let mut options = mupdf::pdf::PdfWriteOptions::default();
-    options.set_decompress(true).set_garbage_level(1);
-    let mut bytes = Vec::new();
-    document.write_to_with_options(&mut bytes, options).unwrap();
-    let text = String::from_utf8_lossy(&bytes);
-    // "/AS /Large" or "/AS/Large": keep the name that follows.
-    text.match_indices("/AS")
-        .filter_map(|(index, _)| {
-            let rest = text[index + 3..].trim_start().strip_prefix('/')?;
-            let name: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
-            Some(name)
-        })
+    let document = lopdf::Document::load(path).unwrap();
+    document
+        .objects
+        .values()
+        .filter_map(|object| object.as_dict().ok()?.get(b"AS").ok()?.as_name().ok())
+        .map(|name| String::from_utf8_lossy(name).into_owned())
         .collect()
 }
 

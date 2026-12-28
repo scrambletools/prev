@@ -912,7 +912,7 @@ image-meta-color-space-value = { $space ->
 ## Errors
 # Reasons from prev's PDF, image and settings code. They are shown inside
 # other messages, after a colon, such as "Could not save: { $error }", so
-# they start in lower case. $detail is the underlying error, as MuPDF or
+# they start in lower case. $detail is the underlying error, as PDFium or
 # the system gives it, often in English.
 
 error-pdf-open = 문서를 열 수 없음: { $detail }

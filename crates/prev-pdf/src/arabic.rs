@@ -1,17 +1,17 @@
 //! Search in Arabic text.
 //!
 //! Many Arabic fonts draw a dotted letter as a bare shape and its dots. A
-//! PDF from a browser says which letter the two are, and MuPDF gives it to
-//! the dots, which take no width. That leaves a gap where the shape is, so
-//! MuPDF puts a space in the middle of the word. Here the letters are read
-//! by where they are on the page, and such a gap can be part of a word.
+//! PDF from a browser says which letter the two are, and PDFium gives it to
+//! the dots, which can take no width. That leaves a gap where the shape is,
+//! as if there were a space in the middle of the word. Here the letters are
+//! read by where they are on the page, and such a gap can be part of a word.
 
 use unicode_normalization::UnicodeNormalization;
 
 use crate::geometry::Rect;
 
 /// Gaps wider than this, for text of size 1, separate words.
-const SPACE_GAP: f32 = 0.15;
+pub(crate) const SPACE_GAP: f32 = 0.15;
 /// Gaps wider than this separate columns.
 const COLUMN_GAP: f32 = 2.0;
 /// Characters narrower than this have no width of their own.
@@ -28,7 +28,7 @@ pub(crate) struct Letter {
     pub bounds: Rect,
     pub baseline: f32,
     pub size: f32,
-    /// Its line in MuPDF's order, which reads one column after the other.
+    /// Its line in the page's order, which reads one column after the other.
     pub line: usize,
 }
 
@@ -157,8 +157,8 @@ pub(crate) fn level_dots(line: &mut [Letter]) {
     }
 }
 
-/// The letters of each line of the page that has Arabic in it. MuPDF can
-/// split a line, even within a word.
+/// The letters of each line of the page that has Arabic in it. A
+/// line can come in parts, even within a word.
 fn rows(letters: &[Letter]) -> Vec<Vec<Letter>> {
     let mut sorted = letters.to_vec();
     sorted.sort_by(|a, b| a.baseline.total_cmp(&b.baseline));
@@ -188,7 +188,7 @@ fn items(mut row: Vec<Letter>) -> Vec<Item> {
         dots.character == shape.character && dots.is_shapeless() && !shape.has_no_width()
     });
     order_ligatures(&mut row);
-    order_left_to_right(&mut row);
+    order_left_to_right(&mut row, |letter| letter.character);
 
     let mut items: Vec<Item> = Vec::new();
     // The letter before, and where the text so far ends on the left.
@@ -230,7 +230,7 @@ fn items(mut row: Vec<Letter>) -> Vec<Item> {
     items
 }
 
-/// Which characters of a line are spaces MuPDF put inside a word. `added`
+/// Which characters of a line are spaces PDFium put inside a word. `added`
 /// tells the spaces that aren't in the file.
 pub(crate) fn false_spaces(line: &[Letter], added: &[bool]) -> Vec<bool> {
     let has_spaces = line
@@ -255,7 +255,7 @@ fn push(items: &mut Vec<Item>, character: char, area: Rect, line: usize) {
 }
 
 /// Puts the later letters of a ligature, such as the alef of a lam-alef,
-/// after its first. MuPDF gives the first the whole shape and the others no
+/// after its first. The first can have the whole shape and the others no
 /// width, at its right edge.
 fn order_ligatures(row: &mut [Letter]) {
     let mut index = 0;
@@ -285,9 +285,9 @@ fn order_ligatures(row: &mut [Letter]) {
 
 /// Turns numbers and words of other scripts, which read left to right, back
 /// around within a line sorted from right to left.
-fn order_left_to_right(row: &mut [Letter]) {
-    let is_word = |letter: &Letter| letter.character.is_alphabetic() && !is_rtl(letter.character);
-    let is_digit = |letter: &Letter| letter.character.is_numeric();
+pub(crate) fn order_left_to_right<T>(row: &mut [T], character: impl Fn(&T) -> char) {
+    let is_word = |letter: &T| character(letter).is_alphabetic() && !is_rtl(character(letter));
+    let is_digit = |letter: &T| character(letter).is_numeric();
     let mut start = 0;
     while start < row.len() {
         if !is_word(&row[start]) && !is_digit(&row[start]) {
@@ -297,8 +297,8 @@ fn order_left_to_right(row: &mut [Letter]) {
         let mut end = start + 1;
         let mut next = end;
         let mut spaced = false;
-        while next < row.len() && !is_rtl(row[next].character) {
-            let space = row[next].character.is_whitespace();
+        while next < row.len() && !is_rtl(character(&row[next])) {
+            let space = character(&row[next]).is_whitespace();
             spaced |= space;
             // Numbers side by side read right to left, words don't.
             if is_word(&row[next]) || (is_digit(&row[next]) && !spaced) {
@@ -312,7 +312,7 @@ fn order_left_to_right(row: &mut [Letter]) {
     }
 }
 
-fn is_rtl(character: char) -> bool {
+pub(crate) fn is_rtl(character: char) -> bool {
     matches!(character, '\u{0590}'..='\u{05FF}' | '\u{FB1D}'..='\u{FB4F}') || is_arabic(character)
 }
 

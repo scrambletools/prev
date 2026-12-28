@@ -75,7 +75,7 @@ pub trait Document {
     }
     fn page_label(&self, index: usize) -> Option<String>;
     fn title(&self) -> Option<String>;
-    /// The document information, as MuPDF reads it: title, author and so
+    /// The document information, as the file has it: title, author and so
     /// on, with dates as the PDF stores them (`D:YYYYMMDDHHmmSS…`).
     fn metadata(&self) -> Metadata;
     fn outline(&self) -> Result<Vec<OutlineItem>>;

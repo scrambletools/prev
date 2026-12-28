@@ -254,14 +254,104 @@ pub fn arabic_fixture(lines: &[&str]) -> Vec<u8> {
         // 6
         format!(
             "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Letters /FontDescriptor 7 0 R \
-/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /W [{widths}] >>"
+/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /W [{widths}] \
+/CIDToGIDMap 9 0 R >>"
         )
         .into_bytes(),
         // 7
         b"<< /Type /FontDescriptor /FontName /Letters /Flags 4 /FontBBox [0 -200 1000 800] \
-/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>"
+/ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 10 0 R >>"
             .to_vec(),
         // 8
         stream_object("", to_unicode.as_bytes()),
+        // 9: a letter is the font's box, dots its dot, and a space nothing
+        stream_object(
+            "",
+            &(0..0x700_u16)
+                .flat_map(|code| match u32::from(code) {
+                    32 => [0, 0],
+                    DOTS => [0, 2],
+                    _ => [0, 1],
+                })
+                .collect::<Vec<u8>>(),
+        ),
+        // 10
+        stream_object("", &box_font()),
     ])
+}
+
+/// A TrueType font with an empty glyph, a box and a dot.
+fn box_font() -> Vec<u8> {
+    let words = |words: &[i32]| -> Vec<u8> {
+        let words = words.iter().map(|word| *word as i16);
+        words.flat_map(i16::to_be_bytes).collect()
+    };
+    // One outline of four points.
+    let square = |x: i32, width: i32, height: i32| {
+        [
+            words(&[1, x, 0, x + width, height, 3, 0]),
+            vec![1; 4],
+            words(&[x, 0, width, 0, 0, height, 0, -height]),
+        ]
+        .concat()
+    };
+    let glyphs = [square(0, 500, 500), square(200, 100, 100)].concat();
+    let end = glyphs.len() as i32 / 2;
+    let magic = [0x5f0f, 0x3cf5];
+    let head = [
+        1, 0, 1, 0, 0, 0, magic[0], magic[1], 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let box_and_style = [0, 0, 500, 500, 0, 8, 2, 0, 0];
+    let tables: [(&[u8; 4], Vec<u8>); 6] = [
+        (b"glyf", glyphs),
+        (b"head", [words(&head), words(&box_and_style)].concat()),
+        (
+            b"hhea",
+            words(&[
+                1, 0, 800, -200, 0, 500, 0, 0, 500, 1, 0, 0, 0, 0, 0, 0, 0, 1,
+            ]),
+        ),
+        (b"hmtx", words(&[500, 0, 0, 200])),
+        (b"loca", words(&[0, 0, end / 2, end])),
+        (
+            b"maxp",
+            words(&[1, 0, 3, 4, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ),
+    ];
+    let mut font = words(&[1, 0, tables.len() as i32, 64, 2, 32]);
+    let mut data = Vec::new();
+    for (tag, table) in tables {
+        font.extend(tag);
+        let start = 12 + 6 * 16 + data.len() as u32;
+        for number in [0, start, table.len() as u32] {
+            font.extend(number.to_be_bytes());
+        }
+        data.extend(&table);
+        data.resize(data.len().next_multiple_of(4), 0);
+    }
+    font.extend(data);
+    font
+}
+
+/// The PDF encrypted with AES-256, by other code than prev's own.
+pub fn encrypted(pdf: &[u8], user: &str, owner: &str) -> Vec<u8> {
+    use lopdf::encryption::crypt_filters::{Aes256CryptFilter, CryptFilter};
+    use lopdf::{EncryptionState, EncryptionVersion, Permissions};
+    let mut document = lopdf::Document::load_mem(pdf).unwrap();
+    let filter: std::sync::Arc<dyn CryptFilter> = std::sync::Arc::new(Aes256CryptFilter);
+    let version = EncryptionVersion::V5 {
+        encrypt_metadata: true,
+        crypt_filters: [(b"StdCF".to_vec(), filter)].into(),
+        file_encryption_key: &[7; 32],
+        stream_filter: b"StdCF".to_vec(),
+        string_filter: b"StdCF".to_vec(),
+        owner_password: owner,
+        user_password: user,
+        permissions: Permissions::all(),
+    };
+    let state = EncryptionState::try_from(version).unwrap();
+    document.encrypt(&state).unwrap();
+    let mut bytes = Vec::new();
+    document.save_to(&mut bytes).unwrap();
+    bytes
 }

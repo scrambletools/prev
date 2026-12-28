@@ -2,8 +2,9 @@
 #
 #   packaging\windows\build.ps1 -Version 1.1.0 -Source dist -Out out [-Arch arm64]
 #
-# Source holds prev.exe, heif.dll, which has libheif's decoders linked in
-# (packaging/windows/vcpkg), and the Visual C++ runtime DLLs they load,
+# Source holds prev.exe, pdfium.dll and PDFIUM-LICENSES.txt
+# (scripts/fetch-pdfium.sh), heif.dll, which has libheif's decoders linked
+# in (packaging/windows/vcpkg), and the Visual C++ runtime DLLs they load,
 # which check-dlls.py --bundle-crt copies in. Needs WiX 5 (dotnet tool
 # install --global wix --version 5.0.2).
 param(
@@ -16,8 +17,8 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 
-# Every DLL beside prev.exe but heif.dll is the Visual C++ runtime.
-$runtime = (Get-ChildItem $Source -Filter *.dll | Where-Object Name -ne 'heif.dll' | ForEach-Object Name) -join ';'
+# Every other DLL beside prev.exe is the Visual C++ runtime.
+$runtime = (Get-ChildItem $Source -Filter *.dll | Where-Object Name -notin 'heif.dll', 'pdfium.dll' | ForEach-Object Name) -join ';'
 if (-not $runtime) { throw "No Visual C++ runtime in ${Source}; run check-dlls.py --bundle-crt first" }
 
 $msi = Join-Path $Out "prev-$Version-$Arch.msi"

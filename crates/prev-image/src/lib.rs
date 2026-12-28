@@ -6,8 +6,8 @@ pub mod encode;
 pub mod exif_edit;
 pub mod format;
 pub mod heif;
+mod jpeg2000;
 pub mod metadata;
-mod mupdf_image;
 #[cfg(feature = "raw")]
 mod raw;
 pub mod svg;

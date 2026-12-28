@@ -1,0 +1,4 @@
+# Where prev finds PDFium when it runs from its source; see
+# scripts/fetch-pdfium.sh.
+[env]
+PREV_PDFIUM = { value = "pdfium", relative = true }

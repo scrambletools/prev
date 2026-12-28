@@ -3,12 +3,14 @@ pkgname=prev-git
 pkgver=1.0.0.r0.gdc1a8df
 pkgrel=1
 pkgdesc='View, mark up and sign PDFs and images (latest development)'
-arch=('x86_64' 'aarch64' 'riscv64')
+arch=('x86_64' 'aarch64')
 url='https://github.com/scrambletools/prev'
 license=('AGPL-3.0-or-later')
+# The PDFium of scripts/fetch-pdfium.sh.
+_pdfium=8230
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
          'vulkan-icd-loader' 'wayland')
-makedepends=('cargo' 'clang' 'git' 'pkgconf')
+makedepends=('cargo' 'git' 'pkgconf')
 optdepends=('wl-clipboard: copy and paste images'
             'libheif: HEIC and AVIF images'
             'curl: pictures dropped from a browser as a web address'
@@ -19,12 +21,17 @@ optdepends=('wl-clipboard: copy and paste images'
             'libxi: running under X11')
 provides=('prev')
 conflicts=('prev')
-# MuPDF's C code is linked by Rust's linker, which cannot read GCC's LTO
+# Tesseract's C++ code is linked by Rust's linker, which cannot read GCC's LTO
 # objects.
 options=('!lto')
 install=prev.install
 source=("$pkgname::git+$url.git")
+noextract=("pdfium-$_pdfium-x64.tgz" "pdfium-$_pdfium-arm64.tgz")
+source_x86_64=("pdfium-$_pdfium-x64.tgz::https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/$_pdfium/pdfium-linux-x64.tgz")
+source_aarch64=("pdfium-$_pdfium-arm64.tgz::https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/$_pdfium/pdfium-linux-arm64.tgz")
 sha256sums=('SKIP')
+sha256sums_x86_64=('c6574db9540041abed514ec5ab51a764a281b9c36bee764b81397ac39ead63a8')
+sha256sums_aarch64=('2aa7b6864f8640a3d529ccbb9658c57c43a95eb311e0e6eafcf663dd44ae5842')
 
 pkgver() {
     cd "$pkgname"
@@ -34,8 +41,11 @@ pkgver() {
 }
 
 prepare() {
+    mkdir -p pdfium
+    bsdtar -xf "pdfium-$_pdfium-"*.tgz -C pdfium
     cd "$pkgname"
     export RUSTUP_TOOLCHAIN=stable
+    scripts/unpack-pdfium.sh "$srcdir/pdfium" pdfium
     cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 

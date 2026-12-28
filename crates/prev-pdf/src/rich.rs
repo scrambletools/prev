@@ -1,7 +1,7 @@
 //! A text box's rich text: runs of its text in their own styles, stored
 //! as PDF rich text, the `/RC` entry's XHTML, beside `/DS`, the default
-//! style the runs build on. MuPDF lays rich text out with its HTML engine
-//! when it draws the box, and Acrobat edits it.
+//! style the runs build on. prev draws the box from it (see
+//! `typeset`), and Acrobat edits it.
 
 use crate::annotation::{Align, Font, Rgb, Style, TextRun};
 
@@ -208,12 +208,41 @@ pub fn decode_text_string(bytes: &[u8]) -> String {
             .iter()
             .map(|pair| u16::from_be_bytes(*pair))
             .collect();
+        return without_escapes(&String::from_utf16_lossy(&units));
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xff, 0xfe]) {
+        let units = rest.as_chunks::<2>().0.iter().copied();
+        let units: Vec<u16> = units.map(u16::from_le_bytes).collect();
         return String::from_utf16_lossy(&units);
     }
     if let Some(rest) = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]) {
         return String::from_utf8_lossy(rest).into_owned();
     }
-    bytes.iter().map(|&byte| byte as char).collect()
+    bytes
+        .iter()
+        .map(|&byte| match byte {
+            0x18..=0x1f => ACCENTS[usize::from(byte - 0x18)],
+            0x80..=0xa0 => SIGNS[usize::from(byte - 0x80)],
+            _ => byte as char,
+        })
+        .collect()
+}
+
+/// The characters of PDFDocEncoding that Latin-1 has not, from 0x18 and
+/// from 0x80.
+const ACCENTS: [char; 8] = ['˘', 'ˇ', 'ˆ', '˙', '˝', '˛', '˚', '˜'];
+const SIGNS: [char; 33] = [
+    '•', '†', '‡', '…', '—', '–', 'ƒ', '⁄', '‹', '›', '−', '‰', '„', '“', '”', '‘', '’', '‚', '™',
+    'ﬁ', 'ﬂ', 'Ł', 'Œ', 'Š', 'Ÿ', 'Ž', 'ı', 'ł', 'œ', 'š', 'ž', '\u{fffd}', '€',
+];
+
+/// `text` without the marks around the names of its languages.
+fn without_escapes(text: &str) -> String {
+    if !text.contains('\u{1b}') {
+        return text.to_owned();
+    }
+    // Every other part is a language.
+    text.split('\u{1b}').step_by(2).collect()
 }
 
 /// The styles a node's text takes from it and its ancestors.

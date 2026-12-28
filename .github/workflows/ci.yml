@@ -18,12 +18,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang libclang-dev pkg-config libfontconfig1-dev libfreetype-dev \
+            pkg-config libfontconfig1-dev libfreetype-dev \
             libxkbcommon-dev libwayland-dev desktop-file-utils appstream dbus
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: PDFium
+        run: scripts/fetch-pdfium.sh
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Languages for the text recognition tests
@@ -64,8 +66,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.arch }}
-      - name: libclang for bindgen
-        run: echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >>"$GITHUB_ENV"
+      - name: PDFium
+        run: scripts/fetch-pdfium.sh ${{ matrix.arch == 'x86_64' && 'mac-x64' || 'mac-arm64' }}
       - if: matrix.arch == 'x86_64'
         name: Rosetta, to run the Intel build
         run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
@@ -90,21 +92,15 @@ jobs:
 
   windows:
     runs-on: windows-2025
-    env:
-      # bindgen finds MuPDF's headers through the runner's LLVM.
-      LIBCLANG_PATH: C:\Program Files\LLVM\bin
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Pick the MSVC toolset for MuPDF
-        shell: pwsh
-        run: packaging\windows\msvc-toolset.ps1
-      - name: Point bindgen at clang's headers
-        shell: pwsh
-        run: packaging\windows\bindgen-headers.ps1
+      - name: PDFium
+        shell: bash
+        run: scripts/fetch-pdfium.sh
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Languages for the text recognition tests
         shell: bash
@@ -129,6 +125,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\release\prev.exe dist\
+          Copy-Item pdfium\pdfium.dll, pdfium\PDFIUM-LICENSES.txt dist\
           Copy-Item vcpkg_installed\x64-windows-prev\bin\heif.dll dist\
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py dist --bundle-crt x64
@@ -158,7 +155,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang libclang-dev pkg-config libfontconfig1-dev libfreetype-dev \
+            pkg-config libfontconfig1-dev libfreetype-dev \
             libxkbcommon-dev libwayland-dev
       - uses: dtolnay/rust-toolchain@1.95
       - uses: Swatinem/rust-cache@v2

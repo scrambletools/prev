@@ -6,13 +6,14 @@ use scramble_ui::update::{App, Install, Kind, MacFormat, Updater};
 const KEY: &str = "b3efea1158133cc97059fd4539f1e2acc9d53114419d1b2113392ea59e4d7923";
 
 /// The installs prev updates itself; Homebrew, Arch and Flatpak installs get a notice.
+/// So does a program on its own outside a `bin` folder, as an update of it
+/// would leave out PDFium.
 const INSTALLS: &[Kind] = &[
     Kind::WindowsMsi,
     Kind::WindowsZip,
     Kind::MacDiskImage,
     Kind::AppImage,
     Kind::Tarball,
-    Kind::Binary,
     Kind::Deb,
     Kind::Rpm,
 ];

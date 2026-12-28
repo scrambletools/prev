@@ -70,7 +70,7 @@ pub enum Font {
 }
 
 impl Font {
-    /// The resource name MuPDF and other viewers use in `/DA`.
+    /// The resource name viewers use in `/DA`.
     pub fn resource_name(self) -> &'static str {
         match self {
             Font::Helvetica => "Helv",
@@ -212,7 +212,7 @@ impl Annotation {
     /// The same annotation stretched from its rect to `target`.
     pub fn resized(&self, target: Rect) -> Self {
         // Drawings keep room for their line between their points and their
-        // rect, which MuPDF works out again from the points. The points
+        // rect, which is worked out again from the points. The points
         // scale inside that room, so the rect it works out is `target`.
         let rect = self.rect;
         let (from, to) = match self.point_bounds() {
@@ -242,7 +242,7 @@ impl Annotation {
     }
 
     /// The annotation's own outline: the bounds of a drawing's points,
-    /// which its line straddles, or its rect. MuPDF keeps a drawing's rect
+    /// which its line straddles, or its rect. A drawing's rect is
     /// larger, with room for its line.
     pub fn frame(&self) -> Rect {
         self.point_bounds().unwrap_or(self.rect)
@@ -431,7 +431,7 @@ mod tests {
 
     #[test]
     fn resizing_keeps_the_room_for_the_line() {
-        // A stroke with 2 points of room on each side, as MuPDF gives it.
+        // A stroke with 2 points of room on each side, as a drawing gets.
         let ink = Annotation::new(
             "a",
             Kind::Ink(vec![vec![Point::new(12.0, 12.0), Point::new(22.0, 32.0)]]),
@@ -439,7 +439,7 @@ mod tests {
         );
         let resized = ink.resized(Rect::new(10.0, 10.0, 44.0, 74.0));
         assert_eq!(resized.rect, Rect::new(10.0, 10.0, 44.0, 74.0));
-        // The room stays 2 points, so MuPDF's rect comes out as the target.
+        // The room stays 2 points, so the rect worked out is the target.
         assert_eq!(
             resized.kind,
             Kind::Ink(vec![vec![Point::new(12.0, 12.0), Point::new(42.0, 72.0)]])

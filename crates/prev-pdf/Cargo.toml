@@ -10,14 +10,27 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+aes = "0.9"
+brotli-decompressor = { version = "5", default-features = false, features = ["std"] }
+cbc = { version = "0.2", features = ["alloc"] }
+flate2 = "1"
+fontdb = "0.23"
 futures-channel = "0.3"
+getrandom = "0.4"
+libloading = "0.9"
+md-5 = "0.11"
+sha2 = "0.11"
+subsetter = "0.2"
+weezl = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-mupdf = { version = "0.8", default-features = false, features = ["base14-fonts", "brotli", "html", "system-fonts", "tesseract"] }
-# Tesseract comes built into it; see src/tesseract.rs.
-mupdf-sys = { version = "0.8", default-features = false }
+prev-tesseract.workspace = true
 roxmltree = "0.20"
+rustybuzz = "0.20"
+unicode-bidi = "0.3"
+unicode-linebreak = "0.1"
 unicode-normalization = "0.1"
 
 [dev-dependencies]
 futures = "0.3"
+lopdf = "0.48"
 tempfile = "3"

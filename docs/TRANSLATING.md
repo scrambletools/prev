@@ -71,7 +71,7 @@ rest.
   the app words them. Show a library error with
   `i18n::Describe::describe()`, not `to_string()`, which stays English
   for logs; show an image format with `i18n::format_name()`.
-- Details that come from MuPDF or the operating system inside an error
+- Details that come from PDFium or the operating system inside an error
   stay as those give them.
 - `i18n::right_to_left()` says whether the language is written right to
   left. In right to left languages the insides of panels, dialogs and

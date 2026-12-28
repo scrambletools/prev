@@ -31,6 +31,8 @@ pub(crate) struct Operation {
     pub operands: Vec<Operand>,
     /// Where each operand is.
     pub ranges: Vec<Range<usize>>,
+    /// All of it, with its operands.
+    pub range: Range<usize>,
 }
 
 impl Operation {
@@ -367,6 +369,8 @@ impl Iterator for Operations<'_> {
     fn next(&mut self) -> Option<Operation> {
         let mut operands = Vec::new();
         let mut ranges = Vec::new();
+        self.skip_space();
+        let begin = self.at;
         loop {
             self.skip_space();
             let start = self.at;
@@ -388,6 +392,7 @@ impl Iterator for Operations<'_> {
                         operator,
                         operands,
                         ranges,
+                        range: begin..self.at,
                     });
                 }
             }

@@ -1,27 +1,29 @@
-//! Tesseract, as MuPDF builds it in, through its C interface.
-//!
-//! MuPDF's own OCR device spreads a word's letters evenly from left to
-//! right, which puts the letters of right to left words in the wrong
-//! places, so prev asks Tesseract itself where each letter is.
+//! Tesseract, which `prev-tesseract` builds, through its C interface.
 
-// Tesseract and Leptonica are C and C++ libraries. Every call goes through
+// Tesseract is a C++ library. Every call goes through
 // `Reader`, which owns its handles, and holds `IN_USE` while it runs.
 #![allow(unsafe_code)]
 
-use std::ffi::{CStr, CString, c_char, c_float, c_int, c_uchar, c_void};
+use std::ffi::{CStr, CString, c_int, c_void};
 use std::path::{Path, PathBuf};
 use std::ptr;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use mupdf_sys::fz_context;
+use prev_tesseract::{
+    Api, PageIterator, ResultIterator, TessBaseAPIClear, TessBaseAPICreate, TessBaseAPIDelete,
+    TessBaseAPIGetIterator, TessBaseAPIInit2, TessBaseAPIRecognize, TessBaseAPISetImage,
+    TessBaseAPISetPageSegMode, TessBaseAPISetSourceResolution, TessBaseAPISetVariable,
+    TessDeleteText, TessMonitorCreate, TessMonitorDelete, TessMonitorSetCancelFunc,
+    TessMonitorSetCancelThis, TessPageIteratorBoundingBox, TessPageIteratorIsAtBeginningOf,
+    TessResultIteratorConfidence, TessResultIteratorDelete, TessResultIteratorGetPageIteratorConst,
+    TessResultIteratorGetUTF8Text, TessResultIteratorNext,
+};
 
 use crate::engine::{Error, Result};
 use crate::geometry::Rect;
 use crate::recognize::{ReadLine, ReadWord};
 use crate::worker::Ticket;
 
-/// The MuPDF release in mupdf-sys, which refuses to start for any other.
-const MUPDF_VERSION: &CStr = c"1.27.2";
 /// Words Tesseract is less sure of, in percent, are mostly specks and
 /// pictures taken for letters.
 const LEAST_CONFIDENCE: f32 = 25.0;
@@ -33,111 +35,12 @@ const LSTM_ONLY: c_int = 1;
 /// Finds the page's columns and blocks, without turning the page.
 const AUTOMATIC_LAYOUT: c_int = 3;
 
-#[repr(C)]
-struct Api {
-    _private: [u8; 0],
-}
-
-#[repr(C)]
-struct PageIterator {
-    _private: [u8; 0],
-}
-
-#[repr(C)]
-struct ResultIterator {
-    _private: [u8; 0],
-}
-
-#[repr(C)]
-struct Monitor {
-    _private: [u8; 0],
-}
-
-unsafe extern "C" {
-    // MuPDF's allocator for Leptonica, in its leptonica-wrap.c.
-    fn fz_set_leptonica_mem(ctx: *mut fz_context);
-
-    // tesseract/capi.h; its BOOL is an int.
-    fn TessBaseAPICreate() -> *mut Api;
-    fn TessBaseAPIDelete(api: *mut Api);
-    fn TessBaseAPIInit2(
-        api: *mut Api,
-        folder: *const c_char,
-        languages: *const c_char,
-        mode: c_int,
-    ) -> c_int;
-    fn TessBaseAPISetVariable(api: *mut Api, name: *const c_char, value: *const c_char) -> c_int;
-    fn TessBaseAPISetPageSegMode(api: *mut Api, mode: c_int);
-    fn TessBaseAPISetImage(
-        api: *mut Api,
-        pixels: *const c_uchar,
-        width: c_int,
-        height: c_int,
-        bytes_per_pixel: c_int,
-        bytes_per_line: c_int,
-    );
-    fn TessBaseAPISetSourceResolution(api: *mut Api, dpi: c_int);
-    fn TessBaseAPIRecognize(api: *mut Api, monitor: *mut Monitor) -> c_int;
-    fn TessBaseAPIGetIterator(api: *mut Api) -> *mut ResultIterator;
-    fn TessBaseAPIClear(api: *mut Api);
-    fn TessDeleteText(text: *const c_char);
-
-    fn TessMonitorCreate() -> *mut Monitor;
-    fn TessMonitorDelete(monitor: *mut Monitor);
-    fn TessMonitorSetCancelFunc(
-        monitor: *mut Monitor,
-        cancel: Option<unsafe extern "C" fn(*mut c_void, c_int) -> bool>,
-    );
-    fn TessMonitorSetCancelThis(monitor: *mut Monitor, this: *mut c_void);
-
-    fn TessResultIteratorDelete(iterator: *mut ResultIterator);
-    fn TessResultIteratorNext(iterator: *mut ResultIterator, level: c_int) -> c_int;
-    fn TessResultIteratorGetUTF8Text(iterator: *const ResultIterator, level: c_int) -> *mut c_char;
-    fn TessResultIteratorConfidence(iterator: *const ResultIterator, level: c_int) -> c_float;
-    fn TessResultIteratorGetPageIteratorConst(
-        iterator: *const ResultIterator,
-    ) -> *const PageIterator;
-    fn TessPageIteratorIsAtBeginningOf(iterator: *const PageIterator, level: c_int) -> c_int;
-    fn TessPageIteratorBoundingBox(
-        iterator: *const PageIterator,
-        level: c_int,
-        left: *mut c_int,
-        top: *mut c_int,
-        right: *mut c_int,
-        bottom: *mut c_int,
-    ) -> c_int;
-}
-
-/// Held around every call: Leptonica as MuPDF builds it allocates through
-/// one context for the whole program, which only one thread may use.
+/// Held around every call: some of what Tesseract keeps is for the whole
+/// program.
 static IN_USE: Mutex<()> = Mutex::new(());
 
-/// Takes `IN_USE`, with Leptonica's allocator ready.
-fn library() -> Result<MutexGuard<'static, ()>> {
-    static READY: OnceLock<bool> = OnceLock::new();
-    let guard = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
-    let ready = *READY.get_or_init(|| {
-        // SAFETY: the default allocator and no locks, which a context used
-        // by one thread at a time does without; null when it fails. The
-        // context lives as long as prev, and this runs once, so Leptonica
-        // has no other yet.
-        unsafe {
-            let context = mupdf_sys::fz_new_context_imp(
-                ptr::null(),
-                ptr::null(),
-                1024 * 1024,
-                MUPDF_VERSION.as_ptr(),
-            );
-            if context.is_null() {
-                return false;
-            }
-            fz_set_leptonica_mem(context);
-        }
-        true
-    });
-    ready
-        .then_some(guard)
-        .ok_or_else(|| Error::Engine("text recognition could not start".into()))
+fn library() -> MutexGuard<'static, ()> {
+    IN_USE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A page in gray, one byte per pixel without gaps between rows.
@@ -168,7 +71,7 @@ impl Reader {
         }
         let folder = c_path(folder).ok_or_else(unusable)?;
         let languages = CString::new(languages.join("+")).map_err(|_| unusable())?;
-        let _library = library()?;
+        let _library = library();
         let _names = Utf8Paths::new();
         // SAFETY: the strings outlive the calls, and the handle is
         // deleted once, by `Drop`.
@@ -196,7 +99,7 @@ impl Reader {
         if width == 0 || height == 0 || image.pixels.len() != width * height {
             return Err(Error::Engine("the page has no picture to read".into()));
         }
-        let _library = library()?;
+        let _library = library();
         // SAFETY: the image has the size given and Tesseract copies it;
         // the ticket outlives the recognition that asks it.
         unsafe {
@@ -277,7 +180,7 @@ impl Reader {
 
 impl Drop for Reader {
     fn drop(&mut self) {
-        let _library = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+        let _library = library();
         // SAFETY: made by `new` and not used after this; null is ignored.
         unsafe { TessBaseAPIDelete(self.api) }
     }

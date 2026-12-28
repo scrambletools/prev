@@ -8,12 +8,12 @@ use futures::StreamExt;
 use futures::executor::block_on;
 use prev_pdf::engine::{Bitmap, Engine, LinkTarget, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Quad, Size};
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::text::TextLayout;
 use prev_pdf::worker::{DocumentHandle, Opened, RenderPool, SearchEvent, Ticket, flatten};
 
 fn engine() -> Arc<dyn Engine> {
-    Arc::new(MupdfEngine)
+    Arc::new(PdfiumEngine)
 }
 
 fn fixture(dir: &tempfile::TempDir, bytes: &[u8]) -> std::path::PathBuf {
@@ -208,15 +208,7 @@ fn a_new_search_replaces_the_old_one() {
 
 #[test]
 fn password_flow() {
-    use mupdf::pdf::{PdfDocument, PdfWriteOptions, document::Encryption};
-    let source = PdfDocument::from_bytes(&common::navigation_fixture()).unwrap();
-    let mut options = PdfWriteOptions::default();
-    options
-        .set_encryption(Encryption::Aes256)
-        .set_user_password("secret")
-        .set_owner_password("owner");
-    let mut bytes = Vec::new();
-    source.write_to_with_options(&mut bytes, options).unwrap();
+    let bytes = common::encrypted(&common::navigation_fixture(), "secret", "owner");
 
     let dir = tempfile::tempdir().unwrap();
     let (handle, opened) = DocumentHandle::open(engine(), fixture(&dir, &bytes));
@@ -248,13 +240,7 @@ fn password_flow() {
     let version = dir.path().join("version.pdf");
     std::fs::write(&version, &bytes).unwrap();
     assert_eq!(revert(version.clone()).unwrap().page_sizes.len(), 3);
-    let mut options = PdfWriteOptions::default();
-    options
-        .set_encryption(Encryption::Aes256)
-        .set_user_password("other")
-        .set_owner_password("other owner");
-    let mut other = Vec::new();
-    source.write_to_with_options(&mut other, options).unwrap();
+    let other = common::encrypted(&common::navigation_fixture(), "other", "other owner");
     std::fs::write(&version, other).unwrap();
     assert!(revert(version).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
@@ -327,7 +313,7 @@ fn repeated_saves_stay_valid_and_keep_every_edit() {
         .unwrap();
         assert_xref_chain_intact(&std::fs::read(&path).unwrap());
     }
-    let reopened = MupdfEngine.open(&path).unwrap();
+    let reopened = PdfiumEngine.open(&path).unwrap();
     let found: Vec<String> = reopened
         .annotations(0)
         .unwrap()

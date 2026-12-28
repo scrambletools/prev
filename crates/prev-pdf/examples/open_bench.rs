@@ -7,7 +7,7 @@ use std::time::Instant;
 use futures::executor::block_on;
 use prev_pdf::engine::{page_pixels, zoom_to_scale};
 use prev_pdf::geometry::PixelRect;
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, Opened, RenderPool, Ticket, flatten};
 
 fn main() {
@@ -16,7 +16,7 @@ fn main() {
         .expect("usage: open_bench <file.pdf>");
     let pool = RenderPool::new(RenderPool::default_threads());
     let start = Instant::now();
-    let (handle, opened) = DocumentHandle::open(Arc::new(MupdfEngine), path.into());
+    let (handle, opened) = DocumentHandle::open(Arc::new(PdfiumEngine), path.into());
     let Opened::Ready(info) = flatten(block_on(opened)).expect("open") else {
         panic!("encrypted")
     };

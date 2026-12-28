@@ -22,11 +22,11 @@ Material Design 3.
 
 | Area | Decision |
 |---|---|
-| License | AGPL-3.0-or-later, as MuPDF requires ([ADR 0001](decisions/0001-pdf-engine.md)) |
-| Platforms | Linux, Wayland first (Hyprland), X11 supported; Windows 10 and 11; macOS 11 and later. x86_64 and ARM64 on Linux and Windows, RISC-V on Linux, Apple Silicon and Intel on macOS |
+| License | AGPL-3.0-or-later |
+| Platforms | Linux, Wayland first (Hyprland), X11 supported; Windows 10 and 11; macOS 13 and later, which PDFium's library needs. x86_64 and ARM64 on Linux and Windows, Apple Silicon and Intel on macOS |
 | Language | Rust, stable toolchain, edition 2024, minimum Rust 1.95 |
 | GUI | iced 0.14: wgpu (Vulkan on Linux, DirectX 12 or Vulkan on Windows, Metal on macOS), tiny-skia on the CPU when no GPU backend starts |
-| PDF engine | MuPDF through the `mupdf` crate, behind an engine trait |
+| PDF engine | PDFium draws pages and reads their text, as a library beside prev; prev's own code reads, changes and saves the file. Both behind an engine trait ([ADR 0002](decisions/0002-pdfium.md)) |
 | Images | The `image` crate and format decoders; rawler for camera RAW (LGPL-2.1, pure Rust) |
 | HEIC and AVIF | Open only, through libheif loaded at run time: the system's on Linux, bundled in the Flatpak, on Windows and on macOS (a decode-only build with libde265 and aom's decoder, built for macOS 11). Never encoded |
 | SVG | resvg |
@@ -87,8 +87,9 @@ Planned or considered, but not in prev today:
 ```
 crates/
   prev/          the app: iced windows, tools, dialogs, platform code
-  prev-pdf/      engine trait and MuPDF implementation: rendering, text,
+  prev-pdf/      engine trait, PDFium and prev's own PDF objects: rendering, text,
                  annotations, forms, page operations, redaction, export
+  prev-tesseract/  Tesseract and Leptonica, built from source
   prev-image/    decoding (including RAW and HEIC), editing, metadata, export
   prev-store/    settings, file locations, atomic writes, version history,
                  signatures, bookmarks
@@ -101,14 +102,17 @@ SVG and Markdown are small enough to live in `prev`.
 ### PDF engine
 
 All PDF access goes through the `Engine` and `Document` traits in
-`prev-pdf`. MuPDF is the only implementation; a PDFium one could be added
-without touching the interface if MuPDF's license ever became a problem.
+`prev-pdf`. Its one implementation has two halves. PDFium
+(`pdfium.rs`, loaded at run time) draws pages and says where their text
+is. prev's own object layer (`object/`) reads the file, damaged and
+encrypted ones too, makes every change, and saves; PDFium is then given
+the pages as they now are, and never writes a file.
 
-- MuPDF documents are not `Send`, so each open document lives on its own
-  thread, which loads pages, applies edits and builds display lists. The
-  interface thread never calls MuPDF.
-- Each page becomes a display list once, replayed by a pool of render
-  threads for every zoom and tile. Visible tiles come first, then
+- PDFium does one thing at a time in the whole program, so calls take
+  turns in the order they came, and a long drawing gives up its turn in
+  between. Each open document lives on its own thread, which loads pages
+  and applies edits. The interface thread never calls PDFium.
+- A pool of render threads asks for each zoom and tile. Visible tiles come first, then
   neighbours; a quick low resolution pass is replaced by the sharp one.
   Tiles live in a 128 MB cache and are drawn as GPU textures; requests
   that scrolling or zooming made stale are cancelled.
@@ -117,10 +121,9 @@ without touching the interface if MuPDF's license ever became a problem.
 
 ### Text recognition
 
-Off until turned on in Settings. Tesseract comes built into MuPDF on
-every platform; `prev-pdf` calls its C interface itself
-(`tesseract.rs`), as MuPDF's OCR device spreads a word's letters evenly
-from left to right, which misplaces those of right to left words.
+Off until turned on in Settings. `prev-tesseract` builds Tesseract and
+Leptonica from source on every platform, without Tesseract's older
+engine, and `prev-pdf` calls its C interface (`tesseract.rs`).
 
 - One thread reads pages for every window, those in view first, then the
   rest of the document from there on. A page being read in the background
@@ -151,15 +154,14 @@ from left to right, which misplaces those of right to left words.
   fsync, then an atomic rename; permissions are kept, and on Windows the
   rename is retried briefly while another program holds the file. Before
   the first write the original is kept as a version.
-- PDF annotations save incrementally. MuPDF assumes an incremental save
-  is appended to the file it opened, so the document is reopened from
-  disk after each one. On Windows MuPDF reads the file into memory
-  instead, so the file stays free for the next save.
+- PDF annotations save incrementally. Files are read into memory,
+  so the file on disk stays free for the next save.
 - Redaction never saves incrementally: applying removes text, image
   pixels and drawings under each mark, and the next save rewrites the
   whole file with unused objects dropped. Tests check the saved bytes.
-- MuPDF redacts a page's content and the forms it draws. prev does the
-  rest (`redact.rs`): it removes annotations and form fields under a mark,
+- `erase.rs` takes text, image pixels and drawings out of a page's content
+  and the forms it draws, with PDFium's fonts to measure letters.
+  `redact.rs` does the rest: it removes annotations and form fields under a mark,
   redacts tiling patterns and soft masks, and erases objects no page draws
   any more even if another page's resources name them. Marked content is
   tagged before and compared after, so `/ActualText` and `/Alt` go, in the
@@ -170,9 +172,8 @@ from left to right, which misplaces those of right to left words.
   id, and prev names its shapes in `/Subj` so they read back as drawn.
   Loupes and masks are stamps with prev's own appearance. Signatures are
   image stamps; they are stored as PNGs with an index of descriptions.
-- MuPDF's page graft leaves annotations and form fields behind, so prev
-  copies them onto copied pages itself. MuPDF also shifts or invents page
-  labels on insert and delete; prev keeps the labels a document had.
+- Pages copied between documents take their annotations and form fields
+  along. Page labels stay as the document had them.
 - Markup on images reuses the PDF markup: the image becomes a one-page
   PDF (long side 800 points) held in memory, and export draws the
   annotations, rendered alone, over the image's pixels.
@@ -195,7 +196,7 @@ a Windows and a macOS side; the rest of the app is shared.
 | Settings and data | XDG folders (`~/.config/prev.toml`, `~/.local/share/prev`) | `%APPDATA%\prev`, `%LOCALAPPDATA%\prev` | `~/Library/Application Support/prev` |
 | Single instance | Unix socket | named pipe | Unix socket, and the files Finder and the Dock send the running app |
 | File dialogs | XDG desktop portal (ashpd) | rfd, the system dialogs | rfd, the system panels |
-| Printing | XDG desktop portal | print dialog and GDI | AppKit's print panel, with pages MuPDF renders |
+| Printing | XDG desktop portal | print dialog and GDI | AppKit's print panel, with pages PDFium renders |
 | Links, reduced motion | XDG desktop portal | URL handler, system setting | NSWorkspace |
 | Menus | in the window | in the window | the menu bar (muda), built in the interface language |
 | Keyboard layout, for the input language | XKB layout from winit | the input locale | the input source (TIS) |
@@ -244,7 +245,10 @@ Tools and agents name tabs, each of which they see as a window.
 - A new crate is added only after checking its license and maintenance,
   and whether an existing dependency already does the job.
 - RAW support is a cargo feature, so a smaller build is possible.
-- MuPDF bundles only the base 14 fonts; other fonts come from the system.
+- PDFium has stand-ins for the base 14 fonts; other fonts come from the
+  system.
+- PDFium is a library built by others from Google's source, pinned by
+  checksum (`scripts/fetch-pdfium.sh`).
 - `docs/THIRD-PARTY.md` lists every bundled component; the Flatpak's crate
   list is checked against `Cargo.lock` in CI.
 
@@ -266,9 +270,8 @@ statistics.
 
 On the CPU renderer prev manages about 60 fps scrolling and 30 fps zooming,
 at four times the CPU. wgpu's OpenGL backend cannot draw to iced's
-Wayland windows. Most memory past the tile cache is MuPDF's resource
-store (256 MB, not configurable through the `mupdf` crate) and GPU
-driver mappings.
+Wayland windows. The numbers above are from before the
+move to PDFium and need measuring again.
 
 ## Testing and CI
 
@@ -277,7 +280,7 @@ driver mappings.
   suites, fetched in CI, not committed) rendered and compared against
   stored hashes.
 - Round trips: annotations, page edits and form values written by prev are
-  read back by MuPDF and by Poppler.
+  read back by lopdf and by Poppler.
 - Redaction: text, image pixels, drawings, form values, notes and spoken
   text under a mark must be gone from the saved bytes.
 - Every push and pull request: `cargo fmt`, clippy with warnings as
@@ -288,11 +291,10 @@ driver mappings.
   `cargo deny`, the minimum Rust version, AppStream and desktop entry
   validation, and the Flatpak crate list check.
 - Tags build every package and draft the release ([RELEASING.md](RELEASING.md)):
-  x86_64 and ARM64 on GitHub's runners for each, RISC-V cross-compiled
-  from x86_64 and started once under QEMU, and the macOS disk images on
+  x86_64 and ARM64 on GitHub's runners for each, and the macOS disk images on
   Apple Silicon, the Intel one cross-compiled and started under
   Rosetta. Every build runs
-  `prev --version` before it is packaged; the ARM64, RISC-V and Intel
+  `prev --version` before it is packaged; the ARM64 and Intel
   Mac builds are otherwise untested by hand.
 - The interface is tested by hand, on Hyprland, in a Windows 11 virtual
   machine and on a Mac mini.
@@ -307,16 +309,14 @@ driver mappings.
 
 | Risk | Mitigation |
 |---|---|
-| `mupdf-rs` lacks an API prev needs | What prev uses is covered (`crates/prev-pdf/tests/mupdf_capabilities.rs`); stamp appearances are built with the object API. Contribute missing wrappers upstream |
-| MuPDF is weaker on JBIG2 refinement and halftone scans | Keep such files in the regression corpus; follow jbig2dec upstream |
-| Artifex relicenses MuPDF | Released AGPL versions stay usable; the engine trait allows another engine |
-| mupdf-sys builds MuPDF with MSBuild only for x86 and x64 | CI patches its build script for ARM64 (`packaging/windows/mupdf-sys-arm64.ps1`), which fails loudly when mupdf-sys changes; offer the change upstream |
+| PDFium draws some pages wrong, or slowly | The cases known are in [ADR 0002](decisions/0002-pdfium.md); keep such files in the regression corpus |
+| pdfium-binaries stops, or a build of it is tampered with | The version is pinned and its checksum verified; PDFium can be built from Google's source, and `PREV_PDFIUM` names a folder with another build |
+| prev's own object layer damages a file or misreads one | Atomic writes, the original kept as a version, round trips read back by lopdf and Poppler |
 | Drag and drop depends on a vendored smithay-clipboard patch | Re-apply it when iced updates smithay-clipboard; offer it upstream |
 | Autosave damaging files | Atomic writes, the original kept as a version, a test that checks every cross-reference offset after repeated saves |
 | Redaction leaking content | Dedicated tests; whole-file rewrite only |
 | rig-core changes quickly between versions | Pinned to one version, and known to `prev-assist` alone, so an update touches one crate; recorded tests catch a provider's format changing |
 | A model does the wrong thing in a file | Every change is one step of Undo; for outside agents, signing, applying redactions and other steps Undo cannot take back ask first by default; the assistant does them only when asked |
-| Memory under heavy use, mostly MuPDF's store | Add a store size limit to the `mupdf` crate upstream if it becomes a problem, and remeasure |
 | Unsigned Windows downloads trigger SmartScreen warnings | Signed with Azure Artifact Signing since 2.2.1 |
 | A package needs something a clean system lacks, as 2.2.2's Windows files needed the Visual C++ runtime | Every package installed and started on a clean system before a release is drafted (`install-test.yml`); `check-dlls.py` checks every DLL the Windows files load |
 | Gatekeeper blocks the macOS app until it is notarized | Signed with Scramble Tools' Developer ID and notarized by the release workflow |

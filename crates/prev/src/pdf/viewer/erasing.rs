@@ -292,7 +292,7 @@ pub(super) mod tests {
     use iced_runtime::Action;
     use prev_pdf::annotation::{Kind, new_id};
     use prev_pdf::geometry::{Point, Rect};
-    use prev_pdf::mupdf_engine::MupdfEngine;
+    use prev_pdf::pdfium_engine::PdfiumEngine;
     use prev_pdf::worker::{DocumentHandle, Opened, RenderPool};
 
     use crate::pdf::viewer::editing::{AgentEdit, EditMessage};
@@ -318,7 +318,7 @@ pub(super) mod tests {
     }
 
     pub(in crate::pdf::viewer) fn open(path: &Path) -> PdfViewer {
-        let (handle, opened) = DocumentHandle::open(Arc::new(MupdfEngine), path.to_owned());
+        let (handle, opened) = DocumentHandle::open(Arc::new(PdfiumEngine), path.to_owned());
         let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
             panic!("not opened");
         };

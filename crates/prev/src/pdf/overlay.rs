@@ -104,7 +104,7 @@ pub fn eraser(frame: &mut Frame, center: iced::Point, radius: f32, erasing: bool
     }
 }
 
-/// Draws an annotation roughly as MuPDF will render it; a redaction mark
+/// Draws an annotation roughly as the page will show it; a redaction mark
 /// is outlined as its selection is, without the handles.
 pub fn paint(
     frame: &mut Frame,

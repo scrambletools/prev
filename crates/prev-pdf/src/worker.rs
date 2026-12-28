@@ -623,8 +623,8 @@ impl DocumentThread {
         })
     }
 
-    /// MuPDF's incremental saves assume the output is appended to the file
-    /// it opened, so after writing, reopen from that file.
+    /// An incremental save goes after the file as it was opened, so after
+    /// writing, reopen from that file.
     fn save(&mut self, write: Writer) -> Result<()> {
         if !self.document.has_changes() {
             return Ok(());

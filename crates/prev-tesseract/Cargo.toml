@@ -1,0 +1,16 @@
+[package]
+name = "prev-tesseract"
+description = "Tesseract's text recognition, built from its source"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "Apache-2.0 AND BSD-2-Clause"
+links = "tesseract"
+publish = false
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[lints]
+workspace = true

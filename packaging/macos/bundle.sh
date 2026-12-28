@@ -49,17 +49,11 @@ else
     name=prev-dev; id=run.prev.dev
 fi
 
-# bindgen, for MuPDF's bindings, needs libclang: the Command Line Tools'
-# or Xcode's.
-if [ -z "${LIBCLANG_PATH:-}" ]; then
-    developer=$(xcode-select -p)
-    for dir in "$developer/usr/lib" "$developer/Toolchains/XcodeDefault.xctoolchain/usr/lib"; do
-        if [ -e "$dir/libclang.dylib" ]; then
-            export LIBCLANG_PATH=$dir
-            break
-        fi
-    done
-fi
+# PDFium, for this kind of Mac.
+case $arch in
+    arm64) "$root/scripts/fetch-pdfium.sh" mac-arm64 ;;
+    x86_64) "$root/scripts/fetch-pdfium.sh" mac-x64 ;;
+esac
 if [ "$arch" = "$(uname -m)" ]; then
     cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml"
     binary="$root/target/release/prev"
@@ -72,6 +66,10 @@ app="$out/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$binary" "$app/Contents/MacOS/prev"
+licenses="$app/Contents/Resources/licenses"
+mkdir -p "$licenses"
+cp "$root/pdfium/libpdfium.dylib" "$app/Contents/Frameworks/"
+cp "$root/pdfium/PDFIUM-LICENSES.txt" "$licenses/"
 
 # The icon: each size an .iconset asks for, from the PNGs the Linux
 # packages use; 1024 is scaled up from 512.
@@ -102,7 +100,7 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>
-    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>AGPL-3.0-or-later</string>
@@ -154,11 +152,9 @@ plutil -lint "$app/Contents/Info.plist" >/dev/null
 # HEIC and AVIF: the decode-only libheif build-libheif.sh makes, when it
 # has been built for this kind of Mac (the release does); else, for a
 # build on this Mac only, Homebrew's, with the libraries it needs.
-licenses="$app/Contents/Resources/licenses"
 libheif="$root/target/libheif/$arch"
 if [ -e "$libheif/lib/libheif.1.dylib" ]; then
     cp "$libheif/lib/libheif.1.dylib" "$app/Contents/Frameworks/"
-    mkdir -p "$licenses"
     cp "$libheif"/{COPYING-*,LICENSE-*,PATENTS-*} "$licenses/"
 else
     for prefix in /opt/homebrew /usr/local; do

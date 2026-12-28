@@ -1,5 +1,5 @@
 //! Printing on macOS: AppKit's print panel and print operation, with a
-//! view that draws each page as MuPDF renders it, so the panel's preview
+//! view that draws each page as prev renders it, so the panel's preview
 //! and the printout match what prev shows on screen. Each page is scaled
 //! to fit the printable area of the paper chosen in the panel.
 
@@ -19,7 +19,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSInteger, NSPoint, NSRange, NSRect, NSSize, NSString};
 use prev_pdf::engine::{Document, Engine};
 use prev_pdf::geometry::PixelRect;
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 
 use crate::i18n::Describe;
 
@@ -214,7 +214,7 @@ fn operation(
     path: &Path,
     title: &str,
 ) -> Result<Option<Retained<NSPrintOperation>>, String> {
-    let document = MupdfEngine
+    let document = PdfiumEngine
         .open(path)
         .map_err(|error| crate::fl!("print-failed", error = error.describe()))?;
     let count = document

@@ -1,5 +1,5 @@
 //! Printing on Windows: the system print dialog, then each chosen page
-//! rendered by MuPDF at the printer's resolution and drawn through GDI,
+//! rendered by prev at the printer's resolution and drawn through GDI,
 //! scaled to fit the printable area. The driver makes the copies.
 
 #![allow(unsafe_code)]
@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::i18n::Describe;
 use prev_pdf::engine::{Bitmap, Document, Engine};
 use prev_pdf::geometry::PixelRect;
-use prev_pdf::mupdf_engine::MupdfEngine;
+use prev_pdf::pdfium_engine::PdfiumEngine;
 use windows::Win32::Foundation::{GlobalFree, HWND};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateDCW, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps,
@@ -38,7 +38,7 @@ const MAX_RANGES: usize = 16;
 /// Prints the PDF at `path`, named `title` in the print queue. Blocks
 /// until printing is handed to the spooler or cancelled.
 pub fn print(path: &Path, title: &str) -> Result<(), String> {
-    let document = MupdfEngine
+    let document = PdfiumEngine
         .open(path)
         .map_err(|error| crate::fl!("print-failed", error = error.describe()))?;
     let count = document
@@ -79,7 +79,7 @@ pub fn print_to(path: &Path, title: &str, printer: Option<&str>) -> Result<Strin
             .default
             .ok_or("There is no default printer; name one from list_printers.")?,
     };
-    let document = MupdfEngine
+    let document = PdfiumEngine
         .open(path)
         .map_err(|error| crate::fl!("print-failed", error = error.describe()))?;
     let count = document

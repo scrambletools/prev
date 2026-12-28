@@ -4,12 +4,12 @@
 
 A fast, open source document and image viewer for Linux, Windows and
 macOS, similar to macOS Preview. Built in Rust with [iced](https://iced.rs) and
-[MuPDF](https://mupdf.com), at home on Wayland desktops such as Hyprland.
+[PDFium](https://pdfium.googlesource.com/pdfium/), at home on Wayland desktops such as Hyprland.
 
 Website and downloads: **[prev.run](https://prev.run)**
 
 > **Status:** [released](https://github.com/scrambletools/prev/releases/latest)
-> for Linux and Windows on x86_64 and ARM64, Linux on RISC-V, and
+> for Linux and Windows on x86_64 and ARM64, and
 > macOS on Apple Silicon and Intel, with the interface in 38 languages. PDF, image, SVG and Markdown viewing, image, Markdown and text
 > editing, PDF markup, form filling, signatures, page editing, redaction and printing
 > all work, and an assistant and outside AI agents can do them for you.
@@ -229,7 +229,7 @@ The [development plan](docs/PLAN.md#not-built-yet) lists more.
 ## Install
 
 prev runs on Linux under Wayland (X11 works too) and on Windows 10 and 11,
-on 64-bit x86 and ARM, on Linux also RISC-V, and on macOS 11 or later on
+on 64-bit x86 and ARM, and on macOS 13 or later on
 Apple Silicon and Intel. On ARM, that includes the Raspberry Pi 5 with
 Raspberry Pi OS. It draws with the GPU through Vulkan, DirectX 12 on
 Windows or Metal on macOS, and falls back to drawing on the CPU when
@@ -244,17 +244,17 @@ packages:
 | Fedora | `sudo dnf install ./prev-*.x86_64.rpm` |
 | Flatpak | `flatpak install --user prev-x86_64.flatpak` (or `prev-aarch64.flatpak`) |
 | Any distribution | the AppImage: `chmod +x prev-*-x86_64.AppImage`, then run it |
-| Any distribution | `prev-*-x86_64-linux.tar.gz`, a plain binary and data files to unpack under `/usr` or `~/.local` |
+| Any distribution | `prev-*-x86_64-linux.tar.gz`, the program, its PDFium library and data files to unpack under `/usr` or `~/.local` |
 | Any distribution, with [mise](https://mise.jdx.dev) | `mise use -g github:scrambletools/prev` |
 | Windows 10 and 11 | the `.msi` installer: open it; it installs for you alone, with no administrator prompt |
 | Windows 10 and 11, with winget | `winget install ScrambleTools.prev` |
 | Windows, portable | the `-windows.zip`: unpack it anywhere and run `prev.exe` |
-| macOS 11 or later | `prev-*-arm64.dmg` for Apple Silicon or `prev-*-x86_64.dmg` for Intel: open it and drag prev to Applications |
+| macOS 13 or later | `prev-*-arm64.dmg` for Apple Silicon or `prev-*-x86_64.dmg` for Intel: open it and drag prev to Applications |
 | macOS, with [Homebrew](https://brew.sh) | `brew install --cask scrambletools/tap/prev` |
 
 Each file is named for the machine it runs on: `x86_64` (`amd64` in
-Debian's names, `x64` on Windows), `aarch64` (`arm64` in Debian's and
-Windows' names) or `riscv64`. The commands above are for x86_64.
+Debian's names, `x64` on Windows) or `aarch64` (`arm64` in Debian's and
+Windows' names). The commands above are for x86_64.
 
 On Arch, until the AUR packages are published:
 
@@ -265,8 +265,7 @@ curl -LO https://github.com/scrambletools/prev/releases/latest/download/prev.ins
 makepkg -si
 ```
 
-This builds prev from the release's source, which takes a few minutes
-(MuPDF is compiled too).
+This builds prev from the release's source, which takes a few minutes.
 
 The packages suggest wl-clipboard, libheif and curl, which prev uses
 when they are installed (see [Building](#building)); the Flatpak has them
@@ -335,8 +334,6 @@ Every package has every feature. Some depend on where prev runs:
 - **Holding Shift or Ctrl** during a drop from another app is seen only
   under compositors that move keyboard focus with the pointer, such as
   Hyprland.
-- **RISC-V** has the .deb, .rpm and tarball, but no AppImage or Flatpak:
-  appimagetool and the Flatpak runtime are not built for it.
 
 Some Hyprland setups make every window slightly see-through, which dims
 photos and pages. `scripts/install.sh` adds a Hyprland rule keeping prev
@@ -424,31 +421,35 @@ dependencies:
 
 ```sh
 # Arch
-sudo pacman -S clang pkgconf fontconfig freetype2 libxkbcommon wayland
+sudo pacman -S gcc pkgconf fontconfig freetype2 libxkbcommon wayland
 # Debian and Ubuntu
-sudo apt install clang libclang-dev pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev libwayland-dev
+sudo apt install g++ curl pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev libwayland-dev
 ```
 
-Then build and run:
+Then fetch PDFium, build and run:
 
 ```sh
-cargo build --release
-./target/release/prev document.pdf
+scripts/fetch-pdfium.sh
+cargo run --release -- document.pdf
 ```
 
-MuPDF is compiled from source as part of the build.
+`scripts/fetch-pdfium.sh` downloads the pinned PDFium library that
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) builds
+from Google's source into the folder `pdfium`. prev started with
+`cargo run`, or by the tests, finds it there. A copy of the program
+elsewhere looks for it beside itself, in `../lib/prev` on Linux and in
+the app's `Frameworks` on macOS; `scripts/install.sh` and the packages
+put it there. Tesseract, which recognizes text in scans, is compiled
+from source as part of the build.
 
-On Windows, install the Visual Studio C++ build tools and LLVM, set
-`LIBCLANG_PATH` to LLVM's `bin` folder and `BINDGEN_EXTRA_CLANG_ARGS` to
-`-isystem "<LLVM>\lib\clang\<version>\include"` (see
-`packaging/windows/bindgen-headers.ps1`), then run the same
-`cargo build`.
+On Windows, install the Visual Studio C++ build tools, then run the
+same commands in Git Bash.
 For HEIC and AVIF, put `heif.dll` beside `prev.exe`; vcpkg builds it from
 `packaging/windows/vcpkg` (see the README there). `packaging/windows/build.ps1`
 makes the MSI and zip with WiX.
 
 On macOS, install the Xcode Command Line Tools (`xcode-select
---install`), then run the same `cargo build`. `packaging/macos/bundle.sh`
+--install`), then run the same commands. `packaging/macos/bundle.sh`
 makes `prev.app` (and with `--dmg` the disk image). For HEIC and AVIF,
 `packaging/macos/build-libheif.sh` first builds a decode-only libheif for
 it to include (it needs cmake and ninja); without one, `bundle.sh` copies
@@ -580,7 +581,7 @@ language; see [docs/TRANSLATING.md](docs/TRANSLATING.md) to add one.
 ## License
 
 prev is licensed under the [GNU Affero General Public License v3.0 or
-later](LICENSE), as required by MuPDF.
+later](LICENSE).
 
 The bundled fonts keep their own licenses: Roboto Flex and Dancing Script
 under the SIL Open Font License 1.1 ([Roboto Flex](crates/prev/assets/fonts/OFL.txt),

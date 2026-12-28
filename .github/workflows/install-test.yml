@@ -85,10 +85,6 @@ jobs:
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: rpm, image: 'fedora:latest' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: appimage, image: 'ubuntu:24.04' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: flatpak, image: 'ubuntu:24.04' }
-          # No RISC-V runners: emulated, as the cross-compiled packages
-          # were only started under emulation before.
-          - { arch: riscv64, runner: ubuntu-24.04, kind: deb, image: 'ubuntu:24.04', platform: linux/riscv64 }
-          - { arch: riscv64, runner: ubuntu-24.04, kind: tarball, image: 'ubuntu:24.04', platform: linux/riscv64 }
     name: linux (${{ matrix.arch }}, ${{ matrix.kind }}, ${{ matrix.image }})
     runs-on: ${{ matrix.runner }}
     steps:
@@ -110,17 +106,13 @@ jobs:
           name: ${{ matrix.kind == 'flatpak' && 'flatpak-' || 'packages-' }}${{ matrix.arch }}
           path: packages
       - if: ${{ steps.skip.outputs.skip == 'false' && inputs.release }}
-        run: gh release download "${{ inputs.release }}" -p "*${{ matrix.arch }}*" -p "*_${{ matrix.arch == 'x86_64' && 'amd64' || matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.deb" -D packages
+        run: gh release download "${{ inputs.release }}" -p "*${{ matrix.arch }}*" -p "*_${{ matrix.arch == 'x86_64' && 'amd64' || 'arm64' }}.deb" -D packages
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: ${{ steps.skip.outputs.skip == 'false' && matrix.platform }}
-        name: Emulate ${{ matrix.arch }}
-        run: docker run --privileged --rm tonistiigi/binfmt --install ${{ matrix.arch }}
       - if: ${{ steps.skip.outputs.skip == 'false' }}
         name: Install and start on a clean ${{ matrix.image }}
         run: |
           docker run --rm ${{ matrix.kind == 'flatpak' && '--privileged' || '' }} \
-            ${{ matrix.platform && format('--platform {0}', matrix.platform) || '' }} \
             -v "$PWD/packages:/packages:ro" -v "$PWD/scripts:/scripts:ro" \
             ${{ matrix.image }} sh /scripts/install-test.sh ${{ matrix.kind }} /packages
 

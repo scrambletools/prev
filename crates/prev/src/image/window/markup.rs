@@ -208,7 +208,7 @@ impl ImageWindow {
         let opened = matches!(message, pdf_window::Message::Opened(_));
         markup.window.set_pointer_over_outer_sidebar(over_sidebar);
         let mut task = markup.window.update(message);
-        // MuPDF keeps the file open, so it can go now; nothing is left
+        // The file has been read, so it can go now; nothing is left
         // behind however the app ends.
         if opened {
             let _ = std::fs::remove_file(&markup.file);

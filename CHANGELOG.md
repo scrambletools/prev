@@ -9,6 +9,15 @@ All notable changes to prev. Versions follow
 
 - Settings shows its tabs as icons, with their names in tooltips.
 - About prev on macOS names Scramble Tools LLC.
+- PDFs are drawn by PDFium, the engine in Chrome, instead of MuPDF, and
+  read and saved by prev itself. Some JBIG2 scans and soft masks that came
+  out wrong are now right. Very detailed drawings can take longer to
+  appear, and a few rare color effects are drawn less exactly.
+- prev needs macOS 13 or later.
+
+### Removed
+
+- The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
 

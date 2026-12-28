@@ -180,7 +180,7 @@ pub fn format_name(format: prev_image::ImageFormat) -> String {
 }
 
 /// Errors from prev's libraries, worded in the user's language. Their
-/// `Display` stays English for logs; details they carry from MuPDF or the
+/// `Display` stays English for logs; details they carry from PDFium or the
 /// system stay as those give them.
 pub trait Describe {
     fn describe(&self) -> String;

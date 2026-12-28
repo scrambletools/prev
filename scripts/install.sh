@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds prev as the production copy and installs it for the current user:
-# the binary in ~/.local/bin, and the desktop entry, icons, metadata, man
+# the binary in ~/.local/bin, PDFium in ~/.local/lib, and the desktop entry, icons, metadata, man
 # page and licenses under ~/.local/share. Development builds (plain cargo
 # build or cargo run) keep separate settings, data and instance socket,
 # so they can run next to it.
@@ -16,6 +16,8 @@ bin_dir=$prefix/bin
 # Launchers such as Omarchy's read the session's data directory, which a
 # shell's own XDG_DATA_HOME may not match, so use the standard location.
 share_dir=$prefix/share
+
+[ -e "$root/pdfium/libpdfium.so" ] || "$root/scripts/fetch-pdfium.sh"
 
 # A target directory of its own, so switching between production and
 # development builds does not rebuild everything each time.

@@ -40,6 +40,11 @@
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemovePrograms" Directory="Programs" On="uninstall" />
       </Component>
+      <Component Id="Pdfium" Guid="8b0ae3a4-2f5d-4d0b-9f0e-6c1f1a5b7d92">
+        <File Source="$(var.Source)\pdfium.dll" />
+        <File Source="$(var.Source)\PDFIUM-LICENSES.txt" />
+        <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Pdfium" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
       <Component Id="Heif" Guid="5f25de1f-03d3-43ea-a836-83e4035fed32">
         <File Source="$(var.Source)\heif.dll" />
         <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Heif" Type="integer" Value="1" KeyPath="yes" />

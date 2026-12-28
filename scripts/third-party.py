@@ -16,9 +16,9 @@ OUTPUT = ROOT / "docs" / "THIRD-PARTY.md"
 # What is built in but not a Rust crate, or whose crate carries C code
 # with a license of its own.
 BUNDLED = [
-    ("MuPDF", "AGPL-3.0-or-later", "PDF engine, built from source through the mupdf crate", "https://mupdf.com"),
-    ("Tesseract", "Apache-2.0", "text recognition in scans, built into MuPDF", "https://github.com/tesseract-ocr/tesseract"),
-    ("Leptonica", "BSD-2-Clause", "pictures for Tesseract, built into MuPDF", "http://www.leptonica.org"),
+    ("PDFium", "BSD-3-Clause AND Apache-2.0", "draws and reads PDF pages; a library beside prev, built from Google's source by pdfium-binaries, with the licenses of what is built into it in PDFIUM-LICENSES.txt", "https://pdfium.googlesource.com/pdfium/"),
+    ("Tesseract", "Apache-2.0", "text recognition in scans, built from its source", "https://github.com/tesseract-ocr/tesseract"),
+    ("Leptonica", "BSD-2-Clause", "pictures for Tesseract, built from its source", "http://www.leptonica.org"),
     ("tessdata_fast", "Apache-2.0", "the languages Tesseract reads; not bundled, downloaded when text recognition is turned on", "https://github.com/tesseract-ocr/tessdata_fast"),
     ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows, macOS and in the Flatpak, the system's elsewhere", "https://github.com/strukturag/libheif"),
     ("libde265", "LGPL-3.0-or-later", "HEVC decoder for libheif; bundled on Windows, macOS and in the Flatpak", "https://github.com/strukturag/libde265"),
@@ -58,7 +58,7 @@ def dependencies():
             # shape it; development dependencies do not.
             if any(kind["kind"] in (None, "build") for kind in dep["dep_kinds"]):
                 stack.append(dep["pkg"])
-    own = {"prev", "prev-image", "prev-pdf", "prev-store"}
+    own = {"prev", "prev-image", "prev-pdf", "prev-store", "prev-tesseract"}
     return sorted(
         (packages[id] for id in seen if packages[id]["name"] not in own),
         key=lambda package: (package["name"], package["version"]),

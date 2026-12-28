@@ -132,7 +132,7 @@ pub const HANDLE_PIXELS: f32 = 8.0;
 /// Size of a shape made by clicking without dragging.
 pub const DEFAULT_SHAPE: f32 = 100.0;
 pub const NOTE_SIZE: f32 = 24.0;
-/// The side of the icon MuPDF draws for a note, in points, in the top-left
+/// The side of the icon drawn for a note, in points, in the top-left
 /// corner of its rect, which it keeps larger.
 pub const NOTE_ICON: f32 = 16.0;
 

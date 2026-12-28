@@ -1,6 +1,7 @@
 # ADR 0001: PDF engine
 
-Date: 2026-09-25. Status: accepted.
+Date: 2026-09-25. Status: replaced by [ADR 0002](0002-pdfium.md)
+on 2026-12-28.
 
 ## Decision
 
