@@ -303,7 +303,7 @@ impl PdfWindow {
     pub fn drops_on_pages(&self, x: f32) -> bool {
         self.sidebar == Some(super::Sidebar::Thumbnails)
             && matches!(self.state, State::Ready(_))
-            && x <= self.sidebar_width.value
+            && x <= self.left + self.sidebar_width.value
     }
 
     // Thumbnails.

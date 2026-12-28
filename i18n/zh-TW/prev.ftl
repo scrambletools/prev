@@ -383,6 +383,12 @@ tab-to-window = 將分頁移至新視窗
 tab-merge-windows = 合併所有視窗
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = 分頁選項
+# Two documents beside each other in a window.
+split-view = 分割顯示
+# The two documents of a split window scroll together.
+split-link-scrolling = 連動捲動
+# Goes to the document on the other side of a split window.
+split-other-side = 前往另一側
 app-recent = 最近的檔案
 app-recent-clear = 清除
 # A window title in a development build; $title is the usual title.

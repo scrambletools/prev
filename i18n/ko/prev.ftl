@@ -402,6 +402,12 @@ tab-to-window = 탭을 새 창으로 이동
 tab-merge-windows = 모든 창 병합
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = 탭 옵션
+# Two documents beside each other in a window.
+split-view = 분할 보기
+# The two documents of a split window scroll together.
+split-link-scrolling = 스크롤 연동
+# Goes to the document on the other side of a split window.
+split-other-side = 다른 쪽으로 이동
 app-recent = 최근 파일
 app-recent-clear = 지우기
 # A window title in a development build; $title is the usual title.

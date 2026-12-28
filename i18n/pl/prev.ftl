@@ -428,6 +428,12 @@ tab-to-window = Przenieś kartę do nowego okna
 tab-merge-windows = Połącz wszystkie okna
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Opcje kart
+# Two documents beside each other in a window.
+split-view = Widok podzielony
+# The two documents of a split window scroll together.
+split-link-scrolling = Połącz przewijanie
+# Goes to the document on the other side of a split window.
+split-other-side = Przejdź na drugą stronę
 app-recent = Ostatnie pliki
 app-recent-clear = Wyczyść
 # A window title in a development build; $title is the usual title.

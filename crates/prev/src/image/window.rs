@@ -427,6 +427,9 @@ pub struct ImageWindow {
     current: usize,
     sidebar: bool,
     sidebar_width: Width,
+    /// Where the left edge is in the window: not at zero on the right in
+    /// Split View.
+    left: f32,
     /// The toolbar's "More" menu is open.
     overflow_open: bool,
     export_menu: bool,
@@ -612,6 +615,7 @@ impl ImageWindow {
             current: 0,
             sidebar,
             sidebar_width: SIDEBAR_WIDTH,
+            left: 0.0,
             overflow_open: false,
             export_menu: false,
             pointer_inside: true,

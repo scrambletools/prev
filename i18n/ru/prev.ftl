@@ -433,6 +433,12 @@ tab-to-window = Переместить вкладку в новое окно
 tab-merge-windows = Объединить все окна
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Параметры вкладок
+# Two documents beside each other in a window.
+split-view = Разделённый вид
+# The two documents of a split window scroll together.
+split-link-scrolling = Связать прокрутку
+# Goes to the document on the other side of a split window.
+split-other-side = Перейти на другую сторону
 app-recent = Недавние файлы
 app-recent-clear = Очистить
 # A window title in a development build; $title is the usual title.

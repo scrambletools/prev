@@ -67,11 +67,12 @@ fn torn_off(bounds: Rectangle, position: Point) -> bool {
     position.y < bounds.y - TEAR_OFF || position.y > bounds.y + bounds.height + TEAR_OFF
 }
 
-/// The tabs `entries`, with `front` in front, in a strip with `room` for
-/// them.
+/// The tabs `entries`, with `front` in front, and `beside` next to it in a
+/// split window, in a strip with `room` for them.
 pub(super) fn strip<'a, Message: Clone + 'a>(
     entries: Vec<Entry>,
     front: TabId,
+    beside: Option<TabId>,
     room: f32,
     on_event: impl Fn(Gesture) -> Message + 'a,
 ) -> Element<'a, Message> {
@@ -88,6 +89,7 @@ pub(super) fn strip<'a, Message: Clone + 'a>(
         tabs,
         cells,
         front,
+        beside,
         width,
         on_event: Box::new(on_event),
     })
@@ -178,6 +180,7 @@ struct Strip<'a, Message> {
     tabs: Vec<TabId>,
     cells: Vec<Element<'a, Message>>,
     front: TabId,
+    beside: Option<TabId>,
     width: f32,
     on_event: Box<dyn Fn(Gesture) -> Message + 'a>,
 }
@@ -389,6 +392,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Strip<'_, Message> {
             let in_front = *tab == self.front;
             let fill = if in_front {
                 Some(scheme.secondary_container)
+            } else if self.beside == Some(*tab) {
+                Some(Color {
+                    a: 0.5,
+                    ..scheme.secondary_container
+                })
             } else if state.hovered == Some(*tab) {
                 Some(Color {
                     a: 0.08,

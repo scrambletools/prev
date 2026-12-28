@@ -204,6 +204,8 @@ For a walkthrough of every feature with more screenshots, see
   - One window per document, or tabs, with a single running instance.
     Ctrl+T opens a new tab, tabs drag along the strip or out into
     windows of their own, and a setting opens every file in a tab.
+  - Split View (Ctrl+\) puts two tabs side by side; two PDFs or two
+    Markdown documents scroll together until you unlink them.
   - Open files from the file dialog or by dragging them onto a window.
   - Drag and drop with other apps both ways, on Wayland, Windows and
     macOS.
@@ -488,6 +490,7 @@ lists each shortcut too.
 | Open | Ctrl+O |
 | New tab | Ctrl+T |
 | Next, previous tab | Ctrl+Tab, Ctrl+Shift+Tab, or Ctrl+PageDown, Ctrl+PageUp |
+| Split View, go to its other side | Ctrl+\, F6 |
 | Find, next, previous | Ctrl+F, Ctrl+G, Ctrl+Shift+G |
 | Zoom in, out, actual size, fit | Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+9 |
 | Go to page | Ctrl+Alt+G |
@@ -539,12 +542,13 @@ character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
 `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`,
 `Left`, `Right` and `F1` to `F12`. The actions are:
 open, new-tab, next-tab, previous-tab, move-tab-to-window,
-merge-windows, close-window, quit, settings, print, full-screen, slideshow,
-copy, paste, select-all, find, find-next, find-previous, zoom-in,
-zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
-notes, bookmarks, search-results, markup, bookmark, go-to-page,
-rotate-left, rotate-right, crop, undo, redo, adjust-color, inspector, export,
-next-page, previous-page, first-page, last-page, back, forward.
+merge-windows, split-view, other-side, link-scrolling, close-window,
+quit, settings, print, full-screen, slideshow, copy, paste, select-all,
+find, find-next, find-previous, zoom-in, zoom-out, actual-size,
+zoom-to-fit, hide-sidebar, thumbnails, contents, notes, bookmarks,
+search-results, markup, bookmark, go-to-page, rotate-left, rotate-right,
+crop, undo, redo, adjust-color, inspector, export, next-page,
+previous-page, first-page, last-page, back, forward.
 
 Menus on macOS and the hints prev shows name the shortcuts in effect.
 Entries prev cannot read are listed in the Settings dialog, and the rest

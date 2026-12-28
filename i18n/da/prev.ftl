@@ -410,6 +410,12 @@ tab-to-window = Flyt fane til nyt vindue
 tab-merge-windows = Saml alle vinduer
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Indstillinger for faner
+# Two documents beside each other in a window.
+split-view = Delt visning
+# The two documents of a split window scroll together.
+split-link-scrolling = Sammenkæd rulning
+# Goes to the document on the other side of a split window.
+split-other-side = Gå til den anden side
 app-recent = Seneste filer
 app-recent-clear = Ryd
 # A window title in a development build; $title is the usual title.

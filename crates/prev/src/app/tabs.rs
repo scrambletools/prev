@@ -16,6 +16,7 @@ use prev::recents;
 use prev::shortcuts::{self, Action};
 use prev::ui::{self, Icon, Type, component, popover, style};
 
+use super::split::{Link, Split};
 use super::tab_strip::{self, Entry, Gesture};
 use super::{Content, Document, Message, Prev, keep, load_recent, tools};
 
@@ -51,11 +52,14 @@ pub(super) struct Window {
     pub(super) tabs: Vec<TabId>,
     /// The tab in front.
     pub(super) front: TabId,
+    /// The tab in front with another beside it, in Split View.
+    pub(super) split: Option<Split>,
     pub(super) fullscreen: bool,
     /// The `wl_surface`, window or content view pointer, used to match
     /// drag events to windows.
     pub(super) surface: Option<usize>,
-    pub(super) drag_hover: bool,
+    /// The tab something is dragged over.
+    pub(super) drag_hover: Option<TabId>,
     /// The settings dialog, shown over this window.
     pub(super) settings_open: bool,
     /// The menu at the end of the tab strip.
@@ -81,7 +85,8 @@ impl Window {
             front,
             fullscreen: false,
             surface: None,
-            drag_hover: false,
+            split: None,
+            drag_hover: None,
             settings_open: false,
             menu_open: false,
             closing: false,
@@ -97,9 +102,33 @@ impl Window {
         self.tabs.len() > 1
     }
 
-    /// The tab that comes to the front when `tab` leaves: the next one,
-    /// or the one before the last.
+    /// The tabs that show, from the left.
+    pub(super) fn shown(&self) -> Vec<TabId> {
+        match &self.split {
+            Some(split) => split.panes.to_vec(),
+            None => vec![self.front],
+        }
+    }
+
+    /// The tab beside the one in front.
+    pub(super) fn beside(&self) -> Option<TabId> {
+        self.split.as_ref()?.beside(self.front)
+    }
+
+    /// The tab at `x` in the window.
+    pub(super) fn tab_at(&self, x: f32) -> TabId {
+        let over = |tab: &TabId| {
+            keep::bounds(*tab).is_some_and(|bounds| x >= bounds.x && x < bounds.x + bounds.width)
+        };
+        self.beside().filter(over).unwrap_or(self.front)
+    }
+
+    /// The tab that comes to the front when `tab` leaves: the one beside
+    /// it, the next one, or the one before the last.
     fn after(&self, tab: TabId) -> Option<TabId> {
+        if let Some(beside) = self.split.as_ref().and_then(|split| split.beside(tab)) {
+            return Some(beside);
+        }
         let place = self.tabs.iter().position(|other| *other == tab)?;
         self.tabs
             .get(place + 1)
@@ -181,7 +210,20 @@ impl Tab {
         }
     }
 
-    fn in_slideshow(&self) -> bool {
+    /// Where the tab's left edge is in its window, for what lands on the
+    /// sidebar.
+    pub(super) fn set_left(&mut self, left: f32) {
+        if let Content::Document(document) = &mut self.content {
+            if let Some(pdf) = document.pdf.as_deref_mut() {
+                pdf.set_left(left);
+            }
+            if let Some(images) = document.images.as_deref_mut() {
+                images.set_left(left);
+            }
+        }
+    }
+
+    pub(super) fn in_slideshow(&self) -> bool {
         matches!(
             &self.content,
             Content::Document(Document { pdf: Some(pdf), .. }) if pdf.in_slideshow()
@@ -235,6 +277,11 @@ impl Prev {
         self.front(self.focused_window()?)
     }
 
+    /// The tab at `x` in window `id`.
+    pub(super) fn tab_at(&self, id: window::Id, x: f32) -> Option<TabId> {
+        Some(self.windows.get(&id)?.tab_at(x))
+    }
+
     /// Whether `tab` is in front in the window with the focus.
     pub(super) fn has_focus(&self, tab: TabId) -> bool {
         self.focused.and_then(|id| self.front(id)) == Some(tab)
@@ -270,9 +317,7 @@ impl Prev {
                 .filter(|id| !self.is_start_window(*id)),
             None => None,
         };
-        let start = window
-            .and_then(|id| from.or_else(|| self.front(id)))
-            .filter(|tab| self.shows_start(*tab));
+        let start = window.and_then(|id| self.start_page(id, from.or_else(|| self.front(id))));
         Spot {
             window,
             start,
@@ -284,9 +329,20 @@ impl Prev {
     pub(super) fn spot_among_tabs(&self, id: window::Id) -> Spot {
         Spot {
             window: Some(id),
-            start: self.front(id).filter(|tab| self.shows_start(*tab)),
+            start: self.start_page(id, self.front(id)),
             together: true,
         }
+    }
+
+    /// The start page that a file opened from `tab` in window `id` takes the
+    /// place of: its own, or one beside it.
+    fn start_page(&self, id: window::Id, tab: Option<TabId>) -> Option<TabId> {
+        let split = self.windows.get(&id)?.split.as_ref();
+        let beside = split.zip(tab).and_then(|(split, tab)| split.beside(tab));
+        [tab, beside]
+            .into_iter()
+            .flatten()
+            .find(|tab| self.shows_start(*tab))
     }
 
     pub(super) fn shows_start(&self, tab: TabId) -> bool {
@@ -386,11 +442,155 @@ impl Prev {
             return Task::none();
         };
         let before = std::mem::replace(&mut window.front, tab);
+        // In Split View it takes the side of the one that was in front.
+        if let Some(split) = window.split.as_mut().filter(|split| !split.has(tab)) {
+            split.replace(before, tab);
+        }
+        let stays = window.shown().contains(&before);
         window.menu_open = false;
+        keep::lead(tab);
         self.tell_tabs(id);
-        let hidden = self.with_pdf(before, |pdf| pdf.set_shown(before == tab));
+        let hidden = self.with_pdf(before, |pdf| pdf.set_shown(stays));
         let shown = self.with_pdf(tab, |pdf| pdf.set_shown(true));
         Task::batch([hidden, shown])
+    }
+
+    // Split View.
+
+    /// Shows the tab after `tab` beside it, or a new one when it is the
+    /// only one; or goes back to `tab` alone.
+    pub(super) fn toggle_split(&mut self, tab: TabId) -> Task<Message> {
+        let Some(id) = self.window_of(tab) else {
+            return Task::none();
+        };
+        let Some(window) = self.windows.get_mut(&id) else {
+            return Task::none();
+        };
+        window.menu_open = false;
+        if let Some(split) = window.split.take() {
+            let hidden = split.beside(window.front);
+            return match hidden {
+                Some(hidden) => self.with_pdf(hidden, |pdf| pdf.set_shown(false)),
+                None => Task::none(),
+            };
+        }
+        let other = window.after(tab);
+        let place = |tabs: &[TabId], tab| tabs.iter().position(|other| *other == tab);
+        let (other, opened) = match other {
+            Some(other) => (other, Task::none()),
+            None if self.shows_start(tab) => return Task::none(),
+            None => {
+                let mut spot = Spot {
+                    window: Some(id),
+                    start: None,
+                    together: true,
+                };
+                self.place(Content::Start, &mut spot)
+            }
+        };
+        if let Some(window) = self.windows.get_mut(&id) {
+            let [left, right] = if place(&window.tabs, other) < place(&window.tabs, tab) {
+                [other, tab]
+            } else {
+                [tab, other]
+            };
+            window.split = Some(Split::new(left, right));
+        }
+        self.tell_tabs(id);
+        let shown = [tab, other].map(|tab| self.with_pdf(tab, |pdf| pdf.set_shown(true)));
+        Task::batch([opened, Task::batch(shown)])
+    }
+
+    /// Goes to the tab beside `tab`.
+    pub(super) fn other_side(&mut self, tab: TabId) -> Task<Message> {
+        let beside = self
+            .window_of(tab)
+            .and_then(|id| self.windows.get(&id)?.beside());
+        match beside {
+            Some(beside) => self.show(beside),
+            None => Task::none(),
+        }
+    }
+
+    pub(super) fn split_moved(&mut self, id: window::Id, share: f32) {
+        if let Some(split) = self
+            .windows
+            .get_mut(&id)
+            .and_then(|window| window.split.as_mut())
+        {
+            split.share = share;
+        }
+    }
+
+    pub(super) fn toggle_link_scrolling(&mut self) {
+        self.settings.link_scrolling = !self.settings.link_scrolling;
+        for window in self.windows.values_mut() {
+            window.menu_open = false;
+            if let Some(split) = &mut window.split {
+                split.link = Link::default();
+            }
+        }
+        self.save_settings();
+    }
+
+    /// Where the sides of `split` are scrolled to, in pages or parts of the
+    /// document, if the two can scroll together.
+    fn readings(&self, split: &Split) -> Option<[Option<f32>; 2]> {
+        let document = |tab: TabId| match &self.tabs.get(&tab)?.content {
+            Content::Document(document) => Some(document),
+            Content::Start => None,
+        };
+        let [left, right] = split.panes.map(document);
+        let (left, right) = (left?, right?);
+        match (&left.pdf, &right.pdf, &left.markdown, &right.markdown) {
+            (Some(left), Some(right), ..) => Some([left.reading(), right.reading()]),
+            (_, _, Some(left), Some(right)) if left.scrolls() && right.scrolls() => {
+                Some([left.reading(), right.reading()])
+            }
+            _ => None,
+        }
+    }
+
+    /// Scrolls the other side of split windows along with the one the user
+    /// scrolls.
+    pub(super) fn follow(&mut self) -> Task<Message> {
+        if !self.settings.link_scrolling {
+            return Task::none();
+        }
+        let mut moves = Vec::new();
+        for id in self.windows.keys().copied().collect::<Vec<_>>() {
+            let Some(places) = self
+                .windows
+                .get(&id)
+                .and_then(|window| self.readings(window.split.as_ref()?))
+            else {
+                continue;
+            };
+            let Some(window) = self.windows.get_mut(&id) else {
+                continue;
+            };
+            let front = window.front;
+            let Some(split) = &mut window.split else {
+                continue;
+            };
+            let leader = keep::leader()
+                .filter(|tab| split.has(*tab))
+                .unwrap_or(front);
+            let lead = usize::from(split.panes[1] == leader);
+            if let Some(place) = split.link.follow(places, lead) {
+                moves.push((split.panes[1 - lead], place));
+            }
+        }
+        let moves = moves.into_iter().map(|(tab, place)| {
+            let pdf = self.with_pdf(tab, |pdf| pdf.read_at(place));
+            let markdown = self.markdown_mut(tab).map_or_else(Task::none, |document| {
+                document
+                    .read_at(place)
+                    .map(move |message| Message::Markdown(tab, message))
+            });
+            Task::batch([pdf, markdown])
+        });
+        Task::batch(moves)
     }
 
     /// Brings `tab`, and the window it is in, to the front.
@@ -454,6 +654,9 @@ impl Prev {
             return Task::none();
         };
         let next = window.after(tab);
+        if window.split.as_ref().is_some_and(|split| split.has(tab)) {
+            window.split = None;
+        }
         window.tabs.retain(|other| *other != tab);
         match next {
             Some(next) if window.front == tab => self.show(next),
@@ -698,9 +901,9 @@ impl Prev {
                 })
                 .collect()
         };
-        let front = window.front;
+        let (front, beside) = (window.front, window.beside());
         let tabs = iced::widget::responsive(move |size| {
-            tab_strip::strip(entries(), front, size.width, move |gesture| {
+            tab_strip::strip(entries(), front, beside, size.width, move |gesture| {
                 Message::Tabs(id, gesture)
             })
         })
@@ -712,10 +915,28 @@ impl Prev {
                 with_shortcut(prev::fl!("tab-new"), Action::NewTab),
                 Some(Message::Perform(front, Action::NewTab)),
             ),
-            self.strip_menu(id, window),
         ]
         .spacing(4)
         .align_y(Center);
+        if let Some(split) = &window.split
+            && self.readings(split).is_some()
+        {
+            let linked = self.settings.link_scrolling;
+            bar = bar.push(component::tip(
+                ui::icon_button(if linked { Icon::Link } else { Icon::LinkOff })
+                    .selected(linked)
+                    .on_press(Message::Perform(front, Action::LinkScrolling)),
+                with_shortcut(prev::fl!("split-link-scrolling"), Action::LinkScrolling),
+            ));
+        }
+        bar = bar
+            .push(component::tip(
+                ui::icon_button(Icon::TwoPager)
+                    .selected(window.split.is_some())
+                    .on_press(Message::Perform(front, Action::SplitView)),
+                with_shortcut(prev::fl!("split-view"), Action::SplitView),
+            ))
+            .push(self.strip_menu(id, window));
         if let Some(buttons) = ui::window_buttons(
             window.fullscreen,
             Message::Perform(front, Action::ToggleFullscreen),

@@ -383,6 +383,12 @@ tab-to-window = タブを新規ウインドウに移動
 tab-merge-windows = すべてのウインドウを結合
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = タブのオプション
+# Two documents beside each other in a window.
+split-view = 分割表示
+# The two documents of a split window scroll together.
+split-link-scrolling = スクロールを連動
+# Goes to the document on the other side of a split window.
+split-other-side = 反対側に移動
 app-recent = 最近使ったファイル
 app-recent-clear = 消去
 # A window title in a development build; $title is the usual title.

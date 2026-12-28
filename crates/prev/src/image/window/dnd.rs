@@ -88,9 +88,14 @@ impl ImageWindow {
         self.pointer_over_sidebar = self.drops_on_sidebar(point.x);
     }
 
+    /// Where the images' left edge is in their window.
+    pub fn set_left(&mut self, left: f32) {
+        self.left = left;
+    }
+
     /// Whether a drop at `x` lands on the sidebar.
     pub fn drops_on_sidebar(&self, x: f32) -> bool {
-        self.sidebar && self.items.len() > 1 && x <= self.sidebar_width.value
+        self.sidebar && self.items.len() > 1 && x <= self.left + self.sidebar_width.value
     }
 
     /// Whether pictures dropped at `x` must come as files, saved first if

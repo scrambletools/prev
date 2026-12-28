@@ -249,6 +249,9 @@ pub struct PdfWindow {
     state: State,
     sidebar: Option<Sidebar>,
     sidebar_width: Width,
+    /// Where the left edge is in the window: not at zero on the right in
+    /// Split View.
+    left: f32,
     canvas_id: Id,
     search_id: Id,
     thumbnails_id: Id,
@@ -362,6 +365,7 @@ impl PdfWindow {
             state: State::Opening(handle),
             sidebar: None,
             sidebar_width: SIDEBAR_WIDTH,
+            left: 0.0,
             canvas_id: Id::unique(),
             search_id: Id::unique(),
             thumbnails_id: Id::unique(),
@@ -444,6 +448,28 @@ impl PdfWindow {
             State::Ready(viewer) => viewer.zoomed_center(),
             _ => None,
         }
+    }
+
+    /// How many pages into the document the view is, once it shows.
+    pub fn reading(&self) -> Option<f32> {
+        match &self.state {
+            State::Ready(viewer) if self.slideshow.is_none() => viewer.reading(),
+            _ => None,
+        }
+    }
+
+    /// Scrolls to `pages` pages into the document, along with one beside it.
+    pub fn read_at(&mut self, pages: f32) -> Task<Message> {
+        let State::Ready(viewer) = &mut self.state else {
+            return Task::none();
+        };
+        let task = viewer.read_at(pages);
+        self.viewer_task(task)
+    }
+
+    /// Where the document's left edge is in its window.
+    pub fn set_left(&mut self, left: f32) {
+        self.left = left;
     }
 
     /// Where the document is, to open it there next time.

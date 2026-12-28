@@ -32,6 +32,7 @@ pub(crate) mod assistant;
 mod keep;
 mod recognition;
 mod settings_view;
+mod split;
 mod tab_strip;
 mod tabs;
 mod tools;
@@ -51,6 +52,8 @@ fn app_id() -> String {
     }
 }
 
+/// The line over each side in Split View.
+const SIDE_LINE: f32 = 2.0;
 /// How long a notice shows before it goes away by itself.
 const NOTICE_TIME: std::time::Duration = std::time::Duration::from_secs(10);
 /// How many recent files the start window lists.
@@ -248,6 +251,8 @@ pub enum Message {
     CloseRequested(window::Id),
     /// The user pressed, moved or closed a tab.
     Tabs(window::Id, tab_strip::Gesture),
+    /// The left side of a split window takes this share of it.
+    SplitMoved(window::Id, f32),
     /// Open or close the menu at the end of a window's tabs.
     TabMenu(window::Id, bool),
     Resized(window::Id, Size),
@@ -731,11 +736,12 @@ impl Prev {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.update_inner(message);
+        let followed = self.follow();
         self.one_side_panel();
         self.hold_updates();
         #[cfg(target_os = "macos")]
         prev::menu_macos::name_close(self.focused_tab().is_some_and(|tab| self.has_company(tab)));
-        Task::batch([task, self.time_notices()])
+        Task::batch([task, followed, self.time_notices()])
     }
 
     /// Keeps Update and Restart from quitting prev while a window has markup that would be lost.
@@ -950,6 +956,10 @@ impl Prev {
             Message::OpenInTabsToggled(enabled) => {
                 self.settings.open_in_tabs = enabled;
                 self.save_settings();
+                Task::none()
+            }
+            Message::SplitMoved(id, share) => {
+                self.split_moved(id, share);
                 Task::none()
             }
             Message::Tabs(id, gesture) => self.tab_gesture(id, gesture),
@@ -1188,7 +1198,9 @@ impl Prev {
                 let Some(tab) = self.front(id) else {
                     return Task::none();
                 };
+                let left = keep::bounds(tab).map_or(0.0, |bounds| bounds.x);
                 if let Some(images) = self.images_mut(tab) {
+                    images.set_left(left);
                     images.pointer_at(point);
                 }
                 let Some(window) = self.windows.get(&id) else {
@@ -1197,7 +1209,8 @@ impl Prev {
                 let size = window.size;
                 let outside =
                     point.x < 0.0 || point.y < 0.0 || point.x > size.width || point.y > size.height;
-                if !outside {
+                // Over the other side is out of the document too.
+                if !outside && window.tab_at(point.x) == tab {
                     return Task::none();
                 }
                 self.with_pdf(tab, |pdf| pdf.drag_pages_out())
@@ -1277,8 +1290,11 @@ impl Prev {
                 prev::dnd::set_prefer_move(
                     modifiers.shift() || (cfg!(target_os = "macos") && modifiers.logo()),
                 );
-                if let Some(tab) = self.front(id).and_then(|tab| self.tabs.get_mut(&tab)) {
-                    tab.set_modifiers(modifiers);
+                let shown = self.windows.get(&id).map(tabs::Window::shown);
+                for tab in shown.into_iter().flatten() {
+                    if let Some(tab) = self.tabs.get_mut(&tab) {
+                        tab.set_modifiers(modifiers);
+                    }
                 }
                 Task::none()
             }
@@ -1540,21 +1556,23 @@ impl Prev {
         else {
             return Task::none();
         };
-        let Some(tab) = self.tabs.get_mut(&window.front) else {
-            return Task::none();
-        };
         match event {
             DragEvent::Entered { accepted, x, y, .. } => {
-                window.drag_hover = accepted;
-                tab.drag_over(accepted.then_some((x as f32, y as f32)));
+                window.drag_hover = accepted.then(|| window.tab_at(x as f32));
+                if accepted {
+                    self.drag_over(id, x as f32, y as f32);
+                }
             }
             DragEvent::Left { .. } => {
-                window.drag_hover = false;
-                tab.drag_over(None);
+                if let Some(tab) = window.drag_hover.take()
+                    && let Some(tab) = self.tabs.get_mut(&tab)
+                {
+                    tab.drag_over(None);
+                }
             }
             DragEvent::Moved { x, y, .. } => {
-                if window.drag_hover {
-                    tab.drag_over(Some((x as f32, y as f32)));
+                if window.drag_hover.is_some() {
+                    self.drag_over(id, x as f32, y as f32);
                 }
             }
             DragEvent::Dropped {
@@ -1565,8 +1583,13 @@ impl Prev {
                 action,
                 ..
             } => {
-                window.drag_hover = false;
+                window.drag_hover = None;
                 let (x, y) = (x as f32, y as f32);
+                let over = window.tab_at(x);
+                let Some(tab) = self.tabs.get_mut(&over) else {
+                    return Task::none();
+                };
+                tab.set_left(keep::bounds(over).map_or(0.0, |bounds| bounds.x));
                 let to_panel = self.control || prev::dnd::control_held();
                 // Pictures joining an image window's images need files.
                 let as_file = matches!(
@@ -1599,6 +1622,24 @@ impl Prev {
         Task::none()
     }
 
+    /// Something is dragged over window `id` at `x`, `y`.
+    fn drag_over(&mut self, id: window::Id, x: f32, y: f32) {
+        let Some(window) = self.windows.get_mut(&id) else {
+            return;
+        };
+        let over = window.tab_at(x);
+        let before = window.drag_hover.replace(over);
+        if let Some(before) = before.filter(|before| *before != over)
+            && let Some(tab) = self.tabs.get_mut(&before)
+        {
+            tab.drag_over(None);
+        }
+        if let Some(tab) = self.tabs.get_mut(&over) {
+            tab.set_left(keep::bounds(over).map_or(0.0, |bounds| bounds.x));
+            tab.drag_over(Some((x, y)));
+        }
+    }
+
     /// Hands a drop to the window it landed on, opening files it leaves.
     fn drop_in(
         &mut self,
@@ -1609,7 +1650,7 @@ impl Prev {
         dropped: prev::drag::Dropped,
         to_panel: bool,
     ) -> Task<Message> {
-        let Some(id) = self.front(window) else {
+        let Some(id) = self.tab_at(window, x) else {
             return Task::none();
         };
         // Files let go over the tabs become tabs.
@@ -1713,6 +1754,12 @@ impl Prev {
             Action::PreviousTab => self.step_tab(id, -1),
             Action::MoveTab => self.tear_off(id),
             Action::MergeWindows => self.merge_windows(id),
+            Action::SplitView => self.toggle_split(id),
+            Action::OtherSide => self.other_side(id),
+            Action::LinkScrolling => {
+                self.toggle_link_scrolling();
+                Task::none()
+            }
             Action::Quit => {
                 // Windows with markup that would be lost ask first.
                 let asking = self.asking_to_close(|_| true);
@@ -1933,7 +1980,17 @@ impl Prev {
         let Some(tab) = self.tabs.get(&front) else {
             return text("").into();
         };
-        let content = keep::keep(front, self.tab_view(front));
+        // A slideshow has the whole window.
+        let content = match window.split.as_ref().filter(|_| !tab.in_slideshow()) {
+            Some(split) => {
+                let [left, right] = split.panes.map(|pane| self.pane_view(id, window, pane));
+                ui::resize::split(left, right, split.share, move |share| {
+                    Message::SplitMoved(id, share)
+                })
+                .into()
+            }
+            None => self.pane_view(id, window, front),
+        };
         let body: Element<'_, Message> = match self.strip_view(id) {
             Some(strip) => iced::widget::column![strip, content].into(),
             None => content,
@@ -1942,15 +1999,6 @@ impl Prev {
         // shown, so opening one keeps the state underneath, such as the
         // scroll position.
         let full = || Element::from(space().width(Fill).height(Fill));
-        let notice = match &tab.notice {
-            Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(front)),
-            None => full(),
-        };
-        let drop = if window.drag_hover {
-            drop_highlight()
-        } else {
-            full()
-        };
         let settings = if window.settings_open {
             self.settings_dialog(id)
         } else {
@@ -1973,8 +2021,58 @@ impl Prev {
         } else {
             body
         };
+        // The question of the tab in front goes over the whole window.
         let prompt = self.agent_prompt(front).unwrap_or_else(full);
-        ui::smooth::smooth(stack![body, notice, drop, settings, prompt])
+        ui::smooth::smooth(stack![body, settings, prompt])
+    }
+
+    /// What tab `id` of `window` shows, whether it has the window to itself
+    /// or a side of it, with its notices.
+    fn pane_view<'a>(
+        &'a self,
+        id: window::Id,
+        window: &'a Window,
+        pane: TabId,
+    ) -> Element<'a, Message> {
+        let full = || Element::from(space().width(Fill).height(Fill));
+        let in_front = pane == window.front;
+        let content = if in_front {
+            keep::keep(pane, self.tab_view(pane))
+        } else {
+            let show = Message::Tabs(id, tab_strip::Gesture::Show(pane));
+            keep::keep_beside(pane, self.tab_view(pane), show)
+        };
+        let notice = match self.tabs.get(&pane).and_then(|tab| tab.notice.as_ref()) {
+            Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(pane)),
+            None => full(),
+        };
+        let drop = if window.drag_hover == Some(pane) {
+            drop_highlight()
+        } else {
+            full()
+        };
+        let layers = stack![content, notice, drop];
+        if window.split.is_none() || self.tabs.get(&window.front).is_some_and(Tab::in_slideshow) {
+            return layers.into();
+        }
+        // The other side's question waits there. A line over the side in
+        // front tells it from the other.
+        let prompt = (!in_front)
+            .then(|| self.agent_prompt(pane))
+            .flatten()
+            .unwrap_or_else(full);
+        let line = container(space())
+            .width(Fill)
+            .height(SIDE_LINE)
+            .style(move |theme| {
+                let scheme = ui::Scheme::of(theme);
+                container::Style::from(if in_front {
+                    scheme.primary
+                } else {
+                    scheme.outline_variant
+                })
+            });
+        iced::widget::column![line, layers.push(prompt)].into()
     }
 
     /// Motion is on only when both the settings and the system allow it.

@@ -52,6 +52,9 @@ pub enum Action {
     PreviousTab,
     MoveTab,
     MergeWindows,
+    SplitView,
+    OtherSide,
+    LinkScrolling,
 }
 
 #[derive(Clone, Copy)]
@@ -142,6 +145,8 @@ const TABLE: &[(u8, Chord, Action)] = &[
     (CTRL, Chord::Named(Named::PageDown), Action::NextTab),
     (PREVIOUS_TAB.0, PREVIOUS_TAB.1, Action::PreviousTab),
     (CTRL, Chord::Named(Named::PageUp), Action::PreviousTab),
+    (CTRL, Chord::Character("\\"), Action::SplitView),
+    (NONE, Chord::Named(Named::F6), Action::OtherSide),
 ];
 
 /// Each action's name in the `[keys]` table of the settings file. Escape
@@ -192,6 +197,9 @@ pub const NAMES: &[(Action, &str)] = &[
     (Action::PreviousTab, "previous-tab"),
     (Action::MoveTab, "move-tab-to-window"),
     (Action::MergeWindows, "merge-windows"),
+    (Action::SplitView, "split-view"),
+    (Action::OtherSide, "other-side"),
+    (Action::LinkScrolling, "link-scrolling"),
 ];
 
 /// The settings file's name for this system's own table in `[keys]`.

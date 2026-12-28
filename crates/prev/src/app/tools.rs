@@ -699,7 +699,7 @@ impl Prev {
                     if window.has_strip() {
                         let others: Vec<u64> = window.tabs.iter().copied().map(number).collect();
                         listed["tabs_with"] = json!(others);
-                        listed["shown"] = json!(window.front == *id);
+                        listed["shown"] = json!(window.shown().contains(id));
                     }
                 }
                 listed

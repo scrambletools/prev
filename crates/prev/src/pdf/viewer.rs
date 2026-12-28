@@ -21,6 +21,7 @@ use prev_pdf::worker::{Edited, PageMarkup, PageMatches, Restructured};
 pub mod editing;
 mod erasing;
 pub mod pages;
+mod reading;
 pub mod recognizing;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};

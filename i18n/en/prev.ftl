@@ -419,6 +419,12 @@ tab-to-window = Move Tab to New Window
 tab-merge-windows = Merge All Windows
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Tab options
+# Two documents beside each other in a window.
+split-view = Split View
+# The two documents of a split window scroll together.
+split-link-scrolling = Link Scrolling
+# Goes to the document on the other side of a split window.
+split-other-side = Go to Other Side
 app-recent = Recent files
 app-recent-clear = Clear
 # A window title in a development build; $title is the usual title.

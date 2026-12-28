@@ -63,6 +63,8 @@ pub enum Kind {
 #[derive(Debug, Clone)]
 pub enum Message {
     Loaded(Result<String, String>),
+    /// The document is scrolled this far down, from 0 to 1.
+    Scrolled(f32),
     FileChanged,
     LinkClicked(String),
     ImageLoaded(String, Option<Picture>),
@@ -399,6 +401,8 @@ pub struct MarkdownWindow {
     window_buttons: bool,
     pointer_inside: bool,
     scroll_id: Id,
+    /// How far down the document is scrolled, from 0 to 1.
+    scrolled: f32,
     search_id: Id,
     /// The format bar's field for a link address.
     link_id: Id,
@@ -643,6 +647,28 @@ impl MarkdownWindow {
         }
     }
 
+    /// Whether the document can scroll along with another: a text file is
+    /// in an editor, which scrolls by itself.
+    pub fn scrolls(&self) -> bool {
+        self.kind == Kind::Markdown && self.error.is_none()
+    }
+
+    /// How far down the document is scrolled, from 0 to 1.
+    pub fn reading(&self) -> Option<f32> {
+        Some(self.scrolled)
+    }
+
+    /// Scrolls to `part` of the document, along with one beside it.
+    pub fn read_at(&mut self, part: f32) -> Task<Message> {
+        operation::snap_to(
+            self.scroll_id.clone(),
+            scrollable::RelativeOffset {
+                x: 0.0,
+                y: part.clamp(0.0, 1.0),
+            },
+        )
+    }
+
     /// Shows the full screen button as the window is.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
@@ -705,6 +731,7 @@ impl MarkdownWindow {
             window_buttons: true,
             pointer_inside: true,
             scroll_id: Id::unique(),
+            scrolled: 0.0,
             search_id: Id::unique(),
             link_id: Id::unique(),
             export: None,
@@ -880,6 +907,10 @@ impl MarkdownWindow {
                 } else {
                     Task::none()
                 }
+            }
+            Message::Scrolled(part) => {
+                self.scrolled = part;
+                Task::none()
             }
             Message::PressOutside => self.stop_inline(),
             Message::Inline(session, edit) => {
@@ -3423,6 +3454,11 @@ impl MarkdownWindow {
         container(
             component::scroll(page)
                 .id(self.scroll_id.clone())
+                .on_scroll(|viewport| {
+                    let part = viewport.relative_offset().y;
+                    // Nothing to scroll divides by nothing.
+                    Message::Scrolled(if part.is_finite() { part } else { 0.0 })
+                })
                 .width(Fill)
                 .height(Fill),
         )

@@ -41,6 +41,8 @@ pub struct Settings {
     /// Open files in tabs of the window in use rather than in windows of
     /// their own.
     pub open_in_tabs: bool,
+    /// Scroll the two documents of a split window together.
+    pub link_scrolling: bool,
     /// Corner radius of dialogs and floating toolbars, 0 to 32 pixels.
     pub corner_radius: f32,
     /// How see-through floating toolbars are, in percent, 0 to 90.
@@ -115,6 +117,7 @@ impl Default for Settings {
             accent_color: None,
             auto_hide_toolbar: false,
             open_in_tabs: false,
+            link_scrolling: true,
             corner_radius: DEFAULT_CORNER_RADIUS,
             overlay_transparency: 25.0,
             animations: false,

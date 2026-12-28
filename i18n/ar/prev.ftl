@@ -446,6 +446,12 @@ tab-to-window = نقل علامة التبويب إلى نافذة جديدة
 tab-merge-windows = دمج كل النوافذ
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = خيارات علامات التبويب
+# Two documents beside each other in a window.
+split-view = عرض مقسوم
+# The two documents of a split window scroll together.
+split-link-scrolling = ربط التمرير
+# Goes to the document on the other side of a split window.
+split-other-side = الانتقال إلى الجانب الآخر
 app-recent = الملفات الأخيرة
 app-recent-clear = مسح
 # A window title in a development build; $title is the usual title.

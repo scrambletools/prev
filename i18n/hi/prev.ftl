@@ -418,6 +418,12 @@ tab-to-window = टैब को नई विंडो में ले जा�
 tab-merge-windows = सभी विंडो मिलाएँ
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = टैब के विकल्प
+# Two documents beside each other in a window.
+split-view = विभाजित दृश्य
+# The two documents of a split window scroll together.
+split-link-scrolling = स्क्रॉल जोड़ें
+# Goes to the document on the other side of a split window.
+split-other-side = दूसरी तरफ़ जाएँ
 app-recent = हाल की फ़ाइलें
 app-recent-clear = साफ़ करें
 # A window title in a development build; $title is the usual title.

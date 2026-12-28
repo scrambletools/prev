@@ -410,6 +410,12 @@ tab-to-window = Sekmeyi Yeni Pencereye Taşı
 tab-merge-windows = Tüm Pencereleri Birleştir
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Sekme seçenekleri
+# Two documents beside each other in a window.
+split-view = Bölünmüş Görünüm
+# The two documents of a split window scroll together.
+split-link-scrolling = Kaydırmayı Bağla
+# Goes to the document on the other side of a split window.
+split-other-side = Diğer Tarafa Geç
 app-recent = Son dosyalar
 app-recent-clear = Temizle
 # A window title in a development build; $title is the usual title.

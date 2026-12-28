@@ -219,7 +219,9 @@ so dialogs such as Settings open inside the window that asked. The
 mouse wheel scrolls smoothly: a wrapper around each window turns wheel
 notches into short eased glides.
 
-A window shows one of its tabs, and each document, with its assistant and
+A window shows one of its tabs, or two in Split View (`app/split.rs`,
+which also keeps linked documents as far apart as they were), and each
+document, with its assistant and
 its questions, belongs to its tab (`app/tabs.rs`), so it can move to
 another window as it is. What a hidden tab's widgets remember, such as the
 scroll position, is set aside until it shows again (`app/keep.rs`).

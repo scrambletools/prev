@@ -410,6 +410,12 @@ tab-to-window = Déplacer l'onglet vers une nouvelle fenêtre
 tab-merge-windows = Fusionner toutes les fenêtres
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = Options des onglets
+# Two documents beside each other in a window.
+split-view = Vue partagée
+# The two documents of a split window scroll together.
+split-link-scrolling = Lier le défilement
+# Goes to the document on the other side of a split window.
+split-other-side = Aller à l'autre côté
 app-recent = Fichiers récents
 app-recent-clear = Effacer
 # A window title in a development build; $title is the usual title.

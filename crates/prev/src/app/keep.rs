@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
+use iced::advanced::widget::operation::Scrollable;
+use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, overlay};
 use iced::keyboard::{self, Modifiers};
 use iced::mouse::{self, Cursor};
@@ -21,6 +22,10 @@ thread_local! {
     static HIDDEN: RefCell<BTreeMap<TabId, Option<Tree>>> = const { RefCell::new(BTreeMap::new()) };
     /// The modifier keys held, as the tabs that showed last heard.
     static HELD: Cell<Modifiers> = const { Cell::new(Modifiers::empty()) };
+    /// Where in its window each tab was last drawn.
+    static BOUNDS: RefCell<BTreeMap<TabId, Rectangle>> = const { RefCell::new(BTreeMap::new()) };
+    /// The tab the user last scrolled, pressed or typed in.
+    static LEADER: Cell<Option<TabId>> = const { Cell::new(None) };
 }
 
 /// Keeps the state of `tab`'s widgets from now on, until it is closed.
@@ -32,6 +37,22 @@ pub(super) fn opened(tab: TabId) {
 pub(super) fn closed(tab: TabId) {
     let gone = HIDDEN.with_borrow_mut(|hidden| hidden.remove(&tab));
     drop(gone);
+    BOUNDS.with_borrow_mut(|bounds| bounds.remove(&tab));
+}
+
+/// Where in its window `tab` is, while it shows.
+pub(super) fn bounds(tab: TabId) -> Option<Rectangle> {
+    BOUNDS.with_borrow(|bounds| bounds.get(&tab).copied())
+}
+
+/// The tab the user is scrolling, of those side by side.
+pub(super) fn leader() -> Option<TabId> {
+    LEADER.get()
+}
+
+/// Has the tabs beside `tab` scroll with it from now on, if linked.
+pub(super) fn lead(tab: TabId) {
+    LEADER.set(Some(tab));
 }
 
 fn hide(tab: TabId, state: Tree) {
@@ -62,6 +83,9 @@ fn switches(event: &Event) -> bool {
 struct Keep<'a, Message> {
     tab: TabId,
     content: Element<'a, Message>,
+    /// For a tab beside the one in front: what a press in it asks for. Keys
+    /// go to the one in front.
+    behind: Option<Message>,
 }
 
 /// `content`, which `tab` shows.
@@ -72,7 +96,57 @@ pub(super) fn keep<'a, Message: 'a>(
     Element::new(Keep {
         tab,
         content: content.into(),
+        behind: None,
     })
+}
+
+/// `content`, which `tab` shows beside the tab in front. A press in it
+/// sends `on_press`, which brings it to the front.
+pub(super) fn keep_beside<'a, Message: 'a>(
+    tab: TabId,
+    content: impl Into<Element<'a, Message>>,
+    on_press: Message,
+) -> Element<'a, Message> {
+    Element::new(Keep {
+        tab,
+        content: content.into(),
+        behind: Some(on_press),
+    })
+}
+
+/// Runs an operation on a tab beside the one in front, whose fields are
+/// not among those Tab goes through.
+struct Beside<'a>(&'a mut dyn Operation);
+
+impl Operation for Beside<'_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        self.0
+            .traverse(&mut |operation| operate(&mut Beside(operation)));
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        self.0.container(id, bounds);
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: Vector,
+        state: &mut dyn Scrollable,
+    ) {
+        self.0
+            .scrollable(id, bounds, content_bounds, translation, state);
+    }
+
+    fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &str) {
+        self.0.text(id, bounds, text);
+    }
+
+    fn custom(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        self.0.custom(id, bounds, state);
+    }
 }
 
 struct State {
@@ -147,6 +221,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Keep<'_, Message> {
         limits: &layout::Limits,
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<State>();
+        // The tab moved within its window, as when it is split: its state
+        // was set aside only once this place for it was made.
+        if let Some(mut kept) = show(self.tab) {
+            kept.diff(&self.content);
+            state.content = Some(kept);
+            state.back = true;
+        }
         self.content
             .as_widget_mut()
             .layout(state.content(), renderer, limits)
@@ -160,6 +241,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Keep<'_, Message> {
         operation: &mut dyn Operation,
     ) {
         let state = tree.state.downcast_mut::<State>();
+        let mut beside;
+        let operation: &mut dyn Operation = if self.behind.is_some() {
+            beside = Beside(operation);
+            &mut beside
+        } else {
+            operation
+        };
         self.content
             .as_widget_mut()
             .operate(state.content(), layout, renderer, operation);
@@ -198,6 +286,27 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Keep<'_, Message> {
         // An editor would indent with Ctrl+Tab, which goes between tabs.
         if switches(event) {
             return;
+        }
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(_))
+            | Event::Touch(iced::touch::Event::FingerPressed { .. })
+                if cursor.is_over(layout.bounds()) =>
+            {
+                lead(self.tab);
+                if let Some(message) = self.behind.take() {
+                    shell.publish(message);
+                }
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) if cursor.is_over(layout.bounds()) => {
+                lead(self.tab);
+            }
+            Event::Keyboard(keyboard::Event::KeyPressed { .. }) | Event::InputMethod(_)
+                if self.behind.is_some() =>
+            {
+                return;
+            }
+            Event::Keyboard(keyboard::Event::KeyPressed { .. }) => lead(self.tab),
+            _ => {}
         }
         self.content.as_widget_mut().update(
             state.content(),
@@ -240,6 +349,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Keep<'_, Message> {
         cursor: Cursor,
         viewport: &Rectangle,
     ) {
+        BOUNDS.with_borrow_mut(|bounds| bounds.insert(self.tab, layout.bounds()));
         let state = tree.state.downcast_ref::<State>();
         if let Some(tree) = &state.content {
             self.content

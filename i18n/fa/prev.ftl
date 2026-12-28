@@ -410,6 +410,12 @@ tab-to-window = انتقال زبانه به پنجرهٔ جدید
 tab-merge-windows = ادغام همهٔ پنجره‌ها
 # The tooltip of the button for the menu beside the tabs.
 tab-menu = گزینه‌های زبانه
+# Two documents beside each other in a window.
+split-view = نمای دوبخشی
+# The two documents of a split window scroll together.
+split-link-scrolling = پیوند پیمایش
+# Goes to the document on the other side of a split window.
+split-other-side = رفتن به سمت دیگر
 app-recent = پرونده‌های اخیر
 app-recent-clear = پاک کردن
 # A window title in a development build; $title is the usual title.

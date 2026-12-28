@@ -13,6 +13,12 @@ All notable changes to prev. Versions follow
   brings every window into one. Files still open in windows of their own
   unless you turn on "Open files in tabs" in Settings, Appearance, or the
   window already has tabs.
+- Split View: Ctrl+\ shows two tabs side by side, and a drag of the line
+  between them makes room for one. Two PDFs, or two Markdown documents,
+  scroll together, so versions of a document can be compared: PDFs page
+  for page, whatever their zoom. The link button beside the tabs lets
+  them scroll apart, and links them again where they are. F6 goes to the
+  other side.
 - Text recognition in scanned PDFs: turn on "Recognize text in scans" in
   Settings, General, and pages without text can be searched, selected,
   copied and highlighted like any other. prev reads them on your
@@ -91,8 +97,8 @@ All notable changes to prev. Versions follow
 [AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
 scrolling and recent files changes. The form, photo and saving fixes
 follow ones they made in [Cove](https://github.com/AOE-234/cove), and
-the erasers and page colors are adapted from Cove's. The idea for tabs is
-Cove's too.
+the erasers and page colors are adapted from Cove's. The idea for tabs
+and Split View is Cove's too.
 
 ## [2.5.0] - 2026-12-14
 
