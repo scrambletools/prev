@@ -477,6 +477,14 @@ mod tests {
 
     #[test]
     fn long_names_keep_their_ending() {
+        // The font prev draws in, as wide on every system.
+        let mut fonts = iced::advanced::graphics::text::font_system()
+            .write()
+            .expect("the fonts");
+        for font in ui::font::files() {
+            fonts.load_font(font);
+        }
+        drop(fonts);
         let name = "Quarterly report for the northern region 2026-Q3.pdf";
         assert_eq!(shortened(name, 2000.0), name);
         let short = shortened(name, 120.0);
