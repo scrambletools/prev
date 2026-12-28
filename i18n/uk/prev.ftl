@@ -27,6 +27,8 @@ settings-title = Параметри
 settings-appearance = Оформлення
 settings-colors = Кольори
 settings-windows = Вікна
+settings-open-in-tabs = Відкривати файли у вкладках
+settings-open-in-tabs-note = У вікні, яким ви користуєтеся, а не в окремих. { $shortcut } у будь-якому разі відкриває нову вкладку.
 settings-default-app = Застосунок за замовчуванням
 settings-default-app-label = Відкривати файли в prev
 settings-default-app-note = Зробити prev застосунком, що відкриває PDF, зображення, рисунки SVG і файли Markdown.
@@ -418,6 +420,15 @@ pages-export-stopped = експорт перервано
 # Under the app name in a window with no file open.
 app-start-hint = Відкрийте або перетягніть сюди документ PDF, зображення, малюнок SVG чи файл Markdown.
 app-start-open = Відкрити…
+tab-new = Нова вкладка
+tab-close = Закрити вкладку
+tab-next = Наступна вкладка
+tab-previous = Попередня вкладка
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Перемістити вкладку в нове вікно
+tab-merge-windows = Об'єднати всі вікна
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Параметри вкладок
 app-recent = Недавні файли
 app-recent-clear = Очистити
 # A window title in a development build; $title is the usual title.

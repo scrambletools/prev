@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use iced::Task;
 use iced::futures::channel::oneshot;
-use iced::window;
 use prev::control::{Error, code};
 use prev::image::editor::spawn;
 use prev::image::window::{ImageWindow, Pixels};
@@ -24,7 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Answer, Kind, Nothing, On, Output, Tool, number, reply, tool};
-use crate::app::{Content, Message, Prev};
+use crate::app::{Content, Message, Prev, TabId};
 
 /// The widest picture of a page or an image a tool makes.
 const MAX_SIDE: u32 = 4096;
@@ -201,7 +200,7 @@ pub(super) enum Shows {
     Markdown,
 }
 
-pub(super) fn shows(app: &Prev, id: window::Id) -> Shows {
+pub(super) fn shows(app: &Prev, id: TabId) -> Shows {
     match app.shown(Some(number(id))) {
         Ok((_, Shown::Pdf(_))) => Shows::Pdf,
         Ok((_, Shown::Image(_))) => Shows::Image,
@@ -217,7 +216,7 @@ const SUMMARY_TEXT: usize = 500;
 /// Facts about window `id` that stay put while a chat goes on: a PDF's
 /// pages and the top of its outline, an image's size, a Markdown file's
 /// length.
-pub(super) fn summary(app: &Prev, id: window::Id) -> Option<String> {
+pub(super) fn summary(app: &Prev, id: TabId) -> Option<String> {
     let (_, shown) = app.shown(Some(number(id))).ok()?;
     match shown {
         Shown::Start => None,
@@ -271,7 +270,7 @@ pub(super) fn summary(app: &Prev, id: window::Id) -> Option<String> {
 
 /// What the user sees in window `id` now: a PDF's page in view and any
 /// text they selected, an image's place among the window's images.
-pub(super) fn view_note(app: &Prev, id: window::Id) -> Option<String> {
+pub(super) fn view_note(app: &Prev, id: TabId) -> Option<String> {
     let (_, shown) = app.shown(Some(number(id))).ok()?;
     match shown {
         Shown::Pdf(viewer) => {
@@ -318,7 +317,7 @@ pub(super) fn failed(message: impl std::fmt::Display) -> Error {
 }
 
 /// The error for a tool that does not apply to what window `window` shows.
-fn not_for(window: window::Id, shows: &str, tool: &str) -> Error {
+fn not_for(window: TabId, shows: &str, tool: &str) -> Error {
     invalid(format!(
         "Window {} shows {shows}; {tool} does not apply to it.",
         number(window)
@@ -327,9 +326,9 @@ fn not_for(window: window::Id, shows: &str, tool: &str) -> Error {
 
 impl Prev {
     /// What window `window` shows, or the window in front.
-    pub(super) fn shown(&self, window: Option<u64>) -> Result<(window::Id, Shown<'_>), Error> {
+    pub(super) fn shown(&self, window: Option<u64>) -> Result<(TabId, Shown<'_>), Error> {
         let id = self.tool_window(window)?;
-        let shown = match &self.windows[&id].content {
+        let shown = match &self.tabs[&id].content {
             Content::Start => Shown::Start,
             Content::Document(document) => {
                 if let Some(pdf) = &document.pdf {
@@ -364,8 +363,8 @@ impl Prev {
     }
 
     /// The path of the file window `id` shows.
-    pub(super) fn shown_path(&self, id: window::Id) -> Option<PathBuf> {
-        match &self.windows.get(&id)?.content {
+    pub(super) fn shown_path(&self, id: TabId) -> Option<PathBuf> {
+        match &self.tabs.get(&id)?.content {
             Content::Document(document) => Some(document.images.as_ref().map_or_else(
                 || document.path.clone(),
                 |images| images.current_path().into(),
@@ -461,7 +460,7 @@ fn open_file(app: &mut Prev, input: OpenFile, answer: &Answer) -> Task<Message> 
     }
     let path = prev_store::paths::canonical(&path);
     let task = app.open_paths(vec![path.clone()]);
-    let result = match app.window_showing(&path) {
+    let result = match app.tab_showing(&path) {
         Some(id) => Ok(Output::Json(json!({
             "window": number(id),
             "file": path.display().to_string(),
@@ -744,7 +743,7 @@ fn current_view(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
     let mut view = json!({
         "window": number(id),
         "file": app.shown_path(id).map(|path| path.display().to_string()),
-        "focused": app.focused == Some(id),
+        "focused": app.has_focus(id),
     });
     match shown {
         Shown::Pdf(viewer) => {

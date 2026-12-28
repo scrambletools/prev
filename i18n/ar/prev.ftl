@@ -27,6 +27,8 @@ settings-title = الإعدادات
 settings-appearance = المظهر
 settings-colors = الألوان
 settings-windows = النوافذ
+settings-open-in-tabs = فتح الملفات في علامات تبويب
+settings-open-in-tabs-note = في النافذة التي تستخدمها، بدلًا من نوافذ خاصة بها. يفتح { $shortcut } علامة تبويب جديدة في الحالتين.
 settings-default-app = التطبيق الافتراضي
 settings-default-app-label = فتح الملفات باستخدام prev
 settings-default-app-note = اجعل prev التطبيق الذي يفتح ملفات PDF والصور ورسومات SVG وملفات Markdown.
@@ -431,6 +433,15 @@ pages-export-stopped = توقف التصدير
 # Under the app name in a window with no file open.
 app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
 app-start-open = فتح…
+tab-new = علامة تبويب جديدة
+tab-close = إغلاق علامة التبويب
+tab-next = علامة التبويب التالية
+tab-previous = علامة التبويب السابقة
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = نقل علامة التبويب إلى نافذة جديدة
+tab-merge-windows = دمج كل النوافذ
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = خيارات علامات التبويب
 app-recent = الملفات الأخيرة
 app-recent-clear = مسح
 # A window title in a development build; $title is the usual title.

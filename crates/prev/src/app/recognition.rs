@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use iced::futures::channel::mpsc;
 use iced::widget::{progress_bar, space};
-use iced::{Center, Element, Fill, Task, window};
+use iced::{Center, Element, Fill, Task};
 use prev::i18n::Describe;
 use prev::info::human_size;
 use prev::recognition::{self, DownloadError, LANGUAGES, Language, Languages};
@@ -14,7 +14,7 @@ use prev::ui::{self, Icon, Type, component, style};
 use prev::{column, row};
 use prev_pdf::worker::Ticket;
 
-use super::{Message, Prev};
+use super::{Message, Prev, TabId};
 
 #[derive(Debug, Clone)]
 pub enum RecognitionMessage {
@@ -246,7 +246,7 @@ impl Prev {
             on.then_some(Languages { folder, names })
         });
         recognition::set_languages(languages);
-        let windows: Vec<window::Id> = self.windows.keys().copied().collect();
+        let windows: Vec<TabId> = self.tabs.keys().copied().collect();
         Task::batch(
             windows
                 .into_iter()

@@ -27,6 +27,8 @@ settings-title = 設定
 settings-appearance = 外観
 settings-colors = カラー
 settings-windows = ウインドウ
+settings-open-in-tabs = ファイルをタブで開く
+settings-open-in-tabs-note = 個別のウインドウではなく、使用中のウインドウで開きます。{ $shortcut }はどちらの場合も新しいタブを開きます。
 settings-default-app = デフォルトのアプリ
 settings-default-app-label = prevでファイルを開く
 settings-default-app-note = PDF、画像、SVG図形、Markdownファイルをprevで開くようにします。
@@ -368,6 +370,15 @@ pages-export-stopped = 書き出しが中断されました
 # Under the app name in a window with no file open.
 app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
 app-start-open = 開く…
+tab-new = 新規タブ
+tab-close = タブを閉じる
+tab-next = 次のタブ
+tab-previous = 前のタブ
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = タブを新規ウインドウに移動
+tab-merge-windows = すべてのウインドウを結合
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = タブのオプション
 app-recent = 最近使ったファイル
 app-recent-clear = 消去
 # A window title in a development build; $title is the usual title.

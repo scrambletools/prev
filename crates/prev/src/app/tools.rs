@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use prev::image::window as image_window;
 
-use super::{Content, Message, Prev};
+use super::{Content, Message, Prev, TabId};
 
 /// What a tool does, which decides whether prev asks first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,7 +206,14 @@ impl Tool {
             );
             return Task::batch([opening, wait]);
         }
-        (self.run)(app, arguments, answer)
+        // What a tool shows must be in view: its tab comes to the front.
+        let shown = match self.kind {
+            Kind::View if self.name != "close_window" => app
+                .tool_window(arguments["window"].as_u64())
+                .map_or_else(|_| Task::none(), |id| app.show(id)),
+            _ => Task::none(),
+        };
+        Task::batch([shown, (self.run)(app, arguments, answer)])
     }
 }
 
@@ -345,7 +352,9 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
             Kind::Read,
             "Lists prev's open windows: each one's number, title, kind (pdf, image, svg, \
              markdown, or start for a window with no file), file path, size in logical pixels, \
-             and whether it is the one in front. Other tools take the number as `window`.",
+             and whether it is the one in front. Windows can share a frame as tabs: \
+             tabs_with then lists the numbers in it, and shown says whether this one is the \
+             tab in front. Other tools take the number as `window`.",
             |app, _: Nothing, answer| {
                 answer.send(Ok(Output::Json(json!({ "windows": app.window_list() }))));
                 Task::none()
@@ -364,7 +373,7 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
                          window for the user instead.",
                         number(id)
                     ))));
-                    bring_forward(id)
+                    app.bring_forward(id)
                 }
                 Err(error) => {
                     answer.send(Err(error));
@@ -443,9 +452,9 @@ pub(super) fn specs(ask: &settings::AskBefore) -> Vec<prev_assist::ToolSpec> {
 /// The tools the assistant gets in window `id`: those that work on what
 /// it shows, so a model reads fewer tool definitions on every turn, and
 /// the window tools only when there are windows to choose between.
-pub(super) fn assistant_specs(app: &Prev, id: window::Id) -> Vec<prev_assist::ToolSpec> {
+pub(super) fn assistant_specs(app: &Prev, id: TabId) -> Vec<prev_assist::ToolSpec> {
     let shows = read::shows(app, id);
-    let several = app.windows.len() > 1;
+    let several = app.tabs.len() > 1;
     // Only printing asks the assistant first, so only its tool says so.
     let ask = settings::AskBefore {
         printing: app.settings.ask_before.printing,
@@ -524,13 +533,13 @@ fn fits(name: &str, shows: read::Shows, several: bool) -> bool {
 
 /// What window `id` is, for the assistant's instructions: facts that stay
 /// put while a chat goes on, so it need not ask for them first.
-pub(super) fn summary(app: &Prev, id: window::Id) -> Option<String> {
+pub(super) fn summary(app: &Prev, id: TabId) -> Option<String> {
     read::summary(app, id)
 }
 
 /// What the user sees in window `id` as they write, sent with each of
 /// their messages, as it changes while they read.
-pub(super) fn view_note(app: &Prev, id: window::Id) -> Option<String> {
+pub(super) fn view_note(app: &Prev, id: TabId) -> Option<String> {
     read::view_note(app, id)
 }
 
@@ -578,9 +587,10 @@ pub(super) fn bring_forward(id: window::Id) -> Task<Message> {
     }
 }
 
-/// The number agents know window `id` by.
-pub(super) fn number(id: window::Id) -> u64 {
-    id.to_string().parse().unwrap_or_default()
+/// The number agents know tab `id` by. To them each tab is a window, as a
+/// document's window was before it could share one.
+pub(super) fn number(id: TabId) -> u64 {
+    id.number()
 }
 
 impl Prev {
@@ -628,17 +638,10 @@ impl Prev {
 
     /// The window a tool acts on: the one numbered `window`, else the one
     /// in front.
-    pub(super) fn tool_window(&self, window: Option<u64>) -> Result<window::Id, Error> {
+    pub(super) fn tool_window(&self, window: Option<u64>) -> Result<TabId, Error> {
         let found = match window {
-            Some(wanted) => self
-                .windows
-                .keys()
-                .copied()
-                .find(|id| number(*id) == wanted),
-            None => self
-                .focused
-                .filter(|id| self.windows.contains_key(id))
-                .or_else(|| self.windows.keys().next().copied()),
+            Some(wanted) => self.tabs.keys().copied().find(|id| number(*id) == wanted),
+            None => self.focused_tab(),
         };
         found.ok_or_else(|| {
             Error::new(
@@ -652,10 +655,10 @@ impl Prev {
     }
 
     fn window_list(&self) -> Vec<Value> {
-        self.windows
+        self.tabs
             .iter()
-            .map(|(id, window)| {
-                let (kind, file) = match &window.content {
+            .map(|(id, tab)| {
+                let (kind, file) = match &tab.content {
                     Content::Start => ("start", None),
                     Content::Document(super::Document {
                         images: Some(images),
@@ -684,14 +687,22 @@ impl Prev {
                         (kind, Some(path.display().to_string()))
                     }
                 };
-                json!({
+                let mut listed = json!({
                     "window": number(*id),
                     "title": self.base_title(*id),
                     "kind": kind,
                     "file": file,
-                    "focused": self.focused == Some(*id),
-                    "size": [window.size.width.round(), window.size.height.round()],
-                })
+                    "focused": self.has_focus(*id),
+                });
+                if let Some(window) = self.windows.get(&tab.window) {
+                    listed["size"] = json!([window.size.width.round(), window.size.height.round()]);
+                    if window.has_strip() {
+                        let others: Vec<u64> = window.tabs.iter().copied().map(number).collect();
+                        listed["tabs_with"] = json!(others);
+                        listed["shown"] = json!(window.front == *id);
+                    }
+                }
+                listed
             })
             .collect()
     }

@@ -27,6 +27,8 @@ settings-title = 设置
 settings-appearance = 外观
 settings-colors = 颜色
 settings-windows = 窗口
+settings-open-in-tabs = 在标签页中打开文件
+settings-open-in-tabs-note = 在您正在使用的窗口中打开，而不是各用一个窗口。无论如何，{ $shortcut } 都会打开新标签页。
 settings-default-app = 默认应用
 settings-default-app-label = 用 prev 打开文件
 settings-default-app-note = 让 prev 成为打开 PDF、图像、SVG 图形和 Markdown 文件的应用。
@@ -368,6 +370,15 @@ pages-export-stopped = 导出已中断
 # Under the app name in a window with no file open.
 app-start-hint = 打开或拖入 PDF、图像、SVG 或 Markdown 文件。
 app-start-open = 打开…
+tab-new = 新建标签页
+tab-close = 关闭标签页
+tab-next = 下一个标签页
+tab-previous = 上一个标签页
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = 将标签页移到新窗口
+tab-merge-windows = 合并所有窗口
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = 标签页选项
 app-recent = 最近的文件
 app-recent-clear = 清除
 # A window title in a development build; $title is the usual title.

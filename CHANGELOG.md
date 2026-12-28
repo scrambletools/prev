@@ -7,6 +7,12 @@ All notable changes to prev. Versions follow
 
 ### Added
 
+- Tabs: Ctrl+T opens a new tab, and Ctrl+Tab goes to the next. Drag a tab
+  to move it along the strip or out into a window of its own, and drop
+  files on the strip to open them there. The menu at the end of the strip
+  brings every window into one. Files still open in windows of their own
+  unless you turn on "Open files in tabs" in Settings, Appearance, or the
+  window already has tabs.
 - Text recognition in scanned PDFs: turn on "Recognize text in scans" in
   Settings, General, and pages without text can be searched, selected,
   copied and highlighted like any other. prev reads them on your
@@ -81,7 +87,7 @@ All notable changes to prev. Versions follow
 [AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
 scrolling and recent files changes. The form, photo and saving fixes
 follow ones they made in [Cove](https://github.com/AOE-234/cove), and
-the erasers are adapted from Cove's.
+the erasers are adapted from Cove's. The idea for tabs is Cove's too.
 
 ## [2.5.0] - 2026-12-14
 

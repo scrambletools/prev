@@ -36,6 +36,8 @@ settings-title = 설정
 settings-appearance = 화면 모드
 settings-colors = 색상
 settings-windows = 창
+settings-open-in-tabs = 파일을 탭으로 열기
+settings-open-in-tabs-note = 별도의 창 대신 사용 중인 창에서 엽니다. { $shortcut }는 어느 경우든 새 탭을 엽니다.
 settings-default-app = 기본 앱
 settings-default-app-label = prev로 파일 열기
 settings-default-app-note = PDF, 이미지, SVG 그림, Markdown 파일을 prev로 열도록 합니다.
@@ -387,6 +389,15 @@ pages-export-stopped = 내보내기가 중단됨
 # Under the app name in a window with no file open.
 app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
 app-start-open = 열기…
+tab-new = 새 탭
+tab-close = 탭 닫기
+tab-next = 다음 탭
+tab-previous = 이전 탭
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = 탭을 새 창으로 이동
+tab-merge-windows = 모든 창 병합
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = 탭 옵션
 app-recent = 최근 파일
 app-recent-clear = 지우기
 # A window title in a development build; $title is the usual title.

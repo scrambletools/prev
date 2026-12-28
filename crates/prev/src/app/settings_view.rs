@@ -3,6 +3,7 @@
 
 use iced::widget::{container, mouse_area, opaque, space, toggler};
 use iced::{Center, Element, Fill, Length, Theme};
+use prev::shortcuts::{self, Action};
 use prev::ui::button::Kind;
 use prev::ui::component::Backdrop;
 use prev::ui::dir::row;
@@ -315,6 +316,15 @@ impl Prev {
                 self.editor_font_field(),
             ),
             component::section(prev::fl!("settings-windows")),
+            switch_row(
+                prev::fl!("settings-open-in-tabs"),
+                prev::fl!(
+                    "settings-open-in-tabs-note",
+                    shortcut = shortcuts::label(Action::NewTab).unwrap_or_default()
+                ),
+                self.settings.open_in_tabs,
+                Message::OpenInTabsToggled,
+            ),
             switch_row(
                 prev::fl!("settings-auto-hide"),
                 prev::fl!("settings-auto-hide-note"),

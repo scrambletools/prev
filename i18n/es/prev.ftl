@@ -27,6 +27,8 @@ settings-title = Ajustes
 settings-appearance = Apariencia
 settings-colors = Colores
 settings-windows = Ventanas
+settings-open-in-tabs = Abrir archivos en pestañas
+settings-open-in-tabs-note = En la ventana que estás usando, en lugar de ventanas propias. { $shortcut } abre una pestaña nueva en ambos casos.
 settings-default-app = App predeterminada
 settings-default-app-label = Abrir archivos con prev
 settings-default-app-note = Haz que prev sea la app que abre PDF, imágenes, dibujos SVG y archivos Markdown.
@@ -395,6 +397,15 @@ pages-export-stopped = la exportación se ha detenido
 # Under the app name in a window with no file open.
 app-start-hint = Abre o suelta un archivo PDF, de imagen, SVG o Markdown.
 app-start-open = Abrir…
+tab-new = Nueva pestaña
+tab-close = Cerrar pestaña
+tab-next = Pestaña siguiente
+tab-previous = Pestaña anterior
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Mover pestaña a una ventana nueva
+tab-merge-windows = Fusionar todas las ventanas
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Opciones de pestañas
 app-recent = Archivos recientes
 app-recent-clear = Borrar
 # A window title in a development build; $title is the usual title.

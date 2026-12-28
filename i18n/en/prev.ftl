@@ -27,6 +27,9 @@ settings-title = Settings
 settings-appearance = Appearance
 settings-colors = Colors
 settings-windows = Windows
+settings-open-in-tabs = Open files in tabs
+# $shortcut opens a new tab, such as Ctrl+T.
+settings-open-in-tabs-note = In the window you are using, instead of windows of their own. { $shortcut } opens a new tab either way.
 # The button that makes prev the system's default app. It changes the
 # system's setting, not prev's.
 settings-default-app = Default app
@@ -400,6 +403,16 @@ pages-export-stopped = exporting stopped
 # Under the app name in a window with no file open.
 app-start-hint = Open or drop a PDF, image, SVG or Markdown file.
 app-start-open = Open…
+# Tabs: several documents in one window, as in a web browser.
+tab-new = New Tab
+tab-close = Close Tab
+tab-next = Next Tab
+tab-previous = Previous Tab
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Move Tab to New Window
+tab-merge-windows = Merge All Windows
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Tab options
 app-recent = Recent files
 app-recent-clear = Clear
 # A window title in a development build; $title is the usual title.

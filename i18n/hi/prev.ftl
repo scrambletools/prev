@@ -35,6 +35,8 @@ settings-title = सेटिंग्स
 settings-appearance = दिखावट
 settings-colors = रंग
 settings-windows = विंडो
+settings-open-in-tabs = फ़ाइलें टैब में खोलें
+settings-open-in-tabs-note = अलग विंडो के बजाय उसी विंडो में जिसे आप इस्तेमाल कर रहे हैं। { $shortcut } दोनों स्थितियों में नया टैब खोलता है।
 settings-default-app = डिफ़ॉल्ट ऐप
 settings-default-app-label = फ़ाइलें prev से खोलें
 settings-default-app-note = prev को वह ऐप बनाएँ जो PDF, चित्र, SVG ड्रॉइंग और Markdown फ़ाइलें खोलता है।
@@ -403,6 +405,15 @@ pages-export-stopped = एक्सपोर्ट करना रुक गय
 # Under the app name in a window with no file open.
 app-start-hint = कोई PDF, छवि, SVG या Markdown फ़ाइल खोलें या यहाँ छोड़ें।
 app-start-open = खोलें…
+tab-new = नया टैब
+tab-close = टैब बंद करें
+tab-next = अगला टैब
+tab-previous = पिछला टैब
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = टैब को नई विंडो में ले जाएँ
+tab-merge-windows = सभी विंडो मिलाएँ
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = टैब के विकल्प
 app-recent = हाल की फ़ाइलें
 app-recent-clear = साफ़ करें
 # A window title in a development build; $title is the usual title.

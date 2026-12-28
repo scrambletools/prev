@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use iced::{Task, window};
+use iced::Task;
 use prev::control::Error;
 use prev::image::editor;
 use prev::pdf::export::{self as pdf_export, Format};
@@ -25,7 +25,7 @@ use serde_json::json;
 use super::markup::later_edits;
 use super::read::{Shown, answered, display, failed, invalid, off_thread};
 use super::{Answer, Kind, Nothing, On, Output, Tool, number, reply, tool};
-use crate::app::{Message, Prev};
+use crate::app::{Message, Prev, TabId};
 
 /// How wide a signature goes on a page when no width is given, in points.
 const SIGNATURE_WIDTH: f32 = 180.0;
@@ -275,7 +275,7 @@ impl Prev {
     /// apply_redactions counted the marks: they are applied now.
     pub(in crate::app) fn redact(
         &mut self,
-        id: window::Id,
+        id: TabId,
         answer: &Answer,
         marks: Result<usize, Error>,
     ) -> Task<Message> {
@@ -283,7 +283,7 @@ impl Prev {
             Ok(marks) => marks,
             Err(error) => return reply(answer, Err(error)),
         };
-        if !self.windows.contains_key(&id) {
+        if !self.tabs.contains_key(&id) {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
@@ -305,11 +305,7 @@ impl Prev {
     }
 
     /// An image window finished an export that an agent asked for.
-    pub(in crate::app) fn image_exported(
-        &mut self,
-        id: window::Id,
-        result: &Result<PathBuf, String>,
-    ) {
+    pub(in crate::app) fn image_exported(&mut self, id: TabId, result: &Result<PathBuf, String>) {
         let (answers, kept) = std::mem::take(&mut self.agents.exports)
             .into_iter()
             .partition(|(window, _)| *window == id);

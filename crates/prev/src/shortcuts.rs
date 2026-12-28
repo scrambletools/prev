@@ -47,6 +47,11 @@ pub enum Action {
     LastPage,
     Back,
     Forward,
+    NewTab,
+    NextTab,
+    PreviousTab,
+    MoveTab,
+    MergeWindows,
 }
 
 #[derive(Clone, Copy)]
@@ -70,6 +75,19 @@ const FORWARD: (u8, Chord) = if cfg!(target_os = "macos") {
     (CTRL, Chord::Character("]"))
 } else {
     (ALT, Chord::Named(Named::ArrowRight))
+};
+
+/// ⌘Tab goes through apps on macOS, whose own apps take ⇧⌘] for tabs. They
+/// take Ctrl+Tab too, which is no shortcut of the table's there.
+const NEXT_TAB: (u8, Chord) = if cfg!(target_os = "macos") {
+    (CTRL | SHIFT, Chord::Character("]"))
+} else {
+    (CTRL, Chord::Named(Named::Tab))
+};
+const PREVIOUS_TAB: (u8, Chord) = if cfg!(target_os = "macos") {
+    (CTRL | SHIFT, Chord::Character("["))
+} else {
+    (CTRL | SHIFT, Chord::Named(Named::Tab))
 };
 
 /// The default shortcuts: (modifiers, key, action); modifiers must match
@@ -119,6 +137,11 @@ const TABLE: &[(u8, Chord, Action)] = &[
     (NONE, Chord::Named(Named::End), Action::LastPage),
     (BACK.0, BACK.1, Action::Back),
     (FORWARD.0, FORWARD.1, Action::Forward),
+    (CTRL, Chord::Character("t"), Action::NewTab),
+    (NEXT_TAB.0, NEXT_TAB.1, Action::NextTab),
+    (CTRL, Chord::Named(Named::PageDown), Action::NextTab),
+    (PREVIOUS_TAB.0, PREVIOUS_TAB.1, Action::PreviousTab),
+    (CTRL, Chord::Named(Named::PageUp), Action::PreviousTab),
 ];
 
 /// Each action's name in the `[keys]` table of the settings file. Escape
@@ -164,6 +187,11 @@ pub const NAMES: &[(Action, &str)] = &[
     (Action::LastPage, "last-page"),
     (Action::Back, "back"),
     (Action::Forward, "forward"),
+    (Action::NewTab, "new-tab"),
+    (Action::NextTab, "next-tab"),
+    (Action::PreviousTab, "previous-tab"),
+    (Action::MoveTab, "move-tab-to-window"),
+    (Action::MergeWindows, "merge-windows"),
 ];
 
 /// The settings file's name for this system's own table in `[keys]`.

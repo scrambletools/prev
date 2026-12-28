@@ -188,7 +188,8 @@ through the tools alone, from an outside agent and from the panel.
   marking up), `show_panel` and `hide_panel` (sidebar and its tab,
   inspector, markup bar, image adjustments, search with a query),
   `set_window` (size, position, full screen), `focus_window`,
-  `close_window`.
+  `close_window`. Each tab counts as a window; `list_windows` tells which
+  share one, and a view tool brings its tab to the front.
 - **Mark up**: `highlight`, `add_note`,
   `add_text_box`, `add_shape`, `edit_annotation`, `delete_annotation`,
   `add_redaction`. Markup tools also work on an image's markup, in image

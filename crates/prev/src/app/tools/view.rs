@@ -16,7 +16,7 @@ use serde::Deserialize;
 
 use super::read::Shown;
 use super::{Answer, Kind, On, Output, Tool, number, reply, tool};
-use crate::app::{Message, Prev};
+use crate::app::{Message, Prev, TabId};
 
 /// How many outlines `point_at` has drawn, which tells each from the next.
 static POINTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -262,25 +262,25 @@ fn on_wayland() -> bool {
 }
 
 impl Prev {
-    fn send_pdf(&mut self, id: window::Id, message: PdfMessage) -> Task<Message> {
+    fn send_pdf(&mut self, id: TabId, message: PdfMessage) -> Task<Message> {
         self.update(Message::Pdf(id, pdf_window::Message::Viewer(message)))
     }
 
-    fn send_pdf_window(&mut self, id: window::Id, message: pdf_window::Message) -> Task<Message> {
+    fn send_pdf_window(&mut self, id: TabId, message: pdf_window::Message) -> Task<Message> {
         self.update(Message::Pdf(id, message))
     }
 
-    fn send_images(&mut self, id: window::Id, message: image_window::Message) -> Task<Message> {
+    fn send_images(&mut self, id: TabId, message: image_window::Message) -> Task<Message> {
         self.update(Message::Image(id, message))
     }
 
-    fn send_markdown(&mut self, id: window::Id, message: markdown::Message) -> Task<Message> {
+    fn send_markdown(&mut self, id: TabId, message: markdown::Message) -> Task<Message> {
         self.update(Message::Markdown(id, message))
     }
 
     /// Window `window`'s number and what it shows, as a PDF's page count,
     /// whether it shows images, or Markdown.
-    fn view_target(&self, window: Option<u64>) -> Result<(window::Id, Target), Error> {
+    fn view_target(&self, window: Option<u64>) -> Result<(TabId, Target), Error> {
         let (id, shown) = self.shown(window)?;
         let target = match shown {
             Shown::Pdf(viewer) => Target::Pdf {
@@ -300,8 +300,8 @@ impl Prev {
         Ok((id, target))
     }
 
-    fn pdf_window(&self, id: window::Id) -> Option<&pdf_window::PdfWindow> {
-        match &self.windows.get(&id)?.content {
+    fn pdf_window(&self, id: TabId) -> Option<&pdf_window::PdfWindow> {
+        match &self.tabs.get(&id)?.content {
             crate::app::Content::Document(document) => document.pdf.as_deref(),
             crate::app::Content::Start => None,
         }
@@ -335,7 +335,7 @@ impl Target {
     }
 }
 
-fn not_for(id: window::Id, target: &Target, tool: &str) -> Error {
+fn not_for(id: TabId, target: &Target, tool: &str) -> Error {
     invalid(format!(
         "Window {} shows {}; {tool} does not apply to it.",
         number(id),
@@ -359,7 +359,7 @@ fn act(
     app: &mut Prev,
     window: Option<u64>,
     answer: &Answer,
-    act: impl FnOnce(&mut Prev, window::Id, Target) -> Result<(Task<Message>, String), Error>,
+    act: impl FnOnce(&mut Prev, TabId, Target) -> Result<(Task<Message>, String), Error>,
 ) -> Task<Message> {
     match app
         .view_target(window)
@@ -595,7 +595,7 @@ impl Prev {
     /// Outlines `rect` of page `index` in window `id` for a moment.
     pub(in crate::app) fn point(
         &mut self,
-        id: window::Id,
+        id: TabId,
         answer: &Answer,
         index: usize,
         seconds: f32,
@@ -605,7 +605,7 @@ impl Prev {
             Ok(rect) => rect,
             Err(error) => return reply(answer, Err(error)),
         };
-        if !self.windows.contains_key(&id) {
+        if !self.tabs.contains_key(&id) {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
@@ -751,6 +751,9 @@ fn set_window(app: &mut Prev, input: SetWindow, answer: &Answer) -> Task<Message
         Ok(id) => id,
         Err(error) => return reply(answer, Err(error)),
     };
+    let Some(frame) = app.window_of(id) else {
+        return Task::none();
+    };
     let mut tasks = Vec::new();
     let mut done = Vec::new();
     if let Some(fullscreen) = input.fullscreen {
@@ -764,7 +767,7 @@ fn set_window(app: &mut Prev, input: SetWindow, answer: &Answer) -> Task<Message
     match (input.width, input.height) {
         (Some(width), Some(height)) => {
             let size = Size::new(width.max(200.0), height.max(150.0));
-            tasks.push(window::resize(id, size));
+            tasks.push(window::resize(frame, size));
             done.push(format!("asked for {} by {}", size.width, size.height));
         }
         (None, None) => {}
@@ -775,7 +778,7 @@ fn set_window(app: &mut Prev, input: SetWindow, answer: &Answer) -> Task<Message
             done.push("cannot place itself on Wayland, so it stays where it is".to_owned());
         }
         (Some(x), Some(y)) => {
-            tasks.push(window::move_to(id, Point::new(x, y)));
+            tasks.push(window::move_to(frame, Point::new(x, y)));
             done.push(format!("moved to ({x}, {y})"));
         }
         (None, None) => {}
@@ -801,7 +804,7 @@ fn close_window(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
         "Asked window {} to close.",
         number(id)
     ))));
-    app.update(Message::CloseRequested(id))
+    app.close_tab(id)
 }
 
 #[cfg(test)]

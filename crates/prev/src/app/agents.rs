@@ -14,7 +14,7 @@ use prev::ui::{self, Icon, component};
 use serde_json::{Value, json};
 
 use super::tools::{self, Answer, Tool};
-use super::{Message, Prev};
+use super::{Message, Prev, TabId};
 
 /// The notification a call sends while it waits for the user.
 pub(super) const WAITING: &str = "prev/waiting";
@@ -39,12 +39,12 @@ pub(super) struct Agents {
     /// window shown over it first.
     approvals: Vec<Approval>,
     /// Image exports agents asked for, by window, answered once done.
-    pub(super) exports: Vec<(window::Id, Answer)>,
+    pub(super) exports: Vec<(TabId, Answer)>,
 }
 
 /// A tool call waiting for the user to allow it to run.
 struct Approval {
-    window: window::Id,
+    window: TabId,
     /// The agent, by the name the user knows it by.
     agent: String,
     tool: &'static Tool,
@@ -160,7 +160,7 @@ impl Prev {
     /// behind other windows.
     fn prompt_shown(&mut self) -> Task<Message> {
         self.agents.shown_at = Some(Instant::now());
-        match self.prompt_window() {
+        match self.focused_window() {
             Some(id) => notice_prompt(id),
             None => Task::none(),
         }
@@ -174,7 +174,7 @@ impl Prev {
     /// Holds a call of `tool` on window `id` until the user allows it.
     pub(super) fn ask_to_run(
         &mut self,
-        id: window::Id,
+        id: TabId,
         agent: String,
         tool: &'static Tool,
         arguments: Value,
@@ -196,15 +196,11 @@ impl Prev {
             answer,
             shown_at: first.then(Instant::now),
         });
-        if first {
-            notice_prompt(id)
-        } else {
-            Task::none()
-        }
+        if first { self.ask_in(id) } else { Task::none() }
     }
 
     /// The user answered the tool call shown over window `id`.
-    pub(super) fn run_answered(&mut self, id: window::Id, allow: bool) -> Task<Message> {
+    pub(super) fn run_answered(&mut self, id: TabId, allow: bool) -> Task<Message> {
         let Some(index) = self
             .agents
             .approvals
@@ -233,13 +229,13 @@ impl Prev {
             .find(|asked| asked.window == id)
         {
             next.shown_at = Some(Instant::now());
-            tasks.push(notice_prompt(id));
+            tasks.push(self.ask_in(id));
         }
         Task::batch(tasks)
     }
 
     /// Window `id` closed: the calls waiting on it hear so.
-    pub(super) fn window_gone(&mut self, id: window::Id) {
+    pub(super) fn tab_gone(&mut self, id: TabId) {
         self.agents.exports.retain(|(window, answer)| {
             if *window == id {
                 answer.send(Err(Error::new(code::INVALID_PARAMS, "The window closed.")));
@@ -301,21 +297,21 @@ impl Prev {
         self.agents.shown_at = None;
     }
 
-    /// The window that shows the prompt: the focused one, else the first.
-    fn prompt_window(&self) -> Option<window::Id> {
-        self.focused
-            .filter(|id| self.windows.contains_key(id))
-            .or_else(|| self.windows.keys().next().copied())
+    /// Shows tab `id` with the call waiting on it, and has its window ask
+    /// for attention.
+    fn ask_in(&mut self, id: TabId) -> Task<Message> {
+        let notice = self.window_of(id).map_or_else(Task::none, notice_prompt);
+        Task::batch([self.show(id), notice])
     }
 
     /// Whether window `id` shows an agent's prompt to connect.
-    fn shows_connect_prompt(&self, id: window::Id) -> bool {
-        !self.agents.prompts.is_empty() && self.prompt_window() == Some(id)
+    fn shows_connect_prompt(&self, id: TabId) -> bool {
+        !self.agents.prompts.is_empty() && self.focused_tab() == Some(id)
     }
 
     /// Answers the prompt over window `id`, if it shows one, as Escape
     /// does with Don't Allow.
-    pub(super) fn answer_prompt(&mut self, id: window::Id, allow: bool) -> Option<Task<Message>> {
+    pub(super) fn answer_prompt(&mut self, id: TabId, allow: bool) -> Option<Task<Message>> {
         if self.shows_connect_prompt(id) {
             Some(self.agent_answered(allow))
         } else if self.agents.approvals.iter().any(|asked| asked.window == id) {
@@ -327,7 +323,7 @@ impl Prev {
 
     /// The prompt over window `id`, if it shows one: an agent asking to
     /// connect, else the first tool call waiting on the window.
-    pub(super) fn agent_prompt(&self, id: window::Id) -> Option<Element<'_, Message>> {
+    pub(super) fn agent_prompt(&self, id: TabId) -> Option<Element<'_, Message>> {
         if !self.shows_connect_prompt(id) {
             return self.run_prompt(id);
         }
@@ -351,7 +347,7 @@ impl Prev {
 }
 
 impl Prev {
-    fn run_prompt(&self, id: window::Id) -> Option<Element<'_, Message>> {
+    fn run_prompt(&self, id: TabId) -> Option<Element<'_, Message>> {
         let asked = self
             .agents
             .approvals

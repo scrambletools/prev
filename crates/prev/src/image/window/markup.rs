@@ -390,6 +390,16 @@ impl ImageWindow {
         true
     }
 
+    /// Whether the question about markup that would be lost is open.
+    pub fn asks_to_close(&self) -> bool {
+        self.close_prompt
+    }
+
+    /// Puts the question away, with the markup and the window as they are.
+    pub fn stop_asking_to_close(&mut self) {
+        self.close_prompt = false;
+    }
+
     /// Whether the user chose to close; the app closes the window.
     pub fn take_closing(&mut self) -> bool {
         std::mem::take(&mut self.closing)

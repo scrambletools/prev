@@ -27,6 +27,8 @@ settings-title = 設定
 settings-appearance = 外觀
 settings-colors = 顏色
 settings-windows = 視窗
+settings-open-in-tabs = 在分頁中開啟檔案
+settings-open-in-tabs-note = 在您正在使用的視窗中開啟，而不是各用一個視窗。無論如何，{ $shortcut } 都會開啟新分頁。
 settings-default-app = 預設 App
 settings-default-app-label = 使用 prev 開啟檔案
 settings-default-app-note = 讓 prev 成為開啟 PDF、影像、SVG 繪圖和 Markdown 檔案的 App。
@@ -368,6 +370,15 @@ pages-export-stopped = 輸出已中斷
 # Under the app name in a window with no file open.
 app-start-hint = 開啟或拖入 PDF、影像、SVG 或 Markdown 檔案。
 app-start-open = 開啟…
+tab-new = 新增分頁
+tab-close = 關閉分頁
+tab-next = 下一個分頁
+tab-previous = 上一個分頁
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = 將分頁移至新視窗
+tab-merge-windows = 合併所有視窗
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = 分頁選項
 app-recent = 最近的檔案
 app-recent-clear = 清除
 # A window title in a development build; $title is the usual title.

@@ -27,6 +27,8 @@ settings-title = Einstellungen
 settings-appearance = Erscheinungsbild
 settings-colors = Farben
 settings-windows = Fenster
+settings-open-in-tabs = Dateien in Tabs öffnen
+settings-open-in-tabs-note = Im Fenster, das du gerade benutzt, statt in eigenen Fenstern. { $shortcut } öffnet in jedem Fall einen neuen Tab.
 settings-default-app = Standard-App
 settings-default-app-label = Dateien mit prev öffnen
 settings-default-app-note = prev zur App machen, die PDFs, Bilder, SVG-Zeichnungen und Markdown-Dateien öffnet.
@@ -395,6 +397,15 @@ pages-export-stopped = das Exportieren wurde abgebrochen
 # Under the app name in a window with no file open.
 app-start-hint = Öffnen Sie eine PDF-, Bild-, SVG- oder Markdown-Datei oder legen Sie sie hier ab.
 app-start-open = Öffnen …
+tab-new = Neuer Tab
+tab-close = Tab schließen
+tab-next = Nächster Tab
+tab-previous = Vorheriger Tab
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Tab in neues Fenster bewegen
+tab-merge-windows = Alle Fenster zusammenführen
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Tab-Optionen
 app-recent = Zuletzt geöffnet
 app-recent-clear = Leeren
 # A window title in a development build; $title is the usual title.

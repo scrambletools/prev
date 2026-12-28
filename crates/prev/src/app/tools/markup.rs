@@ -4,7 +4,7 @@
 //! as any edit does. Positions are in page points, from the page's top-left
 //! corner.
 
-use iced::{Task, window};
+use iced::Task;
 use prev::control::Error;
 use prev::pdf::markup::{self, Shape};
 use prev::pdf::viewer::PdfViewer;
@@ -20,7 +20,7 @@ use serde_json::json;
 
 use super::read::{answered, display, failed, invalid, off_thread};
 use super::{Answer, Kind, Output, Tool, number, reply, tool};
-use crate::app::{Message, Prev};
+use crate::app::{Message, Prev, TabId};
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
@@ -285,7 +285,7 @@ pub(super) fn area([x0, y0, x1, y1]: [f32; 4]) -> Rect {
 
 /// The window a markup tool acts on, with its viewer and page index.
 pub(super) struct Target<'a> {
-    pub(super) id: window::Id,
+    pub(super) id: TabId,
     pub(super) viewer: &'a PdfViewer,
     pub(super) page: usize,
     pub(super) route: Route,
@@ -305,13 +305,13 @@ pub(crate) enum Route {
 /// Where a markup tool's edit goes, kept once the window is let go.
 #[derive(Clone, Copy)]
 pub(super) struct Place {
-    id: window::Id,
+    id: TabId,
     page: usize,
     route: Route,
 }
 
 impl Place {
-    pub(super) fn id(self) -> window::Id {
+    pub(super) fn id(self) -> TabId {
         self.id
     }
 
@@ -391,13 +391,13 @@ impl Prev {
     /// Makes `edits` in window `id`'s PDF, then answers with `output`.
     pub(in crate::app) fn agent_markup(
         &mut self,
-        id: window::Id,
+        id: TabId,
         route: Route,
         answer: &Answer,
         edits: Vec<AgentEdit>,
         output: Output,
     ) -> Task<Message> {
-        if !self.windows.contains_key(&id) {
+        if !self.tabs.contains_key(&id) {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
@@ -422,7 +422,7 @@ impl Prev {
 
 /// Answers once `work` finds the edits to make in window `id`.
 pub(super) fn later_edits(
-    id: window::Id,
+    id: TabId,
     route: Route,
     answer: &Answer,
     work: impl Future<Output = Result<(Vec<AgentEdit>, Output), Error>> + Send + 'static,

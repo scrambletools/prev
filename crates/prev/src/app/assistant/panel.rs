@@ -9,7 +9,7 @@ use base64::Engine;
 use iced::widget::{
     Id, column, container, image, markdown, operation, row, space, text, text_input,
 };
-use iced::{Center, Element, Fill, Length, Padding, Task, window};
+use iced::{Center, Element, Fill, Length, Padding, Task};
 use prev::control::{Call, Error};
 use prev::ui::button::Kind;
 use prev::ui::resize::{self, Drag, Width};
@@ -17,7 +17,7 @@ use prev::ui::{self, Icon, Type, component, style};
 use prev_assist::{Chat, Content, Event, ToolCall, ToolResult};
 use serde_json::{Value, json};
 
-use super::super::{Message, Prev, tools};
+use super::super::{Message, Prev, TabId, tools};
 use super::{AssistantModel, choice_of, key_of, shown_name};
 use crate::External;
 
@@ -159,32 +159,19 @@ impl Panel {
 
 impl Prev {
     /// Opens window `id`'s panel, with its chat so far, or closes it.
-    pub(crate) fn toggle_assistant(&mut self, id: window::Id) -> Task<Message> {
+    pub(crate) fn toggle_assistant(&mut self, id: TabId) -> Task<Message> {
         let model = self.settings.assistant_model.clone();
-        let Some(window) = self.windows.get_mut(&id) else {
+        let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::none();
         };
-        let panel = window.assistant.get_or_insert_with(|| {
+        let panel = tab.assistant.get_or_insert_with(|| {
             let mut panel = Panel::new(model);
             panel.open = false;
             panel
         });
         panel.open = !panel.open;
         let (open, input) = (panel.open, panel.input_id.clone());
-        match &mut window.content {
-            super::super::Content::Document(document) => {
-                if let Some(pdf) = document.pdf.as_mut() {
-                    pdf.set_assistant_shown(open);
-                }
-                if let Some(images) = document.images.as_mut() {
-                    images.set_assistant_shown(open);
-                }
-                if let Some(markdown) = document.markdown.as_mut() {
-                    markdown.set_assistant_shown(open);
-                }
-            }
-            super::super::Content::Start => {}
-        }
+        tab.show_assistant(open);
         if open {
             operation::focus(input)
         } else {
@@ -204,8 +191,8 @@ impl Prev {
         else {
             return;
         };
-        for window in self.windows.values() {
-            if let Some(panel) = &window.assistant
+        for tab in self.tabs.values() {
+            if let Some(panel) = &tab.assistant
                 && panel.model.as_deref() == Some(id)
                 && let Some(chat) = &panel.chat
             {
@@ -216,30 +203,27 @@ impl Prev {
 
     /// What the model is told of the panel's window: its number and the
     /// file it shows, so it does not have to ask.
-    fn window_context(&self, id: window::Id) -> String {
+    fn window_context(&self, id: TabId) -> String {
         use prev::filetype::FileKind;
         let number = tools::number(id);
-        let file = self
-            .windows
-            .get(&id)
-            .and_then(|window| match &window.content {
-                super::super::Content::Document(document) => {
-                    let path = document
-                        .images
-                        .as_ref()
-                        .map_or(document.path.as_path(), |images| images.current_path());
-                    let name = path.file_name()?.to_string_lossy().into_owned();
-                    let kind = match &document.kind {
-                        Ok(Some(FileKind::Pdf)) => "a PDF",
-                        Ok(Some(FileKind::Image(_) | FileKind::Svg)) => "an image",
-                        Ok(Some(FileKind::Markdown)) => "a Markdown document",
-                        Ok(Some(FileKind::Text)) => "a text file",
-                        _ => "a file",
-                    };
-                    Some(format!("{name}, {kind}"))
-                }
-                super::super::Content::Start => None,
-            });
+        let file = self.tabs.get(&id).and_then(|tab| match &tab.content {
+            super::super::Content::Document(document) => {
+                let path = document
+                    .images
+                    .as_ref()
+                    .map_or(document.path.as_path(), |images| images.current_path());
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                let kind = match &document.kind {
+                    Ok(Some(FileKind::Pdf)) => "a PDF",
+                    Ok(Some(FileKind::Image(_) | FileKind::Svg)) => "an image",
+                    Ok(Some(FileKind::Markdown)) => "a Markdown document",
+                    Ok(Some(FileKind::Text)) => "a text file",
+                    _ => "a file",
+                };
+                Some(format!("{name}, {kind}"))
+            }
+            super::super::Content::Start => None,
+        });
         let summary = tools::summary(self, id)
             .map(|summary| format!(" {summary}"))
             .unwrap_or_default();
@@ -268,20 +252,20 @@ impl Prev {
             .or_else(|| models.first())
     }
 
-    pub(crate) fn panel_update(&mut self, id: window::Id, message: PanelMessage) -> Task<Message> {
-        let Some(mut panel) = self.windows.get_mut(&id).and_then(|w| w.assistant.take()) else {
+    pub(crate) fn panel_update(&mut self, id: TabId, message: PanelMessage) -> Task<Message> {
+        let Some(mut panel) = self.tabs.get_mut(&id).and_then(|tab| tab.assistant.take()) else {
             return Task::none();
         };
         let task = self.panel_message(id, &mut panel, message);
-        if let Some(window) = self.windows.get_mut(&id) {
-            window.assistant = Some(panel);
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            tab.assistant = Some(panel);
         }
         task
     }
 
     fn panel_message(
         &mut self,
-        id: window::Id,
+        id: TabId,
         panel: &mut Panel,
         message: PanelMessage,
     ) -> Task<Message> {
@@ -463,8 +447,8 @@ impl Prev {
     }
 
     /// What window `id`'s chat or a tool call said.
-    pub(crate) fn panel_heard(&mut self, id: window::Id, heard: Heard) -> Task<Message> {
-        let Some(mut panel) = self.windows.get_mut(&id).and_then(|w| w.assistant.take()) else {
+    pub(crate) fn panel_heard(&mut self, id: TabId, heard: Heard) -> Task<Message> {
+        let Some(mut panel) = self.tabs.get_mut(&id).and_then(|tab| tab.assistant.take()) else {
             return Task::none();
         };
         let task = match heard {
@@ -478,13 +462,13 @@ impl Prev {
             }
             Heard::Chat(..) | Heard::Tool(..) => Task::none(),
         };
-        if let Some(window) = self.windows.get_mut(&id) {
-            window.assistant = Some(panel);
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            tab.assistant = Some(panel);
         }
         task
     }
 
-    fn chat_event(&mut self, id: window::Id, panel: &mut Panel, event: Event) -> Task<Message> {
+    fn chat_event(&mut self, id: TabId, panel: &mut Panel, event: Event) -> Task<Message> {
         if let Event::Reasoning(more) = &event {
             match panel.entries.last_mut() {
                 Some(Entry::Reasoning {
@@ -574,7 +558,7 @@ impl Prev {
 
     /// Runs the next tool call waiting, or sends the model the results
     /// once none are left.
-    fn next_call(&mut self, id: window::Id, panel: &mut Panel) -> Task<Message> {
+    fn next_call(&mut self, id: TabId, panel: &mut Panel) -> Task<Message> {
         if panel.running {
             return Task::none();
         }
@@ -614,7 +598,7 @@ impl Prev {
 
     fn tool_answered(
         &mut self,
-        id: window::Id,
+        id: TabId,
         panel: &mut Panel,
         call: String,
         outcome: Result<Value, Error>,
@@ -652,9 +636,9 @@ impl Prev {
     }
 
     /// Window `id`'s panel, or nothing when it is closed.
-    pub(crate) fn panel_view(&self, id: window::Id) -> Option<Element<'_, Message>> {
+    pub(crate) fn panel_view(&self, id: TabId) -> Option<Element<'_, Message>> {
         let panel = self
-            .windows
+            .tabs
             .get(&id)?
             .assistant
             .as_ref()
@@ -780,7 +764,7 @@ impl Prev {
 impl Prev {
     /// The menu of models, grouped by who serves them, under a button
     /// showing the one in use.
-    fn model_menu<'a>(&'a self, id: window::Id, panel: &'a Panel) -> Element<'a, Message> {
+    fn model_menu<'a>(&'a self, id: TabId, panel: &'a Panel) -> Element<'a, Message> {
         use prev::ui::dropdown::{self, Entry as Item};
         let message = move |message: PanelMessage| Message::Assistant(id, message);
         let models = &self.assistant_models;
@@ -881,7 +865,7 @@ fn entry_view<'a>(
     entry: &'a Entry,
     index: usize,
     theme: &'a iced::Theme,
-    id: window::Id,
+    id: TabId,
 ) -> Element<'a, Message> {
     match entry {
         Entry::Reasoning {

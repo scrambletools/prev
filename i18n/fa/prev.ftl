@@ -27,6 +27,8 @@ settings-title = تنظیمات
 settings-appearance = ظاهر
 settings-colors = رنگ‌ها
 settings-windows = پنجره‌ها
+settings-open-in-tabs = باز کردن پرونده‌ها در زبانه
+settings-open-in-tabs-note = در پنجره‌ای که استفاده می‌کنید، به جای پنجره‌های جداگانه. { $shortcut } در هر دو حالت زبانهٔ تازه باز می‌کند.
 settings-default-app = برنامهٔ پیش‌فرض
 settings-default-app-label = باز کردن فایل‌ها با prev
 settings-default-app-note = prev را برنامه‌ای کنید که PDFها، تصاویر، طرح‌های SVG و فایل‌های Markdown را باز می‌کند.
@@ -395,6 +397,15 @@ pages-export-stopped = صادر کردن متوقف شد
 # Under the app name in a window with no file open.
 app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
 app-start-open = باز کردن…
+tab-new = زبانهٔ جدید
+tab-close = بستن زبانه
+tab-next = زبانهٔ بعدی
+tab-previous = زبانهٔ قبلی
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = انتقال زبانه به پنجرهٔ جدید
+tab-merge-windows = ادغام همهٔ پنجره‌ها
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = گزینه‌های زبانه
 app-recent = پرونده‌های اخیر
 app-recent-clear = پاک کردن
 # A window title in a development build; $title is the usual title.

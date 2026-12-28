@@ -27,6 +27,8 @@ settings-title = Ustawienia
 settings-appearance = Wygląd
 settings-colors = Kolory
 settings-windows = Okna
+settings-open-in-tabs = Otwieraj pliki w kartach
+settings-open-in-tabs-note = W używanym oknie zamiast w osobnych oknach. { $shortcut } otwiera nową kartę w obu przypadkach.
 settings-default-app = Domyślna aplikacja
 settings-default-app-label = Otwieraj pliki w prev
 settings-default-app-note = Ustaw prev jako aplikację otwierającą pliki PDF, obrazy, rysunki SVG i pliki Markdown.
@@ -413,6 +415,15 @@ pages-export-stopped = eksportowanie przerwane
 # Under the app name in a window with no file open.
 app-start-hint = Otwórz lub upuść tutaj dokument PDF, obraz, rysunek SVG albo plik Markdown.
 app-start-open = Otwórz…
+tab-new = Nowa karta
+tab-close = Zamknij kartę
+tab-next = Następna karta
+tab-previous = Poprzednia karta
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Przenieś kartę do nowego okna
+tab-merge-windows = Połącz wszystkie okna
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Opcje kart
 app-recent = Ostatnie pliki
 app-recent-clear = Wyczyść
 # A window title in a development build; $title is the usual title.

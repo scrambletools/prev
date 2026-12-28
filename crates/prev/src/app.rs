@@ -29,9 +29,15 @@ use crate::External;
 
 mod agents;
 pub(crate) mod assistant;
+mod keep;
 mod recognition;
 mod settings_view;
+mod tab_strip;
+mod tabs;
 mod tools;
+
+pub(crate) use tabs::TabId;
+use tabs::{Spot, Tab, Window};
 
 /// The app id desktops match windows and launchers by: prev.run
 /// reversed. Inside the Flatpak it is the Flatpak's own, which takes three
@@ -52,13 +58,17 @@ const RECENT_SHOWN: usize = 12;
 const RECENT_ROW_HEIGHT: f32 = 52.0;
 
 pub struct Prev {
-    /// The window that started the drag under way, told how it ends.
-    drag_origin: Option<window::Id>,
+    /// The tab that started the drag under way, told how it ends.
+    drag_origin: Option<TabId>,
     /// Whether Ctrl (Control on macOS) is held, which puts drops in the
     /// window's sidebar: among a document's pages, or with an image
     /// window's images.
     control: bool,
+    /// The modifier keys held, for a tab that comes to the front.
+    modifiers: Modifiers,
     windows: BTreeMap<window::Id, Window>,
+    /// What the windows show: each window has one tab or more.
+    tabs: BTreeMap<TabId, Tab>,
     recent: Vec<Recent>,
     settings: Settings,
     settings_path: Option<PathBuf>,
@@ -96,9 +106,9 @@ pub struct Prev {
     updates_held: bool,
     /// The model being added in Settings' Assistant tab.
     model_form: assistant::ModelForm,
-    /// The notices each window showed after the last update, so new ones
+    /// The notices each tab showed after the last update, so new ones
     /// get their timer.
-    notices_seen: BTreeMap<window::Id, Vec<String>>,
+    notices_seen: BTreeMap<TabId, Vec<String>>,
     /// The languages for text recognition being downloaded.
     downloads: recognition::Downloads,
     /// Storage paths as typed in the settings dialog, before applying.
@@ -212,44 +222,6 @@ fn shown_path(path: &std::path::Path) -> String {
         .into_owned()
 }
 
-struct Window {
-    content: Content,
-    fullscreen: bool,
-    notice: Option<String>,
-    /// The `wl_surface`, window or content view pointer, used to match
-    /// drag events to windows.
-    surface: Option<usize>,
-    drag_hover: bool,
-    /// The settings dialog, shown over this window.
-    settings_open: bool,
-    /// The window's size, for telling when the pointer leaves it.
-    size: Size,
-    /// The assistant panel, when open, with the window's chat.
-    assistant: Option<assistant::Panel>,
-    /// The height of the system title bar over the window's content, which
-    /// prev leaves room for in its chrome color: on macOS, where the bar is
-    /// transparent; zero elsewhere and in full screen.
-    title_bar: f32,
-}
-
-impl Window {
-    /// Notes whether the window is full screen, for its toolbar's button.
-    fn show_fullscreen(&mut self, fullscreen: bool) {
-        self.fullscreen = fullscreen;
-        if let Content::Document(document) = &mut self.content {
-            if let Some(pdf) = document.pdf.as_mut() {
-                pdf.set_fullscreen(fullscreen);
-            }
-            if let Some(images) = document.images.as_mut() {
-                images.set_fullscreen(fullscreen);
-            }
-            if let Some(markdown) = document.markdown.as_mut() {
-                markdown.set_fullscreen(fullscreen);
-            }
-        }
-    }
-}
-
 enum Content {
     Start,
     Document(Document),
@@ -272,8 +244,12 @@ pub enum Message {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     TitleBarDoubleClicked(window::Id),
     WindowClosed(window::Id),
-    /// The window manager or a shortcut asked to close a window.
+    /// The window manager or a button asked to close a window.
     CloseRequested(window::Id),
+    /// The user pressed, moved or closed a tab.
+    Tabs(window::Id, tab_strip::Gesture),
+    /// Open or close the menu at the end of a window's tabs.
+    TabMenu(window::Id, bool),
     Resized(window::Id, Size),
     /// Whether a window is full screen, asked after it resizes: the window
     /// manager can change it with its own keys.
@@ -288,7 +264,7 @@ pub enum Message {
     /// drag and drop: on Windows and X11.
     FileDropped(window::Id, PathBuf),
     /// A notice has shown for NOTICE_TIME.
-    NoticeExpired(window::Id, String),
+    NoticeExpired(TabId, String),
     /// A drop was read: where it landed, what it brought, and whether Ctrl
     /// sent it to the sidebar.
     DropDecoded(
@@ -301,9 +277,9 @@ pub enum Message {
     ),
     ScaleFactor(window::Id, f32),
     Frame(std::time::Instant),
-    Pdf(window::Id, pdf_window::Message),
-    Image(window::Id, image_window::Message),
-    Markdown(window::Id, markdown::Message),
+    Pdf(TabId, pdf_window::Message),
+    Image(TabId, image_window::Message),
+    Markdown(TabId, markdown::Message),
     SystemTheme(iced::theme::Mode),
     Key(window::Id, Key, Modifiers),
     Shortcut(window::Id, Action),
@@ -326,8 +302,8 @@ pub enum Message {
     StorageChoose(Storage),
     StorageChosen(Storage, Result<Option<PathBuf>, String>),
     AutoHideToolbarToggled(bool),
-    Perform(window::Id, Action),
-    DialogFinished(window::Id, Result<Vec<PathBuf>, String>),
+    Perform(TabId, Action),
+    DialogFinished(TabId, Result<Vec<PathBuf>, String>),
     AppearanceSelected(Appearance),
     /// A language tag, or `system`.
     LanguageSelected(String),
@@ -347,8 +323,8 @@ pub enum Message {
     SettingsTab(settings_view::SettingsTab),
     ModelSettings(assistant::ModelMessage),
     /// Open or close a window's assistant panel.
-    ToggleAssistant(window::Id),
-    Assistant(window::Id, assistant::PanelMessage),
+    ToggleAssistant(TabId),
+    Assistant(TabId, assistant::PanelMessage),
     /// The assistant's models, saved again by prev or another app.
     Models(Result<Vec<assistant::AssistantModel>, String>),
     /// A task finished with nothing to do.
@@ -361,14 +337,14 @@ pub enum Message {
     /// A new prompt's buttons now take clicks.
     AgentPromptReady,
     /// The user allowed the tool call waiting on a window, or not.
-    RunAnswered(window::Id, bool),
+    RunAnswered(TabId, bool),
     /// Settings: ask before a tool of this kind runs, or not.
     AskBeforeToggled(tools::Kind, bool),
     /// A tool that waited on something answers.
     ToolAnswer(tools::Answer, Result<tools::Output, prev::control::Error>),
     /// point_at found the text to outline on a page, or not.
     ToolPoint(
-        window::Id,
+        TabId,
         tools::Answer,
         usize,
         f32,
@@ -377,20 +353,16 @@ pub enum Message {
     /// A tool waiting for an image's markup to open looks again.
     ToolDeferred(tools::Answer, &'static str, serde_json::Value, u32),
     /// apply_redactions counted the marks to apply, or found none.
-    ToolRedact(
-        window::Id,
-        tools::Answer,
-        Result<usize, prev::control::Error>,
-    ),
+    ToolRedact(TabId, tools::Answer, Result<usize, prev::control::Error>),
     /// replace_image saved the new image, or could not.
     ToolReplaced(
-        window::Id,
+        TabId,
         tools::Answer,
         Result<(u32, u32), prev::control::Error>,
     ),
     /// A markup tool found the edits to make in a window, then answers.
     ToolMarkup(
-        window::Id,
+        TabId,
         tools::Route,
         tools::Answer,
         Vec<prev::pdf::viewer::editing::AgentEdit>,
@@ -398,7 +370,7 @@ pub enum Message {
     ),
     /// A color picked for the scheme, as "#RRGGBB".
     AccentPicked(String),
-    DismissNotice(window::Id),
+    DismissNotice(TabId),
     AnimationsEnabled(Option<bool>),
     SystemAccent(Option<(u8, u8, u8)>),
     FinalSaveDone,
@@ -407,9 +379,10 @@ pub enum Message {
     WindowUnfocused(window::Id),
     /// The recent files, for the start window.
     RecentFiles(Vec<Recent>),
-    OpenRecent(PathBuf),
+    OpenRecent(TabId, PathBuf),
     ClearRecent,
     RememberFilesToggled(bool),
+    OpenInTabsToggled(bool),
     /// Settings: text recognition and its languages.
     Recognition(recognition::RecognitionMessage),
     /// Files chosen in an Open dialog shown with no window open.
@@ -446,7 +419,9 @@ impl Prev {
         let mut prev = Self {
             drag_origin: None,
             control: false,
+            modifiers: Modifiers::default(),
             windows: BTreeMap::new(),
+            tabs: BTreeMap::new(),
             recent: Vec::new(),
             settings,
             settings_path,
@@ -534,26 +509,42 @@ impl Prev {
         self.theme = ui::scheme::theme(name, seed, dark);
     }
 
-    /// Opens a window per path; an empty list opens a start window.
+    /// Opens files that came from outside prev; an empty list opens a
+    /// start window.
     fn open_paths(&mut self, paths: Vec<PathBuf>) -> Task<Message> {
         if paths.is_empty() {
-            return Task::batch([self.open_window(Content::Start), load_recent()]);
+            let mut own = Spot::own_window();
+            return Task::batch([self.place(Content::Start, &mut own).1, load_recent()]);
         }
+        let spot = self.spot(None);
+        self.open_at(paths, spot)
+    }
+
+    /// Opens files chosen in `tab`, dropped on it or linked from it.
+    fn open_from(&mut self, tab: TabId, paths: Vec<PathBuf>) -> Task<Message> {
+        if paths.is_empty() {
+            return Task::none();
+        }
+        let spot = self.spot(Some(tab));
+        self.open_at(paths, spot)
+    }
+
+    fn open_at(&mut self, paths: Vec<PathBuf>, mut spot: Spot) -> Task<Message> {
         let start_windows: Vec<window::Id> = self
             .windows
-            .iter()
-            .filter(|(_, window)| matches!(window.content, Content::Start))
-            .map(|(id, _)| *id)
+            .keys()
+            .copied()
+            .filter(|id| self.is_start_window(*id))
             .collect();
         let mut tasks = Vec::new();
         let mut images = Vec::new();
         for path in paths {
             let path = prev_store::paths::canonical(&path);
-            if let Some(id) = self.window_showing(&path) {
+            if let Some(id) = self.tab_showing(&path) {
                 #[cfg(target_os = "macos")]
                 prev::recents_macos::note(&path);
                 recents::opened(&path);
-                tasks.push(tools::bring_forward(id));
+                tasks.push(self.bring_forward(id));
                 let index = self
                     .images_mut(id)
                     .and_then(|images| images.paths().position(|shown| shown == path));
@@ -578,42 +569,49 @@ impl Prev {
             match kind {
                 Ok(Some(FileKind::Image(format))) => images.push((path, Source::Raster(format))),
                 Ok(Some(FileKind::Svg)) => images.push((path, Source::Svg)),
-                _ => tasks.push(self.open_document(path)),
+                _ => tasks.push(self.open_document(path, &mut spot)),
             }
         }
         // Images opened together share one window, as in Preview.
         if !images.is_empty() {
-            tasks.push(self.open_images(images));
+            tasks.push(self.open_images(images, &mut spot));
         }
-        tasks.extend(start_windows.into_iter().map(window::close));
+        // One may have shown its file in place.
+        tasks.extend(
+            start_windows
+                .into_iter()
+                .filter(|id| self.is_start_window(*id))
+                .map(window::close),
+        );
         Task::batch(tasks)
     }
 
-    fn open_images(&mut self, files: Vec<(PathBuf, Source)>) -> Task<Message> {
+    fn open_images(&mut self, files: Vec<(PathBuf, Source)>, spot: &mut Spot) -> Task<Message> {
         let path = files[0].0.clone();
         let (images, loading) = ImageWindow::open(files);
-        let (id, opened) = self.open_window_with_id(Content::Document(Document {
+        let content = Content::Document(Document {
             path,
             kind: Ok(None),
             pdf: None,
             images: Some(Box::new(images)),
             markdown: None,
-        }));
+        });
+        let (id, placed) = self.place(content, spot);
         Task::batch([
-            opened,
+            placed,
             loading.map(move |message| Message::Image(id, message)),
         ])
     }
 
-    fn markdown_mut(&mut self, id: window::Id) -> Option<&mut MarkdownWindow> {
-        match &mut self.windows.get_mut(&id)?.content {
+    fn markdown_mut(&mut self, id: TabId) -> Option<&mut MarkdownWindow> {
+        match &mut self.tabs.get_mut(&id)?.content {
             Content::Document(document) => document.markdown.as_deref_mut(),
             _ => None,
         }
     }
 
-    fn images_mut(&mut self, id: window::Id) -> Option<&mut ImageWindow> {
-        match &mut self.windows.get_mut(&id)?.content {
+    fn images_mut(&mut self, id: TabId) -> Option<&mut ImageWindow> {
+        match &mut self.tabs.get_mut(&id)?.content {
             Content::Document(document) => document.images.as_deref_mut(),
             _ => None,
         }
@@ -621,20 +619,25 @@ impl Prev {
 
     fn with_images(
         &mut self,
-        id: window::Id,
+        id: TabId,
         run: impl FnOnce(&mut ImageWindow) -> Task<image_window::Message>,
     ) -> Task<Message> {
         match self.images_mut(id) {
             Some(images) => {
+                let asked = images.asks_to_close();
                 let task = run(images).map(move |message| Message::Image(id, message));
+                let answered = asked && !images.asks_to_close();
                 let started = images.take_drag_started();
                 let closing = images.take_closing();
                 if started {
                     self.drag_origin = Some(id);
                 }
                 if closing {
-                    Task::batch([task, window::close(id)])
+                    Task::batch([task, self.drop_tab(id)])
                 } else {
+                    if answered {
+                        self.keep_open(id);
+                    }
                     task
                 }
             }
@@ -642,56 +645,40 @@ impl Prev {
         }
     }
 
-    fn open_document(&mut self, path: PathBuf) -> Task<Message> {
-        let path = prev_store::paths::canonical(&path);
-        if let Some(id) = self.window_showing(&path) {
-            return window::gain_focus(id);
-        }
+    fn open_document(&mut self, path: PathBuf, spot: &mut Spot) -> Task<Message> {
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
-        if matches!(kind, Ok(Some(FileKind::Pdf))) {
-            let (pdf, opening) = PdfWindow::open(path.clone());
-            let (id, opened) = self.open_window_with_id(Content::Document(Document {
-                path,
-                kind,
-                pdf: Some(Box::new(pdf)),
-                images: None,
-                markdown: None,
-            }));
-            return Task::batch([
-                opened,
-                opening.map(move |message| Message::Pdf(id, message)),
-            ]);
-        }
-        let text = match kind {
-            Ok(Some(FileKind::Markdown)) => Some(markdown::Kind::Markdown),
-            Ok(Some(FileKind::Text)) => Some(markdown::Kind::Text),
-            _ => None,
-        };
-        if let Some(text) = text {
-            let (document, loading) = MarkdownWindow::open(path.clone(), text, self.editing());
-            let (id, opened) = self.open_window_with_id(Content::Document(Document {
-                path,
-                kind,
-                pdf: None,
-                images: None,
-                markdown: Some(Box::new(document)),
-            }));
-            return Task::batch([
-                opened,
-                loading.map(move |message| Message::Markdown(id, message)),
-            ]);
-        }
-        self.open_window(Content::Document(Document {
-            path,
+        let mut document = Document {
+            path: path.clone(),
             kind,
             pdf: None,
             images: None,
             markdown: None,
-        }))
+        };
+        let text = match document.kind {
+            Ok(Some(FileKind::Pdf)) => {
+                let (pdf, opening) = PdfWindow::open(path);
+                document.pdf = Some(Box::new(pdf));
+                let (id, placed) = self.place(Content::Document(document), spot);
+                return Task::batch([
+                    placed,
+                    opening.map(move |message| Message::Pdf(id, message)),
+                ]);
+            }
+            Ok(Some(FileKind::Markdown)) => markdown::Kind::Markdown,
+            Ok(Some(FileKind::Text)) => markdown::Kind::Text,
+            _ => return self.place(Content::Document(document), spot).1,
+        };
+        let (window, loading) = MarkdownWindow::open(path, text, self.editing());
+        document.markdown = Some(Box::new(window));
+        let (id, placed) = self.place(Content::Document(document), spot);
+        Task::batch([
+            placed,
+            loading.map(move |message| Message::Markdown(id, message)),
+        ])
     }
 
-    fn pdf_mut(&mut self, id: window::Id) -> Option<&mut PdfWindow> {
-        match &mut self.windows.get_mut(&id)?.content {
+    fn pdf_mut(&mut self, id: TabId) -> Option<&mut PdfWindow> {
+        match &mut self.tabs.get_mut(&id)?.content {
             Content::Document(document) => document.pdf.as_deref_mut(),
             _ => None,
         }
@@ -700,7 +687,7 @@ impl Prev {
     /// Runs a PDF window update and applies the window changes it asks for.
     fn with_pdf(
         &mut self,
-        id: window::Id,
+        id: TabId,
         run: impl FnOnce(&mut PdfWindow) -> Task<pdf_window::Message>,
     ) -> Task<Message> {
         let Some(pdf) = self.pdf_mut(id) else {
@@ -718,75 +705,42 @@ impl Prev {
                 Effect::EnterFullscreen => self.set_fullscreen(id, Some(true)),
                 Effect::LeaveFullscreen => self.set_fullscreen(id, Some(false)),
                 Effect::Quit => quit(),
-                Effect::Open(paths) => self.open_paths_if_any(paths),
+                Effect::Open(paths) => self.open_from(id, paths),
                 Effect::ToSidebar(_) => Task::none(),
             })
             .collect();
         Task::batch(std::iter::once(task).chain(effect_tasks))
     }
 
-    fn window_showing(&self, path: &Path) -> Option<window::Id> {
-        self.windows
-            .iter()
-            .find_map(|(id, window)| match &window.content {
-                Content::Document(document)
-                    if document.path == path
-                        || document
-                            .images
-                            .as_ref()
-                            .is_some_and(|images| images.paths().any(|shown| shown == path)) =>
-                {
-                    Some(*id)
-                }
-                _ => None,
-            })
-    }
-
-    fn open_window(&mut self, content: Content) -> Task<Message> {
-        self.open_window_with_id(content).1
-    }
-
-    fn open_window_with_id(&mut self, content: Content) -> (window::Id, Task<Message>) {
-        let size = match content {
-            Content::Start => Size::new(640.0, 480.0),
-            Content::Document(_) => Size::new(900.0, 700.0),
-        };
-        let (id, opened) = window::open(window::Settings {
-            size,
-            platform_specific: platform_settings(),
-            // Windows with markup that would be lost ask first.
-            exit_on_close_request: false,
-            icon: window_icon(),
-            ..window::Settings::default()
-        });
-        self.windows.insert(
-            id,
-            Window {
-                content,
-                fullscreen: false,
-                notice: None,
-                surface: None,
-                drag_hover: false,
-                settings_open: false,
-                size,
-                assistant: None,
-                title_bar: 0.0,
-            },
-        );
-        (id, opened.map(Message::WindowOpened))
+    /// The tab that shows the file at `path`.
+    fn tab_showing(&self, path: &Path) -> Option<TabId> {
+        self.tabs.iter().find_map(|(id, tab)| match &tab.content {
+            Content::Document(document)
+                if document.path == path
+                    || document
+                        .images
+                        .as_ref()
+                        .is_some_and(|images| images.paths().any(|shown| shown == path)) =>
+            {
+                Some(*id)
+            }
+            _ => None,
+        })
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.update_inner(message);
         self.one_side_panel();
         self.hold_updates();
+        #[cfg(target_os = "macos")]
+        prev::menu_macos::name_close(self.focused_tab().is_some_and(|tab| self.has_company(tab)));
         Task::batch([task, self.time_notices()])
     }
 
     /// Keeps Update and Restart from quitting prev while a window has markup that would be lost.
     fn hold_updates(&mut self) {
-        let held = self.windows.values().any(|window| {
-            matches!(&window.content, Content::Document(Document { images: Some(images), .. })
+        let held = self.tabs.values().any(|tab| {
+            matches!(&tab.content, Content::Document(Document { images: Some(images), .. })
                 if images.unexported())
         });
         if held != self.updates_held {
@@ -796,8 +750,8 @@ impl Prev {
         }
     }
 
-    fn place_to_keep(&self, id: window::Id) -> Option<(PathBuf, prev_store::recent::Place)> {
-        match &self.windows.get(&id)?.content {
+    fn place_to_keep(&self, id: TabId) -> Option<(PathBuf, prev_store::recent::Place)> {
+        match &self.tabs.get(&id)?.content {
             Content::Document(Document {
                 path,
                 pdf: Some(pdf),
@@ -809,16 +763,16 @@ impl Prev {
 
     /// Writes the text edits not saved yet and lets prev go.
     fn quit_now(&mut self) -> Task<Message> {
-        for id in self.windows.keys() {
+        for id in self.tabs.keys() {
             if let Some((path, place)) = self.place_to_keep(*id) {
                 recents::left_at(&path, place);
             }
         }
-        for window in self.windows.values_mut() {
+        for tab in self.tabs.values_mut() {
             if let Content::Document(Document {
                 markdown: Some(document),
                 ..
-            }) = &mut window.content
+            }) = &mut tab.content
             {
                 document.flush_now();
             }
@@ -827,15 +781,15 @@ impl Prev {
         quit()
     }
 
-    /// A window shows one panel on its right at a time: one of its own,
+    /// A tab shows one panel on its right at a time: one of its own,
     /// such as the inspector, opened while the assistant was open, closes
     /// the assistant. Opening the assistant closes the window's own.
     fn one_side_panel(&mut self) {
-        for window in self.windows.values_mut() {
-            let Content::Document(document) = &mut window.content else {
+        for tab in self.tabs.values_mut() {
+            let Content::Document(document) = &mut tab.content else {
                 continue;
             };
-            let Some(panel) = window.assistant.as_mut().filter(|panel| panel.open) else {
+            let Some(panel) = tab.assistant.as_mut().filter(|panel| panel.open) else {
                 continue;
             };
             let own = document
@@ -865,13 +819,13 @@ impl Prev {
         }
     }
 
-    /// Every window's notices, as they show now.
-    fn notices(&self) -> BTreeMap<window::Id, Vec<String>> {
-        self.windows
+    /// Every tab's notices, as they show now.
+    fn notices(&self) -> BTreeMap<TabId, Vec<String>> {
+        self.tabs
             .iter()
-            .map(|(id, window)| {
-                let mut notices: Vec<String> = window.notice.iter().cloned().collect();
-                if let Content::Document(document) = &window.content {
+            .map(|(id, tab)| {
+                let mut notices: Vec<String> = tab.notice.iter().cloned().collect();
+                if let Content::Document(document) = &tab.content {
                     notices.extend(
                         document
                             .pdf
@@ -917,15 +871,15 @@ impl Prev {
         Task::batch(timers)
     }
 
-    /// Clears `notice` from window `id`, wherever it still shows.
-    fn expire_notice(&mut self, id: window::Id, notice: &str) {
-        let Some(window) = self.windows.get_mut(&id) else {
+    /// Clears `notice` from tab `id`, wherever it still shows.
+    fn expire_notice(&mut self, id: TabId, notice: &str) {
+        let Some(tab) = self.tabs.get_mut(&id) else {
             return;
         };
-        if window.notice.as_deref() == Some(notice) {
-            window.notice = None;
+        if tab.notice.as_deref() == Some(notice) {
+            tab.notice = None;
         }
-        if let Content::Document(document) = &mut window.content {
+        if let Content::Document(document) = &mut tab.content {
             if let Some(pdf) = document.pdf.as_mut() {
                 pdf.dismiss_notice(notice);
             }
@@ -948,24 +902,27 @@ impl Prev {
             Message::External(External::Control(call)) => self.control(call),
             Message::External(External::Assistant(id, heard)) => self.panel_heard(id, heard),
             #[cfg(target_os = "macos")]
-            Message::External(External::Menu(action)) => {
-                let target = self
-                    .focused
-                    .filter(|id| self.windows.contains_key(id))
-                    .or_else(|| self.windows.keys().next().copied());
-                match (target, action) {
-                    (Some(id), action) => self.shortcut(id, action),
-                    (None, Action::Quit) => quit(),
-                    (None, Action::Open) => {
-                        Task::perform(dialog::open_files(), Message::OpenChosen)
-                    }
-                    (None, _) => Task::none(),
-                }
-            }
+            Message::External(External::Menu(action)) => match (self.focused_window(), action) {
+                (Some(id), action) => self.shortcut(id, action),
+                (None, Action::Quit) => quit(),
+                (None, Action::Open) => Task::perform(dialog::open_files(), Message::OpenChosen),
+                (None, _) => Task::none(),
+            },
             // Logging out may give a window no chance to close, so its place is kept here too.
             Message::WindowUnfocused(id) => {
-                if let Some((path, place)) = self.place_to_keep(id) {
-                    std::thread::spawn(move || recents::left_at(&path, place));
+                let places: Vec<_> = self
+                    .windows
+                    .get(&id)
+                    .into_iter()
+                    .flat_map(|window| &window.tabs)
+                    .filter_map(|tab| self.place_to_keep(*tab))
+                    .collect();
+                if !places.is_empty() {
+                    std::thread::spawn(move || {
+                        for (path, place) in places {
+                            recents::left_at(&path, place);
+                        }
+                    });
                 }
                 Task::none()
             }
@@ -973,7 +930,7 @@ impl Prev {
                 self.recent = files;
                 Task::none()
             }
-            Message::OpenRecent(path) => self.open_paths(vec![path]),
+            Message::OpenRecent(tab, path) => self.open_from(tab, vec![path]),
             Message::ClearRecent => {
                 recents::clear();
                 self.recent.clear();
@@ -989,6 +946,18 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
+            Message::OpenInTabsToggled(enabled) => {
+                self.settings.open_in_tabs = enabled;
+                self.save_settings();
+                Task::none()
+            }
+            Message::Tabs(id, gesture) => self.tab_gesture(id, gesture),
+            Message::TabMenu(id, open) => {
+                if let Some(window) = self.windows.get_mut(&id) {
+                    window.menu_open = open;
+                }
+                Task::none()
+            }
             Message::Recognition(message) => self.recognition_update(message),
             Message::WindowFocused(id) => {
                 self.focused = Some(id);
@@ -1000,11 +969,7 @@ impl Prev {
                     .is_some_and(|window| window.settings_open)
                 {
                     refresh_default_app_status()
-                } else if self
-                    .windows
-                    .get(&id)
-                    .is_some_and(|window| matches!(window.content, Content::Start))
-                {
+                } else if self.front(id).is_some_and(|tab| self.shows_start(tab)) {
                     load_recent()
                 } else {
                     Task::none()
@@ -1012,7 +977,8 @@ impl Prev {
             }
             #[cfg(target_os = "macos")]
             Message::OpenChosen(result) => match result {
-                Ok(paths) => self.open_paths_if_any(paths),
+                Ok(paths) if paths.is_empty() => Task::none(),
+                Ok(paths) => self.open_paths(paths),
                 Err(_) => Task::none(),
             },
             Message::External(External::OmarchyThemeChanged) => {
@@ -1049,10 +1015,12 @@ impl Prev {
             Message::ScaleFactor(id, scale) => {
                 // Sliding bars and sheets step by whole pixels of it.
                 ui::motion::set_scale_factor(scale);
-                Task::batch([
-                    self.with_pdf(id, |pdf| pdf.set_device_scale(scale)),
-                    self.with_images(id, |images| images.set_device_scale(scale)),
-                ])
+                let Some(window) = self.windows.get_mut(&id) else {
+                    return Task::none();
+                };
+                window.scale = scale;
+                let tabs = window.tabs.clone();
+                Task::batch(tabs.into_iter().map(|tab| self.scale_tab(tab, scale)))
             }
             Message::Pdf(_, pdf_window::Message::ToggleFloatingBars)
             | Message::Image(_, image_window::Message::ToggleFloatingBars)
@@ -1071,12 +1039,12 @@ impl Prev {
             Message::Pdf(id, pdf_window::Message::ToggleFullscreen)
             | Message::Image(id, image_window::Message::ToggleFullscreen)
             | Message::Markdown(id, markdown::Message::ToggleFullscreen) => {
-                self.set_fullscreen(id, None)
+                self.perform(id, Action::ToggleFullscreen)
             }
             Message::Pdf(id, pdf_window::Message::CloseWindow)
             | Message::Image(id, image_window::Message::CloseWindow)
             | Message::Markdown(id, markdown::Message::CloseWindow) => {
-                self.update(Message::CloseRequested(id))
+                self.perform(id, Action::CloseWindow)
             }
             Message::Pdf(id, pdf_window::Message::ToggleAssistant)
             | Message::Image(id, image_window::Message::ToggleAssistant)
@@ -1115,18 +1083,24 @@ impl Prev {
                     .update(message)
                     .map(move |message| Message::Markdown(id, message));
                 let mut paths = Vec::new();
-                let mut close = Task::none();
+                let mut close = false;
                 for effect in document.take_effects() {
                     match effect {
                         markdown::Effect::OpenPath(path) => paths.push(path),
-                        markdown::Effect::Close => close = window::close(id),
+                        markdown::Effect::Close => close = true,
                         markdown::Effect::SourceShare(share) => {
                             self.settings.source_share = (share * 1000.0).round() / 1000.0;
                             self.save_settings();
                         }
                     }
                 }
-                Task::batch([task, self.open_paths_if_any(paths), close])
+                let opened = self.open_from(id, paths);
+                let closed = if close {
+                    self.drop_tab(id)
+                } else {
+                    Task::none()
+                };
+                Task::batch([task, opened, closed])
             }
             Message::SystemTheme(mode) => {
                 // iced reports no preference when the portal is slow to
@@ -1147,7 +1121,7 @@ impl Prev {
                 Task::none()
             }
             Message::Frame(now) => {
-                let ids: Vec<window::Id> = self.windows.keys().copied().collect();
+                let ids: Vec<TabId> = self.tabs.keys().copied().collect();
                 Task::batch(
                     ids.into_iter()
                         .map(|id| self.with_pdf(id, |pdf| pdf.bench_frame(now))),
@@ -1169,31 +1143,7 @@ impl Prev {
                 }
                 Task::none()
             }
-            Message::WindowClosed(id) => {
-                self.window_gone(id);
-                if let Some((path, place)) = self.place_to_keep(id) {
-                    recents::left_at(&path, place);
-                }
-                let flush = self
-                    .windows
-                    .remove(&id)
-                    .and_then(|window| match window.content {
-                        Content::Document(Document {
-                            pdf: Some(mut pdf), ..
-                        }) => pdf.flush().map(|task| task.map(|_| ())),
-                        Content::Document(Document {
-                            markdown: Some(mut document),
-                            ..
-                        }) => document.flush().map(|task| task.map(|_| ())),
-                        _ => None,
-                    });
-                if let Some(flush) = flush {
-                    // Finish writing edits before the last window's exit.
-                    self.pending_saves += 1;
-                    return flush.map(|_| Message::FinalSaveDone);
-                }
-                self.exit_if_done()
-            }
+            Message::WindowClosed(id) => self.window_closed(id),
             Message::TitleBarDoubleClicked(id) => {
                 #[cfg(target_os = "macos")]
                 if let Some(view) = self.windows.get(&id).and_then(|window| window.surface) {
@@ -1218,12 +1168,16 @@ impl Prev {
             }
             Message::ModeKnown(id, mode) => {
                 if let Some(window) = self.windows.get_mut(&id) {
-                    window.show_fullscreen(mode == window::Mode::Fullscreen);
+                    window.fullscreen = mode == window::Mode::Fullscreen;
                 }
+                self.tell_tabs(id);
                 Task::none()
             }
             Message::PointerMoved(id, point) => {
-                if let Some(images) = self.images_mut(id) {
+                let Some(tab) = self.front(id) else {
+                    return Task::none();
+                };
+                if let Some(images) = self.images_mut(tab) {
                     images.pointer_at(point);
                 }
                 let Some(window) = self.windows.get(&id) else {
@@ -1235,7 +1189,7 @@ impl Prev {
                 if !outside {
                     return Task::none();
                 }
-                self.with_pdf(id, |pdf| pdf.drag_pages_out())
+                self.with_pdf(tab, |pdf| pdf.drag_pages_out())
             }
             Message::FileDropped(id, path) => {
                 // No drop position comes with it; take the window's middle.
@@ -1249,18 +1203,24 @@ impl Prev {
             Message::DropDecoded(id, x, y, action, dropped, to_panel) => {
                 self.drop_in(id, x, y, action, dropped, to_panel)
             }
-            Message::CloseRequested(id) => {
-                if self
-                    .images_mut(id)
-                    .is_some_and(|images| !images.request_close())
-                {
-                    return Task::none();
-                }
-                window::close(id)
-            }
+            Message::CloseRequested(id) => self.close_window(id),
             Message::FinalSaveDone => {
                 self.pending_saves = self.pending_saves.saturating_sub(1);
                 self.exit_if_done()
+            }
+            // Ctrl+Tab goes through tabs on every system; macOS keeps ⌘Tab.
+            Message::Key(id, Key::Named(keyboard::key::Named::Tab), modifiers)
+                if cfg!(target_os = "macos")
+                    && modifiers.control()
+                    && !modifiers.alt()
+                    && !modifiers.logo() =>
+            {
+                let action = if modifiers.shift() {
+                    Action::PreviousTab
+                } else {
+                    Action::NextTab
+                };
+                self.shortcut(id, action)
             }
             Message::Key(_, Key::Named(keyboard::key::Named::Tab), modifiers)
                 if !modifiers.command() && !modifiers.alt() =>
@@ -1272,8 +1232,9 @@ impl Prev {
                 }
             }
             Message::EscapeTaken(id) => self
-                .markdown_mut(id)
-                .map(|markdown| {
+                .front(id)
+                .and_then(|id| Some((id, self.markdown_mut(id)?)))
+                .map(|(id, markdown)| {
                     markdown
                         .escape_taken()
                         .map(move |message| Message::Markdown(id, message))
@@ -1282,6 +1243,9 @@ impl Prev {
             Message::Key(id, key, modifiers) => match shortcuts::lookup(&key, modifiers) {
                 Some(action) => self.shortcut(id, action),
                 None => {
+                    let Some(id) = self.front(id) else {
+                        return Task::none();
+                    };
                     let handled = self.pdf_mut(id).and_then(|pdf| pdf.key(&key, modifiers));
                     if let Some(task) = handled {
                         let task = task.map(move |message| Message::Pdf(id, message));
@@ -1298,14 +1262,12 @@ impl Prev {
                 // Shift, or Command on macOS, moves dropped pages instead of
                 // copying them; Ctrl puts drops in the sidebar.
                 self.control = modifiers.control();
+                self.modifiers = modifiers;
                 prev::dnd::set_prefer_move(
                     modifiers.shift() || (cfg!(target_os = "macos") && modifiers.logo()),
                 );
-                if let Some(pdf) = self.pdf_mut(id) {
-                    pdf.set_modifiers(modifiers);
-                }
-                if let Some(images) = self.images_mut(id) {
-                    images.set_modifiers(modifiers);
+                if let Some(tab) = self.front(id).and_then(|tab| self.tabs.get_mut(&tab)) {
+                    tab.set_modifiers(modifiers);
                 }
                 Task::none()
             }
@@ -1390,15 +1352,10 @@ impl Prev {
                 Task::none()
             }
             Message::Pointer(id, inside) => {
-                if let Some(pdf) = self.pdf_mut(id) {
-                    pdf.set_pointer_inside(inside);
+                if let Some(window) = self.windows.get_mut(&id) {
+                    window.pointer_inside = inside;
                 }
-                if let Some(images) = self.images_mut(id) {
-                    images.set_pointer_inside(inside);
-                }
-                if let Some(document) = self.markdown_mut(id) {
-                    document.set_pointer_inside(inside);
-                }
+                self.tell_tabs(id);
                 Task::none()
             }
             Message::AutoHideToolbarToggled(enabled) => {
@@ -1407,18 +1364,19 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
-            Message::MouseReleased(id) => match self.pdf_mut(id) {
-                Some(pdf) if pdf.wants_release() => self.with_pdf(id, |pdf| {
-                    pdf.update(pdf_window::Message::ThumbnailsReleased)
-                }),
+            Message::MouseReleased(id) => match self.front(id) {
+                Some(tab) if self.pdf_mut(tab).is_some_and(|pdf| pdf.wants_release()) => self
+                    .with_pdf(tab, |pdf| {
+                        pdf.update(pdf_window::Message::ThumbnailsReleased)
+                    }),
                 _ => Task::none(),
             },
             Message::Perform(id, action) => self.perform(id, action),
             Message::DialogFinished(id, result) => match result {
-                Ok(paths) => self.open_paths_if_any(paths),
+                Ok(paths) => self.open_from(id, paths),
                 Err(error) => {
-                    if let Some(window) = self.windows.get_mut(&id) {
-                        window.notice = Some(prev::fl!("app-file-dialog-failed", error = error));
+                    if let Some(tab) = self.tabs.get_mut(&id) {
+                        tab.notice = Some(prev::fl!("app-file-dialog-failed", error = error));
                     }
                     Task::none()
                 }
@@ -1478,8 +1436,8 @@ impl Prev {
                 Task::none()
             }
             Message::DismissNotice(id) => {
-                if let Some(window) = self.windows.get_mut(&id) {
-                    window.notice = None;
+                if let Some(tab) = self.tabs.get_mut(&id) {
+                    tab.notice = None;
                 }
                 Task::none()
             }
@@ -1571,28 +1529,21 @@ impl Prev {
         else {
             return Task::none();
         };
-        let pdf = match &mut window.content {
-            Content::Document(Document { pdf: Some(pdf), .. }) => Some(pdf),
-            _ => None,
+        let Some(tab) = self.tabs.get_mut(&window.front) else {
+            return Task::none();
         };
         match event {
             DragEvent::Entered { accepted, x, y, .. } => {
                 window.drag_hover = accepted;
-                if let Some(pdf) = pdf {
-                    pdf.drag_over(accepted.then_some((x as f32, y as f32)));
-                }
+                tab.drag_over(accepted.then_some((x as f32, y as f32)));
             }
             DragEvent::Left { .. } => {
                 window.drag_hover = false;
-                if let Some(pdf) = pdf {
-                    pdf.drag_over(None);
-                }
+                tab.drag_over(None);
             }
             DragEvent::Moved { x, y, .. } => {
-                if let Some(pdf) = pdf
-                    && window.drag_hover
-                {
-                    pdf.drag_over(Some((x as f32, y as f32)));
+                if window.drag_hover {
+                    tab.drag_over(Some((x as f32, y as f32)));
                 }
             }
             DragEvent::Dropped {
@@ -1607,13 +1558,11 @@ impl Prev {
                 let (x, y) = (x as f32, y as f32);
                 let to_panel = self.control || prev::dnd::control_held();
                 // Pictures joining an image window's images need files.
-                let as_file = match &window.content {
-                    Content::Document(Document {
-                        images: Some(images),
-                        ..
-                    }) => images.takes_files(x, to_panel),
-                    _ => false,
-                };
+                let as_file = matches!(
+                    &tab.content,
+                    Content::Document(Document { images: Some(images), .. })
+                        if images.takes_files(x, to_panel)
+                );
                 return Task::perform(
                     prev::image::editor::spawn(move || {
                         if as_file {
@@ -1642,18 +1591,31 @@ impl Prev {
     /// Hands a drop to the window it landed on, opening files it leaves.
     fn drop_in(
         &mut self,
-        id: window::Id,
+        window: window::Id,
         x: f32,
         y: f32,
         action: prev::drag::Action,
         dropped: prev::drag::Dropped,
         to_panel: bool,
     ) -> Task<Message> {
-        let from_here = self.drag_origin == Some(id);
-        let Some(window) = self.windows.get_mut(&id) else {
+        let Some(id) = self.front(window) else {
             return Task::none();
         };
-        let (task, files) = match &mut window.content {
+        // Files let go over the tabs become tabs.
+        if self.is_over_strip(window, y) {
+            return match dropped {
+                prev::drag::Dropped::Files(files) if !files.is_empty() => {
+                    let spot = self.spot_among_tabs(window);
+                    self.open_at(files, spot)
+                }
+                _ => Task::none(),
+            };
+        }
+        let from_here = self.drag_origin == Some(id);
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return Task::none();
+        };
+        let (task, files) = match &mut tab.content {
             Content::Document(Document { pdf: Some(pdf), .. }) => {
                 let (task, files) = pdf.drop_in(x, y, dropped, action, to_panel);
                 (task.map(move |message| Message::Pdf(id, message)), files)
@@ -1678,35 +1640,29 @@ impl Prev {
         };
         // Updates that start drags or change windows run as usual.
         let after = self.with_pdf(id, |_| Task::none());
-        Task::batch([task, after, self.open_paths_if_any(files)])
-    }
-
-    /// Answers a call on the control channel. The tools come in later;
-    /// `ping` says which prev answers.
-    fn open_paths_if_any(&mut self, paths: Vec<PathBuf>) -> Task<Message> {
-        if paths.is_empty() {
-            Task::none()
-        } else {
-            self.open_paths(paths)
-        }
+        Task::batch([task, after, self.open_from(id, files)])
     }
 
     /// Runs `action` in window `id`, from its shortcut or a menu item: the
     /// window's document takes it first, then the app.
     fn shortcut(&mut self, id: window::Id, action: Action) -> Task<Message> {
         if action == Action::Escape
-            && let Some(task) = self.answer_prompt(id, false)
+            && let Some(tab) = self.front(id)
+            && let Some(task) = self.answer_prompt(tab, false)
         {
             return task;
         }
         if action == Action::Escape
-            && self
-                .windows
-                .get(&id)
-                .is_some_and(|window| window.settings_open)
+            && let Some(window) = self.windows.get_mut(&id)
+            && (window.settings_open || window.menu_open)
         {
-            return self.update(Message::CloseSettings(id));
+            window.settings_open = false;
+            window.menu_open = false;
+            return Task::none();
         }
+        let Some(id) = self.front(id) else {
+            return Task::none();
+        };
         if let Some(task) = self.pdf_mut(id).and_then(|pdf| pdf.shortcut(action)) {
             let task = task.map(move |message| Message::Pdf(id, message));
             return Task::batch([task, self.with_pdf(id, |_| Task::none())]);
@@ -1717,33 +1673,43 @@ impl Prev {
         {
             return task.map(move |message| Message::Markdown(id, message));
         }
-        match self
-            .images_mut(id)
-            .and_then(|images| images.shortcut(action))
-        {
-            Some(task) => task.map(move |message| Message::Image(id, message)),
-            None => self.perform(id, action),
+        let mut taken = false;
+        let task = self.with_images(id, |images| match images.shortcut(action) {
+            Some(task) => {
+                taken = true;
+                task
+            }
+            None => Task::none(),
+        });
+        if taken {
+            task
+        } else {
+            self.perform(id, action)
         }
     }
 
-    fn perform(&mut self, id: window::Id, action: Action) -> Task<Message> {
+    fn perform(&mut self, id: TabId, action: Action) -> Task<Message> {
         match action {
             Action::Open => Task::perform(dialog::open_files(), move |result| {
                 Message::DialogFinished(id, result)
             }),
-            Action::CloseWindow => self.update(Message::CloseRequested(id)),
+            Action::CloseWindow => self.close_tab(id),
+            Action::NewTab => match self.window_of(id) {
+                Some(window) => self.new_tab(window),
+                None => Task::none(),
+            },
+            Action::NextTab => self.step_tab(id, 1),
+            Action::PreviousTab => self.step_tab(id, -1),
+            Action::MoveTab => self.tear_off(id),
+            Action::MergeWindows => self.merge_windows(id),
             Action::Quit => {
                 // Windows with markup that would be lost ask first.
-                let ids: Vec<window::Id> = self.windows.keys().copied().collect();
-                let asking: Vec<window::Id> = ids
-                    .into_iter()
-                    .filter(|id| {
-                        self.images_mut(*id)
-                            .is_some_and(|images| !images.request_close())
-                    })
-                    .collect();
-                match asking.first() {
-                    Some(first) => window::gain_focus(*first),
+                let asking = self.asking_to_close(|_| true);
+                match asking
+                    .first()
+                    .and_then(|tab| Some((*tab, self.window_of(*tab)?)))
+                {
+                    Some((tab, id)) => Task::batch([self.show(tab), window::gain_focus(id)]),
                     None => self.quit_now(),
                 }
             }
@@ -1751,7 +1717,8 @@ impl Prev {
                 self.reset_storage_drafts();
                 self.editor_fonts = ui::source_editor::fonts::families();
                 self.document_fonts = ui::source_editor::fonts::all_families();
-                if let Some(window) = self.windows.get_mut(&id) {
+                let window = self.window_of(id);
+                if let Some(window) = window.and_then(|id| self.windows.get_mut(&id)) {
                     window.settings_open = true;
                 }
                 Task::batch([refresh_default_app_status(), self.assistant_tab_shown()])
@@ -1762,7 +1729,10 @@ impl Prev {
         }
     }
 
-    fn set_fullscreen(&mut self, id: window::Id, fullscreen: Option<bool>) -> Task<Message> {
+    fn set_fullscreen(&mut self, tab: TabId, fullscreen: Option<bool>) -> Task<Message> {
+        let Some(id) = self.window_of(tab) else {
+            return Task::none();
+        };
         let Some(window) = self.windows.get_mut(&id) else {
             return Task::none();
         };
@@ -1770,7 +1740,8 @@ impl Prev {
         if fullscreen == window.fullscreen {
             return Task::none();
         }
-        window.show_fullscreen(fullscreen);
+        window.fullscreen = fullscreen;
+        self.tell_tabs(id);
         window::set_mode(
             id,
             if fullscreen {
@@ -1793,7 +1764,9 @@ impl Prev {
     }
 
     pub fn title(&self, id: window::Id) -> String {
-        let title = self.base_title(id);
+        let title = self
+            .front(id)
+            .map_or_else(|| "prev".to_owned(), |tab| self.base_title(tab));
         if prev_store::paths::PRODUCTION {
             title
         } else {
@@ -1801,8 +1774,8 @@ impl Prev {
         }
     }
 
-    fn base_title(&self, id: window::Id) -> String {
-        match self.windows.get(&id).map(|window| &window.content) {
+    fn base_title(&self, id: TabId) -> String {
+        match self.tabs.get(&id).map(|tab| &tab.content) {
             Some(Content::Document(document)) => {
                 let path = document
                     .images
@@ -1822,8 +1795,8 @@ impl Prev {
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
-        let benchmarking = self.windows.values().any(|window| {
-            matches!(&window.content, Content::Document(Document { pdf: Some(pdf), .. }) if pdf.wants_frames())
+        let benchmarking = self.tabs.values().any(|tab| {
+            matches!(&tab.content, Content::Document(Document { pdf: Some(pdf), .. }) if pdf.wants_frames())
         });
         let frames = if benchmarking {
             window::frames().map(Message::Frame)
@@ -1896,22 +1869,27 @@ impl Prev {
         ])
     }
 
-    pub fn view(&self, id: window::Id) -> Element<'_, Message> {
-        let Some(window) = self.windows.get(&id) else {
-            return text("").into();
+    /// What tab `id` shows, with its assistant beside it.
+    fn tab_view(&self, id: TabId) -> Element<'_, Message> {
+        let Some(tab) = self.tabs.get(&id) else {
+            return space().into();
         };
-        // The assistant goes in the window's side, its whole height beside
-        // the bars, where the inspector goes; the window carries its
+        // The assistant goes in the tab's side, its whole height beside
+        // the bars, where the inspector goes; the document carries its
         // messages back.
         let side = || {
             self.panel_view(id)
                 .map(|panel| panel.map(prev::ui::Outside::new))
         };
-        let mut beside = None;
-        let body = match &window.content {
+        // The panel keeps its side in every language, as the inspector does.
+        match &tab.content {
             Content::Start => {
-                beside = self.panel_view(id);
-                start_view(id, &self.recent)
+                let window = (!self.has_company(id)).then_some(tab.window);
+                let start = start_view(id, window, &self.recent);
+                match self.panel_view(id) {
+                    Some(panel) => iced::widget::row![start, panel].into(),
+                    None => start,
+                }
             }
             Content::Document(Document { pdf: Some(pdf), .. }) => pdf
                 .view_with(side().map(|panel| panel.map(pdf_window::Message::Side)))
@@ -1931,14 +1909,30 @@ impl Prev {
                     side().map(|panel| panel.map(markdown::Message::Side)),
                 )
                 .map(move |message| Message::Markdown(id, message)),
-            Content::Document(document) => with_close(id, document_view(document)),
+            Content::Document(document) if self.has_company(id) => document_view(document),
+            Content::Document(document) => with_close(tab.window, document_view(document)),
+        }
+    }
+
+    pub fn view(&self, id: window::Id) -> Element<'_, Message> {
+        let Some(window) = self.windows.get(&id) else {
+            return text("").into();
+        };
+        let front = window.front;
+        let Some(tab) = self.tabs.get(&front) else {
+            return text("").into();
+        };
+        let content = keep::keep(front, self.tab_view(front));
+        let body: Element<'_, Message> = match self.strip_view(id) {
+            Some(strip) => iced::widget::column![strip, content].into(),
+            None => content,
         };
         // Layers over the window are always in the tree, empty when not
         // shown, so opening one keeps the state underneath, such as the
         // scroll position.
         let full = || Element::from(space().width(Fill).height(Fill));
-        let notice = match &window.notice {
-            Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(id)),
+        let notice = match &tab.notice {
+            Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(front)),
             None => full(),
         };
         let drop = if window.drag_hover {
@@ -1950,11 +1944,6 @@ impl Prev {
             self.settings_dialog(id)
         } else {
             full()
-        };
-        // The panel keeps its side in every language, as the inspector does.
-        let body = match beside {
-            Some(panel) => iced::widget::row![body, panel].into(),
-            None => body,
         };
         // Room for a transparent system title bar, in the chrome color, so
         // the bar shows prev's toolbar color behind its buttons and title.
@@ -1973,7 +1962,7 @@ impl Prev {
         } else {
             body
         };
-        let prompt = self.agent_prompt(id).unwrap_or_else(full);
+        let prompt = self.agent_prompt(front).unwrap_or_else(full);
         ui::smooth::smooth(stack![body, notice, drop, settings, prompt])
     }
 
@@ -2139,11 +2128,11 @@ impl Prev {
     /// Gives every text window the editor settings.
     fn apply_editing(&mut self) {
         let editing = self.editing();
-        for window in self.windows.values_mut() {
+        for tab in self.tabs.values_mut() {
             if let Content::Document(Document {
                 markdown: Some(document),
                 ..
-            }) = &mut window.content
+            }) = &mut tab.content
             {
                 document.set_editing(editing.clone());
             }
@@ -2528,14 +2517,19 @@ fn with_close<'a>(id: window::Id, content: Element<'a, Message>) -> Element<'a, 
     }
 }
 
-/// The start window's list of recent files.
-fn recent_view(files: &[Recent]) -> Element<'_, Message> {
+/// The icon that stands for a kind of file.
+fn kind_icon(kind: FileKind) -> Icon {
+    match kind {
+        FileKind::Pdf => Icon::PictureAsPdf,
+        FileKind::Image(_) | FileKind::Svg => Icon::Image,
+        FileKind::Markdown | FileKind::Text => Icon::Draft,
+    }
+}
+
+/// The start page's list of recent files, opened from tab `id`.
+fn recent_view(id: TabId, files: &[Recent]) -> Element<'_, Message> {
     let entry = |file: &Recent| {
-        let glyph = match file.kind {
-            FileKind::Pdf => Icon::PictureAsPdf,
-            FileKind::Image(_) | FileKind::Svg => Icon::Image,
-            FileKind::Markdown | FileKind::Text => Icon::Draft,
-        };
+        let glyph = kind_icon(file.kind);
         let name = file.path.file_name().unwrap_or_default();
         let folder = file.path.parent().unwrap_or(Path::new(""));
         let folder = prev_store::paths::abbreviate_home(folder);
@@ -2556,7 +2550,7 @@ fn recent_view(files: &[Recent]) -> Element<'_, Message> {
         .shape(button::Shape::Square)
         .height(RECENT_ROW_HEIGHT)
         .width(Fill)
-        .on_press(Message::OpenRecent(file.path.clone()))
+        .on_press(Message::OpenRecent(id, file.path.clone()))
         .into()
     };
     let heading = row![
@@ -2573,7 +2567,9 @@ fn recent_view(files: &[Recent]) -> Element<'_, Message> {
     .into()
 }
 
-fn start_view(id: window::Id, recent: &[Recent]) -> Element<'_, Message> {
+/// The start page in tab `id`; `window` is the one it closes with its own
+/// button, unless the tabs over it have one.
+fn start_view(id: TabId, window: Option<window::Id>, recent: &[Recent]) -> Element<'_, Message> {
     let hints = [Action::Open, Action::Settings]
         .into_iter()
         .filter_map(|action| Some((action, shortcuts::label(action)?)))
@@ -2604,7 +2600,7 @@ fn start_view(id: window::Id, recent: &[Recent]) -> Element<'_, Message> {
             ui::with_icon(Kind::Filled, Icon::FolderOpen, prev::fl!("app-start-open"))
                 .size(button::Size::Medium)
                 .on_press(Message::Perform(id, Action::Open)),
-            recent_view(recent),
+            recent_view(id, recent),
         ]
     };
     let content = container(welcome.spacing(16).align_x(Center))
@@ -2616,8 +2612,8 @@ fn start_view(id: window::Id, recent: &[Recent]) -> Element<'_, Message> {
         action_name(Action::Settings),
         Some(Message::Perform(id, Action::Settings)),
     );
-    let corner =
-        std::iter::once(settings).chain(prev::ui::close_window(Message::CloseRequested(id)));
+    let close = window.and_then(|id| prev::ui::close_window(Message::CloseRequested(id)));
+    let corner = std::iter::once(settings).chain(close);
     stack![content, container(row(corner)).align_right(Fill).padding(8)].into()
 }
 
@@ -2654,6 +2650,18 @@ fn fit_to_monitor(id: window::Id) -> Task<Message> {
 #[cfg(target_os = "linux")]
 fn fit_to_monitor(_id: window::Id) -> Task<Message> {
     Task::none()
+}
+
+/// How prev's windows open.
+fn window_settings(size: Size) -> window::Settings {
+    window::Settings {
+        size,
+        platform_specific: platform_settings(),
+        // Windows with markup that would be lost ask first.
+        exit_on_close_request: false,
+        icon: window_icon(),
+        ..window::Settings::default()
+    }
 }
 
 /// On Linux, the app id desktops match windows and launchers by.

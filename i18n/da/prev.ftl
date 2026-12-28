@@ -27,6 +27,8 @@ settings-title = Indstillinger
 settings-appearance = Udseende
 settings-colors = Farver
 settings-windows = Vinduer
+settings-open-in-tabs = Åbn filer i faner
+settings-open-in-tabs-note = I det vindue, du bruger, i stedet for deres egne vinduer. { $shortcut } åbner en ny fane i begge tilfælde.
 settings-default-app = Standardapp
 settings-default-app-label = Åbn filer med prev
 settings-default-app-note = Gør prev til den app, der åbner PDF'er, billeder, SVG-tegninger og Markdown-filer.
@@ -395,6 +397,15 @@ pages-export-stopped = eksporten stoppede
 # Under the app name in a window with no file open.
 app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
 app-start-open = Åbn…
+tab-new = Ny fane
+tab-close = Luk fane
+tab-next = Næste fane
+tab-previous = Forrige fane
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Flyt fane til nyt vindue
+tab-merge-windows = Saml alle vinduer
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Indstillinger for faner
 app-recent = Seneste filer
 app-recent-clear = Ryd
 # A window title in a development build; $title is the usual title.

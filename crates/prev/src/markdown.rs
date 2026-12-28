@@ -396,6 +396,7 @@ pub struct MarkdownWindow {
     assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
     fullscreen: bool,
+    window_buttons: bool,
     pointer_inside: bool,
     scroll_id: Id,
     search_id: Id,
@@ -647,6 +648,12 @@ impl MarkdownWindow {
         self.fullscreen = fullscreen;
     }
 
+    /// Whether the toolbar ends with the window's buttons where the
+    /// desktop draws none: not while tabs over it have them.
+    pub fn set_window_buttons(&mut self, shown: bool) {
+        self.window_buttons = shown;
+    }
+
     pub fn inspector_shown(&self) -> bool {
         self.inspector
     }
@@ -695,6 +702,7 @@ impl MarkdownWindow {
             full_width: false,
             assistant_shown: false,
             fullscreen: false,
+            window_buttons: true,
             pointer_inside: true,
             scroll_id: Id::unique(),
             search_id: Id::unique(),
@@ -3628,7 +3636,8 @@ impl MarkdownWindow {
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
-        );
+        )
+        .filter(|_| self.window_buttons);
         let width = width
             - window_buttons
                 .as_ref()

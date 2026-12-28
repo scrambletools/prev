@@ -27,6 +27,8 @@ settings-title = Réglages
 settings-appearance = Apparence
 settings-colors = Couleurs
 settings-windows = Fenêtres
+settings-open-in-tabs = Ouvrir les fichiers dans des onglets
+settings-open-in-tabs-note = Dans la fenêtre que vous utilisez, au lieu de fenêtres séparées. { $shortcut } ouvre un nouvel onglet dans les deux cas.
 settings-default-app = App par défaut
 settings-default-app-label = Ouvrir les fichiers avec prev
 settings-default-app-note = Faire de prev l’app qui ouvre les PDF, les images, les dessins SVG et les fichiers Markdown.
@@ -395,6 +397,15 @@ pages-export-stopped = l’exportation s’est interrompue
 # Under the app name in a window with no file open.
 app-start-hint = Ouvrez ou déposez un fichier PDF, image, SVG ou Markdown.
 app-start-open = Ouvrir…
+tab-new = Nouvel onglet
+tab-close = Fermer l'onglet
+tab-next = Onglet suivant
+tab-previous = Onglet précédent
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Déplacer l'onglet vers une nouvelle fenêtre
+tab-merge-windows = Fusionner toutes les fenêtres
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Options des onglets
 app-recent = Fichiers récents
 app-recent-clear = Effacer
 # A window title in a development build; $title is the usual title.

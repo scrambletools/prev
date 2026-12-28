@@ -24,7 +24,7 @@ pub(crate) enum External {
     /// clients.
     Control(prev::control::Call),
     /// What a window's assistant chat or one of its tool calls said.
-    Assistant(iced::window::Id, app::assistant::Heard),
+    Assistant(app::TabId, app::assistant::Heard),
 }
 
 static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);

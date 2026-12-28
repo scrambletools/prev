@@ -27,6 +27,8 @@ settings-title = Instellingen
 settings-appearance = Weergave
 settings-colors = Kleuren
 settings-windows = Vensters
+settings-open-in-tabs = Bestanden in tabbladen openen
+settings-open-in-tabs-note = In het venster dat je gebruikt, in plaats van in eigen vensters. { $shortcut } opent altijd een nieuw tabblad.
 settings-default-app = Standaardapp
 settings-default-app-label = Bestanden openen met prev
 settings-default-app-note = Maak prev de app die pdf’s, afbeeldingen, SVG-tekeningen en Markdown-bestanden opent.
@@ -395,6 +397,15 @@ pages-export-stopped = exporteren is gestopt
 # Under the app name in a window with no file open.
 app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
 app-start-open = Openen…
+tab-new = Nieuw tabblad
+tab-close = Sluit tabblad
+tab-next = Volgend tabblad
+tab-previous = Vorig tabblad
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Verplaats tabblad naar nieuw venster
+tab-merge-windows = Voeg alle vensters samen
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Tabbladopties
 app-recent = Recente bestanden
 app-recent-clear = Wissen
 # A window title in a development build; $title is the usual title.

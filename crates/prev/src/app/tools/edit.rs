@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use base64::Engine;
-use iced::{Task, window};
+use iced::Task;
 use prev::control::Error;
 use prev::filetype::{self, FileKind};
 use prev::image::editor;
@@ -25,7 +25,7 @@ use serde_json::json;
 use super::markup::{Route, later_edits};
 use super::read::{Shown, answered, failed, invalid, off_thread};
 use super::{Answer, Kind, Output, Tool, number, reply, tool};
-use crate::app::{Message, Prev};
+use crate::app::{Message, Prev, TabId};
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
@@ -394,7 +394,7 @@ impl Prev {
         &self,
         window: Option<u64>,
         tool: &str,
-    ) -> Result<(window::Id, &ImageWindow), Error> {
+    ) -> Result<(TabId, &ImageWindow), Error> {
         match self.shown(window)? {
             (id, Shown::Image(images)) => {
                 if images.agent_markup().is_some() {
@@ -802,7 +802,7 @@ impl Prev {
     /// replace_image saved the file: the window shows it anew.
     pub(in crate::app) fn image_replaced(
         &mut self,
-        id: window::Id,
+        id: TabId,
         answer: &Answer,
         result: Result<(u32, u32), Error>,
     ) -> Task<Message> {

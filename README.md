@@ -174,8 +174,8 @@ For a walkthrough of every feature with more screenshots, see
     pointer is outside the window.
 - **Settings** (the gear button or Ctrl+,), in tabs: appearance, the
   system accent color, the floating toolbar and its transparency,
-  animations, corner radius, the interface and input languages, text
-  recognition in scans and its languages, the
+  animations, corner radius, the interface and input languages, opening
+  files in tabs, text recognition in scans and its languages, the
   assistant's models, the agents allowed to control prev, and where
   signatures, version history and bookmarks are kept. They are saved in `~/.config/prev.toml`
   (`%APPDATA%\prev\prev.toml` on Windows,
@@ -189,7 +189,7 @@ For a walkthrough of every feature with more screenshots, see
   stays on your
   computer, or a cloud model from Anthropic, OpenAI or Google with your
   API key,
-  kept in the system's keychain. Each window has its own chat, and the
+  kept in the system's keychain. Each document has its own chat, and the
   model can be changed mid-chat. See
   [Using the assistant](#using-the-assistant).
 - **AI agents**: `prev --mcp` serves prev's tools over MCP, so Claude
@@ -198,7 +198,9 @@ For a walkthrough of every feature with more screenshots, see
   where Settings says to. prev bundles no model and listens on no
   network. See [Using prev with AI agents](#using-prev-with-ai-agents).
 - **Desktop integration**
-  - One window per document, with a single running instance.
+  - One window per document, or tabs, with a single running instance.
+    Ctrl+T opens a new tab, tabs drag along the strip or out into
+    windows of their own, and a setting opens every file in a tab.
   - Open files from the file dialog or by dragging them onto a window.
   - Drag and drop with other apps both ways, on Wayland, Windows and
     macOS.
@@ -385,6 +387,9 @@ Where `prev` is not on the path, give its whole path:
 for local models take the same command, often as
 `{ "mcpServers": { "prev": { "command": "prev", "args": ["--mcp"] } } }`.
 
+An agent sees each tab as a window of its own, and is told which share
+one; showing something in a tab brings it to the front.
+
 The first time an agent connects, prev asks whether to let it in. Settings
 turns outside control off, lists the agents allowed, and has a switch for
 each kind of tool (reading, the view, markup, edits, signing, redacting,
@@ -478,6 +483,8 @@ lists each shortcut too.
 | Action | Shortcut |
 |---|---|
 | Open | Ctrl+O |
+| New tab | Ctrl+T |
+| Next, previous tab | Ctrl+Tab, Ctrl+Shift+Tab, or Ctrl+PageDown, Ctrl+PageUp |
 | Find, next, previous | Ctrl+F, Ctrl+G, Ctrl+Shift+G |
 | Zoom in, out, actual size, fit | Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+9 |
 | Go to page | Ctrl+Alt+G |
@@ -528,7 +535,8 @@ mean the command key (⌘ on macOS, where Control is left to the system),
 character or one of `Esc`, `Enter`, `Tab`, `Space`, `Backspace`,
 `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`,
 `Left`, `Right` and `F1` to `F12`. The actions are:
-open, close-window, quit, settings, print, full-screen, slideshow,
+open, new-tab, next-tab, previous-tab, move-tab-to-window,
+merge-windows, close-window, quit, settings, print, full-screen, slideshow,
 copy, paste, select-all, find, find-next, find-previous, zoom-in,
 zoom-out, actual-size, zoom-to-fit, hide-sidebar, thumbnails, contents,
 notes, bookmarks, search-results, markup, bookmark, go-to-page,

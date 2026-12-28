@@ -21,6 +21,8 @@ use crate::shortcuts::{self, Action};
 thread_local! {
     /// The menu bar in use; AppKit only borrows it.
     static MENU: RefCell<Option<Menu>> = const { RefCell::new(None) };
+    /// The item that closes what is in front: a tab, or a window with one.
+    static CLOSE: RefCell<Option<MenuItem>> = const { RefCell::new(None) };
 }
 
 type Handler = Box<dyn Fn(Action) + Send>;
@@ -77,6 +79,11 @@ const ACTIONS: &[(&str, Action)] = &[
     ("go-to-page", Action::GoToPage),
     ("back", Action::Back),
     ("forward", Action::Forward),
+    ("new-tab", Action::NewTab),
+    ("next-tab", Action::NextTab),
+    ("previous-tab", Action::PreviousTab),
+    ("move-tab", Action::MoveTab),
+    ("merge-windows", Action::MergeWindows),
     ("bookmark", Action::ToggleBookmark),
     ("markup", Action::ShowMarkup),
     ("rotate-left", Action::RotateLeft),
@@ -253,6 +260,22 @@ pub fn install() {
     }
 }
 
+/// Names what Close closes: a tab while the window in front has several.
+pub fn name_close(tab: bool) {
+    let label = if tab {
+        crate::fl!("tab-close")
+    } else {
+        crate::fl!("menu-close")
+    };
+    CLOSE.with(|slot| {
+        if let Some(close) = &*slot.borrow()
+            && close.text() != label
+        {
+            close.set_text(label);
+        }
+    });
+}
+
 fn build() -> muda::Result<Menu> {
     use crate::fl;
     let separator = PredefinedMenuItem::separator;
@@ -280,12 +303,15 @@ fn build() -> muda::Result<Menu> {
             &item("quit", fl!("menu-quit")),
         ],
     )?;
+    let close = item("close", fl!("menu-close"));
+    CLOSE.with(|slot| *slot.borrow_mut() = Some(close.clone()));
     let file = Submenu::with_items(
         fl!("menu-file"),
         true,
         &[
+            &item("new-tab", fl!("tab-new")),
             &item("open", fl!("menu-open")),
-            &item("close", fl!("menu-close")),
+            &close,
             &separator(),
             &item("export", fl!("menu-export")),
             &separator(),
@@ -380,6 +406,11 @@ fn build() -> muda::Result<Menu> {
         &[
             &PredefinedMenuItem::minimize(Some(&fl!("menu-minimize"))),
             &PredefinedMenuItem::maximize(Some(&fl!("menu-zoom"))),
+            &separator(),
+            &item("previous-tab", fl!("tab-previous")),
+            &item("next-tab", fl!("tab-next")),
+            &item("move-tab", fl!("tab-to-window")),
+            &item("merge-windows", fl!("tab-merge-windows")),
             &separator(),
             &PredefinedMenuItem::bring_all_to_front(Some(&fl!("menu-bring-all-to-front"))),
         ],

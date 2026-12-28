@@ -451,6 +451,7 @@ pub struct ImageWindow {
     assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
     fullscreen: bool,
+    window_buttons: bool,
     pending_export: Option<PendingExport>,
     /// The export choices, kept for the next export from this window, and
     /// whether their dialog is showing.
@@ -631,6 +632,7 @@ impl ImageWindow {
             inspector: None,
             assistant_shown: false,
             fullscreen: false,
+            window_buttons: true,
             pending_export: None,
             export_choice: None,
             notice: None,
@@ -694,6 +696,12 @@ impl ImageWindow {
     /// Shows the full screen button as the window is.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
+    }
+
+    /// Whether the toolbar ends with the window's buttons where the
+    /// desktop draws none: not while tabs over it have them.
+    pub fn set_window_buttons(&mut self, shown: bool) {
+        self.window_buttons = shown;
     }
 
     /// Whether the window shows a panel of its own on the right, which the
@@ -2699,7 +2707,8 @@ impl ImageWindow {
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
-        );
+        )
+        .filter(|_| self.window_buttons);
         let width = width
             - window_buttons
                 .as_ref()

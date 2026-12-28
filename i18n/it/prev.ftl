@@ -27,6 +27,8 @@ settings-title = Impostazioni
 settings-appearance = Aspetto
 settings-colors = Colori
 settings-windows = Finestre
+settings-open-in-tabs = Apri i file in pannelli
+settings-open-in-tabs-note = Nella finestra che stai usando, invece che in finestre proprie. { $shortcut } apre un nuovo pannello in ogni caso.
 settings-default-app = App predefinita
 settings-default-app-label = Apri i file con prev
 settings-default-app-note = Rendi prev l’app che apre PDF, immagini, disegni SVG e file Markdown.
@@ -395,6 +397,15 @@ pages-export-stopped = l'esportazione si è interrotta
 # Under the app name in a window with no file open.
 app-start-hint = Apri o trascina qui un file PDF, un'immagine, un file SVG o Markdown.
 app-start-open = Apri…
+tab-new = Nuovo pannello
+tab-close = Chiudi pannello
+tab-next = Pannello successivo
+tab-previous = Pannello precedente
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Sposta pannello in una nuova finestra
+tab-merge-windows = Unisci tutte le finestre
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Opzioni dei pannelli
 app-recent = File recenti
 app-recent-clear = Cancella
 # A window title in a development build; $title is the usual title.

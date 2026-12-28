@@ -304,6 +304,12 @@ pub struct PdfWindow {
     assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
     fullscreen: bool,
+    window_buttons: bool,
+    /// Whether the document is in view, rather than in a tab behind
+    /// another, where what scrolls cannot be reached.
+    shown: bool,
+    /// Something scrolled while the document was not in view.
+    scrolled_hidden: bool,
     /// Marking up an image: the document is a page made from the image,
     /// never saved, shown inside the image window with the markup bar.
     image_mode: bool,
@@ -393,6 +399,9 @@ impl PdfWindow {
             reverting: false,
             assistant_shown: false,
             fullscreen: false,
+            window_buttons: true,
+            shown: true,
+            scrolled_hidden: false,
             image_mode: false,
             start_view: None,
             canvas_bounds: std::cell::Cell::default(),
@@ -471,6 +480,32 @@ impl PdfWindow {
     /// Shows the full screen button as the window is.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
+    }
+
+    /// Whether the toolbar ends with the window's buttons where the
+    /// desktop draws none: not while tabs over it have them.
+    pub fn set_window_buttons(&mut self, shown: bool) {
+        self.window_buttons = shown;
+    }
+
+    /// The document's tab comes to the front, or goes behind another.
+    /// Coming back, the view goes where the document scrolled meanwhile.
+    pub fn set_shown(&mut self, shown: bool) -> Task<Message> {
+        self.shown = shown;
+        let State::Ready(viewer) = &self.state else {
+            return Task::none();
+        };
+        if !shown || !std::mem::take(&mut self.scrolled_hidden) {
+            return Task::none();
+        }
+        let to = |id: &Id, x, y| {
+            operation::scroll_to(id.clone(), scrollable::AbsoluteOffset { x, y: Some(y) })
+        };
+        Task::batch([
+            to(&self.canvas_id, Some(viewer.view.x), viewer.view.y),
+            to(&self.thumbnails_id, None, self.thumbnails_view.0),
+            to(&self.results_id, None, self.results_scroll.0),
+        ])
     }
 
     pub fn inspector_shown(&self) -> bool {
@@ -675,6 +710,10 @@ impl PdfWindow {
             viewer.selected_pages.clear();
         }
         let requests = viewer.take_requests();
+        self.scrolled_hidden |= !self.shown
+            && requests
+                .iter()
+                .any(|request| matches!(request, Request::ScrollTo { .. }));
         let follow = if viewer.current == page_before {
             Task::none()
         } else {
@@ -1889,7 +1928,8 @@ impl PdfWindow {
             self.fullscreen,
             Message::ToggleFullscreen,
             Message::CloseWindow,
-        );
+        )
+        .filter(|_| self.window_buttons);
         let width = width
             - window_buttons
                 .as_ref()

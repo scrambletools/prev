@@ -32,7 +32,7 @@ Material Design 3.
 | SVG | resvg |
 | Markdown | iced's Markdown widget (pulldown-cmark), syntect highlighting; view, export as a picture, and edit in the document itself or in the source beside it |
 | Text editing | scramble-ui's source editor on iced's `text_editor`: fixed width fonts only, Markdown highlighting, undo history and optional Vim motions; every text file opens in it |
-| Windows | One window per document; images opened together share one window with a thumbnail sidebar; one running instance |
+| Windows | One window per document, or tabs, when the user makes them or turns them on in Settings; images opened together share one window with a thumbnail sidebar; one running instance |
 | Saving | Autosave in place, with the original kept as a version ("Revert To"); Export for copies |
 | Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
 | Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), prev's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
@@ -218,6 +218,12 @@ spring in but do not fade; and it cannot give a Wayland window a parent,
 so dialogs such as Settings open inside the window that asked. The
 mouse wheel scrolls smoothly: a wrapper around each window turns wheel
 notches into short eased glides.
+
+A window shows one of its tabs, and each document, with its assistant and
+its questions, belongs to its tab (`app/tabs.rs`), so it can move to
+another window as it is. What a hidden tab's widgets remember, such as the
+scroll position, is set aside until it shows again (`app/keep.rs`).
+Tools and agents name tabs, each of which they see as a window.
 
 ## Dependency and license policy
 

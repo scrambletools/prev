@@ -27,6 +27,8 @@ settings-title = Ayarlar
 settings-appearance = Görünüm
 settings-colors = Renkler
 settings-windows = Pencereler
+settings-open-in-tabs = Dosyaları sekmelerde aç
+settings-open-in-tabs-note = Ayrı pencereler yerine kullandığınız pencerede. { $shortcut } her iki durumda da yeni sekme açar.
 settings-default-app = Varsayılan uygulama
 settings-default-app-label = Dosyaları prev ile aç
 settings-default-app-note = PDF'leri, görüntüleri, SVG çizimlerini ve Markdown dosyalarını açan uygulama prev olsun.
@@ -395,6 +397,15 @@ pages-export-stopped = dışa aktarma durdu
 # Under the app name in a window with no file open.
 app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
 app-start-open = Aç…
+tab-new = Yeni Sekme
+tab-close = Sekmeyi Kapat
+tab-next = Sonraki Sekme
+tab-previous = Önceki Sekme
+# Takes the tab out of the window and gives it a window of its own.
+tab-to-window = Sekmeyi Yeni Pencereye Taşı
+tab-merge-windows = Tüm Pencereleri Birleştir
+# The tooltip of the button for the menu beside the tabs.
+tab-menu = Sekme seçenekleri
 app-recent = Son dosyalar
 app-recent-clear = Temizle
 # A window title in a development build; $title is the usual title.
