@@ -16,7 +16,7 @@ Everything a release ships is built from this repository:
 | `packaging/flatpak/` | Flatpak manifest and the crate sources it builds from |
 | `packaging/windows/` | Windows MSI (WiX 5) and zip, made by `build.ps1`; `check-dlls.py`, which copies in the Visual C++ runtime prev.exe and heif.dll load and fails if they load any other DLL that neither ships nor comes with Windows; `install-test.ps1`; `vcpkg/`, the pinned, decode-only `heif.dll` (move its baseline to update libheif, libde265 and aom) |
 | `packaging/macos/bundle.sh` | prev.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
-| `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on macOS |
+| `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on Linux and macOS |
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
 | `.github/workflows/winget.yml` | Sends a published release to winget |

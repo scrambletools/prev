@@ -34,6 +34,15 @@ jobs:
         env:
           PREV_TESSDATA: ${{ runner.temp }}/tessdata
           PREV_TESSDATA_REQUIRED: 1
+      # Photos of several makes, developed by rawler; the macOS job has
+      # macOS develop the same ones.
+      - name: Camera RAW
+        run: |
+          scripts/fetch-raw-samples.sh "$RUNNER_TEMP/raw"
+          cargo test --release -p prev-image --test raw_samples -- --nocapture
+        env:
+          PREV_RAW_SAMPLES: ${{ runner.temp }}/raw
+          PREV_RAW_SAMPLES_REQUIRED: 1
       - name: Render regression
         run: |
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
