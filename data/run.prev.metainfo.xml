@@ -93,6 +93,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="2.6.0" date="2026-12-27">
+      <description>
+        <p>Documents can open in tabs, and Split View shows two of them side by side, scrolling together. Text in scanned PDFs can be recognized, then searched, selected and copied. PDFs open where you left them, can show dark or paper page colors, list search results by page, and have Back and Forward and Revert To. Drawn ink has two erasers. Cropped photos no longer keep a preview of the original.</p>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-12-14">
       <description>
         <p>Markdown documents can be edited where they show, with a bar for bold, links, headings, lists, tables and images, or as source beside the document. Text files of any kind open in the same editor. Settings has fonts for Markdown and for raw text, Vim motions for the text editor, and Check for Updates, which installs a newer release from GitHub when you ask.</p>
