@@ -160,8 +160,6 @@ jobs:
         run: cargo build --release --locked -p prev
         env:
           PREV_PRODUCTION: '1'
-          # Tesseract's fast code for ARM needs Clang.
-          CXX_aarch64_pc_windows_msvc: C:\Program Files\LLVM\bin\clang-cl.exe
       # prev.exe is a Windows GUI program, which PowerShell would not wait
       # for.
       - name: Check that it runs

@@ -73,11 +73,10 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
     ] {
         base.include(source.join(part));
     }
-    let compiler = base.get_compiler();
-    let is_msvc = compiler.is_like_msvc();
-    // Tesseract's NEON code is not for MSVC, which builds the slow code
-    // instead. Clang's cl can build it.
-    let has_neon = !is_msvc || compiler.is_like_clang_cl();
+    let is_msvc = base.get_compiler().is_like_msvc();
+    // Tesseract's NEON code does not build with MSVC, so recognition is
+    // slower on Windows on ARM.
+    let has_neon = !is_msvc;
     if is_msvc {
         base.flag("/utf-8").flag("/EHsc");
     }
