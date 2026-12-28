@@ -24,6 +24,7 @@ markup-menu-color = Colour
 
 ## PDF window
 
+pdf-page-color = Page colour
 pdf-file-dialog-failed = Could not show the file dialogue: { $error }
 
 ## Start window

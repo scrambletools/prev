@@ -571,6 +571,10 @@
   "page": "guide.html",
   "text": "The toolbar holds the page number, zoom, fit to page or width, actual size, and the view mode: continuous scroll, single page or two pages side by side. Image windows share its layout: what is shown and the view on the left, editing, the panels and Export on the right. Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at any zoom because they render in tiles on background threads. Ctrl+drag pans around a zoomed-in view whatever tool is chosen, and in image windows a plain drag on the picture does too (unless the selection tool or markup is in use). The middle mouse button scrolls as in a browser."
  },
+ "968784bc579e": {
+  "page": "guide.html",
+  "text": "<strong>Page color</strong>, the moon in the toolbar, shows PDFs as dark text on warm paper or light text on dark pages. Pictures keep their colors, and files, prints and exports do not change."
+ },
  "4ff9ae863599": {
   "page": "guide.html",
   "text": "The sidebar (the button at the far left, or Ctrl+Alt+2 to 5) has four tabs: page thumbnails, the table of contents, highlights and notes, and bookmarks (Ctrl+D bookmarks the current page). Drag the sidebar's edge to make it wider; the thumbnails grow with it."

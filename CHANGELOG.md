@@ -33,6 +33,10 @@ All notable changes to prev. Versions follow
 - Revert To for PDFs: the inspector lists the earlier versions prev kept
   of the file and puts one back. The version it replaces is kept too, so
   you can go back to it.
+- Page color in the PDF toolbar: show pages as dark text on warm paper or
+  light text on dark pages, in every PDF. Pictures and highlights keep
+  their colors. Only the screen changes: files, prints, exports and copies
+  stay as they are.
 - Two erasers for drawn ink in the markup toolbar, on PDFs and images. The
   circle eraser rubs out the ink under it, splitting strokes, in four
   sizes; the stroke eraser takes away each stroke it touches. A swipe is
@@ -87,7 +91,8 @@ All notable changes to prev. Versions follow
 [AOE-234](https://github.com/AOE-234) wrote the panning, pinch,
 scrolling and recent files changes. The form, photo and saving fixes
 follow ones they made in [Cove](https://github.com/AOE-234/cove), and
-the erasers are adapted from Cove's. The idea for tabs is Cove's too.
+the erasers and page colors are adapted from Cove's. The idea for tabs is
+Cove's too.
 
 ## [2.5.0] - 2026-12-14
 

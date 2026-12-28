@@ -53,6 +53,8 @@ pub struct Settings {
     pub editor_font: Option<String>,
     /// Family name of the font Markdown documents are shown in; prev's own font when unset or not installed.
     pub document_font: Option<String>,
+    /// The colors PDF pages are shown in.
+    pub page_color: PageColor,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
     /// Remember recent files and where each PDF was left.
@@ -118,6 +120,7 @@ impl Default for Settings {
             animations: false,
             editor_font: None,
             document_font: None,
+            page_color: PageColor::Original,
             vim_mode: false,
             remember_files: true,
             recognize_text: false,
@@ -238,6 +241,18 @@ pub enum Appearance {
     Dark,
 }
 
+/// The colors PDF pages are shown in on screen; the files keep their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageColor {
+    #[default]
+    Original,
+    /// Dark ink on warm paper.
+    Paper,
+    /// Light ink on dark paper.
+    Dark,
+}
+
 #[derive(Debug)]
 pub enum LoadError {
     Io(io::Error),
@@ -347,6 +362,7 @@ mod tests {
             appearance: Appearance::Dark,
             system_accent: false,
             auto_hide_toolbar: true,
+            page_color: PageColor::Dark,
             signatures: PathBuf::from("/srv/signatures"),
             allowed_agents: vec!["claude-code".to_owned()],
             assistant_model: Some("ollama-qwen3.8".to_owned()),
@@ -355,6 +371,7 @@ mod tests {
         settings.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("appearance = \"dark\""), "{text}");
+        assert!(text.contains("page-color = \"dark\""), "{text}");
         assert!(text.contains("system-accent = false"), "{text}");
         assert!(text.contains("auto-hide-toolbar = true"), "{text}");
         assert!(text.contains("corner-radius = 20"), "{text}");

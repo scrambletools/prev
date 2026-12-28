@@ -242,6 +242,12 @@ pdf-actual-size = Actual size
 pdf-view-continuous = Continuous scroll
 pdf-view-single-page = Single page
 pdf-view-two-pages = Two pages
+# The colors PDF pages are shown in: their own, dark on warm paper, or
+# light on dark.
+pdf-page-color = Page color
+pdf-page-color-original = Original
+pdf-page-color-paper = Paper
+pdf-page-color-dark = Dark
 pdf-undo = Undo
 pdf-redo = Redo
 pdf-rotate-left = Rotate left

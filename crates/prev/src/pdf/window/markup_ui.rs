@@ -20,6 +20,7 @@ use crate::image::editor::spawn;
 use crate::pdf::eraser;
 use crate::pdf::layout;
 use crate::pdf::markup::{Eraser, Shape, Tool};
+use crate::pdf::paper;
 use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
@@ -36,6 +37,7 @@ const REDACT_SLOT: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Menu {
     Pages,
+    PageColor,
     Export,
     Shapes,
     Eraser,
@@ -1113,8 +1115,9 @@ impl PdfWindow {
             let element: Element<'a, Message> = if annotation.kind == Kind::FreeText {
                 let face = page_face(annotation.style.font);
                 let font = face.font;
-                let text_color = to_color(annotation.style.text_color);
-                let lines = crate::pdf::rich_editor::Lines::new(&edit.runs, font);
+                let color = viewer.page_color;
+                let text_color = to_color(paper::ink(annotation.style.text_color, color));
+                let lines = crate::pdf::rich_editor::Lines::new(&edit.runs, font, color);
                 let editor = editor
                     .key_binding(|press| {
                         // Ctrl+B and Ctrl+I style the selection, as in a
@@ -1169,7 +1172,7 @@ impl PdfWindow {
                         .style(move |theme: &Theme, _status| {
                             let scheme = Scheme::of(theme);
                             iced::widget::text_editor::Style {
-                                background: Color::WHITE.into(),
+                                background: paper::page(color).into(),
                                 border: iced::Border {
                                     color: scheme.primary,
                                     width: 2.0,
@@ -1209,6 +1212,7 @@ impl PdfWindow {
             } else {
                 (field.rect.height() * 0.65).clamp(8.0, 14.0)
             };
+            let color = viewer.page_color;
             let secure = matches!(field.kind, FieldKind::Text { password: true, .. });
             let input = text_input("", &edit.value)
                 .id(self.field_input_id.clone())
@@ -1218,10 +1222,10 @@ impl PdfWindow {
                 .size(size * scale)
                 .padding([0.0, 2.0 * scale])
                 .width(field.rect.width() * scale)
-                .style(|theme: &Theme, _| {
+                .style(move |theme: &Theme, _| {
                     let scheme = Scheme::of(theme);
                     iced::widget::text_input::Style {
-                        background: Color::WHITE.into(),
+                        background: paper::page(color).into(),
                         border: iced::Border {
                             color: scheme.primary,
                             width: 2.0,
@@ -1229,7 +1233,7 @@ impl PdfWindow {
                         },
                         icon: scheme.on_surface_variant,
                         placeholder: scheme.outline,
-                        value: Color::BLACK,
+                        value: to_color(paper::ink(Rgb::BLACK, color)),
                         selection: crate::ui::faded(scheme.primary, 0.3),
                     }
                 });

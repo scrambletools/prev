@@ -5,6 +5,7 @@ mod arabic;
 pub mod engine;
 pub mod geometry;
 mod mupdf_annotations;
+mod mupdf_colors;
 pub mod mupdf_engine;
 mod mupdf_pages;
 

@@ -10,6 +10,8 @@ use iced::widget::text_editor;
 use iced::{Color, Font, Theme};
 use prev_pdf::annotation::{Rgb, TextRun};
 
+use super::paper::{self, PageColor};
+
 /// How a run looks in the editor.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
@@ -24,8 +26,9 @@ pub struct Lines {
 }
 
 impl Lines {
-    /// `runs` split at the line breaks of their text, in `font`.
-    pub fn new(runs: &[TextRun], font: Font) -> Self {
+    /// `runs` split at the line breaks of their text, in `font`, on a page
+    /// in `page_color`.
+    pub fn new(runs: &[TextRun], font: Font, page_color: PageColor) -> Self {
         let mut lines = vec![Vec::new()];
         let mut column = 0;
         for run in runs {
@@ -43,7 +46,9 @@ impl Lines {
                     },
                     ..font
                 },
-                color: run.color.map(to_color),
+                color: run
+                    .color
+                    .map(|color| to_color(paper::ink(color, page_color))),
             };
             for (index, part) in run.text.split('\n').enumerate() {
                 if index > 0 {
@@ -177,7 +182,7 @@ mod tests {
                 ..TextRun::default()
             },
         ];
-        let lines = Lines::new(&runs, Font::DEFAULT);
+        let lines = Lines::new(&runs, Font::DEFAULT, PageColor::Original);
         assert_eq!(lines.lines.len(), 2);
         // "café " is six bytes.
         assert_eq!(lines.lines[0][0].0, 0..6);

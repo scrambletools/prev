@@ -7,6 +7,7 @@ use prev_pdf::annotation::{Annotation, Kind, LineEnd, REDACTION_SHADE, Rgb, Text
 use prev_pdf::geometry::{Point, Rect};
 
 use super::markup::{self, handle_positions};
+use super::paper::{self, PageColor};
 
 /// Maps page points to frame coordinates.
 pub struct Mapping {
@@ -105,8 +106,15 @@ pub fn eraser(frame: &mut Frame, center: iced::Point, radius: f32, erasing: bool
 
 /// Draws an annotation roughly as MuPDF will render it; a redaction mark
 /// is outlined as its selection is, without the handles.
-pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, device_scale: f32) {
+pub fn paint(
+    frame: &mut Frame,
+    annotation: &Annotation,
+    mapping: &Mapping,
+    page_color: PageColor,
+    device_scale: f32,
+) {
     let style = &annotation.style;
+    let color = |rgb: Rgb, alpha: f32| color(paper::ink(rgb, page_color), alpha);
     let alpha = style.opacity.clamp(0.1, 1.0);
     let width = (style.line_width * mapping.scale).max(1.0);
     let dash = [6.0 * mapping.scale.max(0.5), 4.0 * mapping.scale.max(0.5)];
@@ -197,7 +205,7 @@ pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, devi
                 match markup {
                     TextMarkup::Highlight => {
                         let (origin, size) = mapping.rect(bounds);
-                        frame.fill_rectangle(origin, size, color(rgb, 0.45));
+                        frame.fill_rectangle(origin, size, self::color(rgb, 0.45));
                     }
                     _ => {
                         let y = match markup {

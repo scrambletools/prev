@@ -453,6 +453,7 @@ impl Prev {
         };
         let models = prev.load_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
+        prev::pdf::paper::choose(prev.settings.page_color);
         ui::shape::set_surface(prev.settings.corner_radius);
         ui::component::set_floating_transparency(prev.settings.overlay_transparency);
         prev.apply_motion();
@@ -1027,6 +1028,16 @@ impl Prev {
             | Message::Markdown(_, markdown::Message::ToggleFloatingBars) => {
                 let enabled = !self.settings.auto_hide_toolbar;
                 self.update(Message::AutoHideToolbarToggled(enabled))
+            }
+            Message::Pdf(_, pdf_window::Message::PageColor(color)) => {
+                self.settings.page_color = color;
+                prev::pdf::paper::choose(color);
+                self.save_settings();
+                let tabs: Vec<TabId> = self.tabs.keys().copied().collect();
+                Task::batch(
+                    tabs.into_iter()
+                        .map(|id| self.with_pdf(id, |pdf| pdf.set_page_color(color))),
+                )
             }
             Message::Pdf(id, pdf_window::Message::OpenSettings)
             | Message::Image(id, image_window::Message::OpenSettings)

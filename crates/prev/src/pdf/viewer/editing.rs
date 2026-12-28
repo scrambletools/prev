@@ -22,6 +22,7 @@ use crate::pdf::eraser;
 use crate::pdf::history::{Change, Entry, History, Step};
 use crate::pdf::layout;
 use crate::pdf::markup::{self, Eraser, Handle, Shape, Tool};
+use crate::pdf::paper;
 
 /// Preview's default markup colors.
 pub const RED: Rgb = Rgb::new(0.93, 0.16, 0.14);
@@ -923,13 +924,17 @@ impl PdfViewer {
         }
         let receiver = self.handle.lift(page, annotation.id.clone());
         let pool = std::sync::Arc::clone(&self.pool);
+        let color = self.page_color;
         let id = annotation.id.clone();
         self.current(
             async move {
                 let lifted = receiver.await.ok()?.ok()?;
-                let without =
-                    pool.render(Arc::clone(&lifted.without), scale, pixels, 1, Ticket::new());
-                let alone = pool.render(lifted.alone, scale, pixels, 1, Ticket::new());
+                let render = |display| {
+                    let shown = paper::on_screen(display, color);
+                    pool.render(shown, scale, pixels, 1, Ticket::new())
+                };
+                let without = render(Arc::clone(&lifted.without));
+                let alone = render(lifted.alone);
                 let (without, alone) = (without.await.ok()?.ok()?, alone.await.ok()?.ok()?);
                 let handle = |bitmap: Bitmap| {
                     ImageHandle::from_rgba(bitmap.width, bitmap.height, bitmap.pixels)
@@ -1122,6 +1127,7 @@ impl PdfViewer {
             top + pixels.height as f32 / scale,
         );
         let border = LOUPE_BORDER_WIDTH * scale;
+        let source = paper::on_screen(source, self.page_color);
         let receiver = self
             .pool
             .render(source, magnified, pixels, 1, Ticket::new());
@@ -1236,12 +1242,19 @@ impl PdfViewer {
             (pixels.y + pixels.height as i32) as f32 / scale,
         );
         let receiver = self.handle.draft(page, shaped.clone(), fresh);
+        let color = self.page_color;
         let pool = std::sync::Arc::clone(&self.pool);
         self.current(
             async move {
                 let display = receiver.await.ok()?.ok()?;
                 let bitmap = pool
-                    .render(display, scale, pixels, 1, Ticket::new())
+                    .render(
+                        paper::on_screen(display, color),
+                        scale,
+                        pixels,
+                        1,
+                        Ticket::new(),
+                    )
                     .await
                     .ok()?
                     .ok()?;

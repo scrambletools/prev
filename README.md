@@ -42,6 +42,9 @@ For a walkthrough of every feature with more screenshots, see
 - **Picks up where you left off:** a PDF opens at the page, zoom and
   layout you left it at, and the start window lists recent files. One
   switch in Settings turns this off and forgets them.
+- **Page colors for reading:** dark text on warm paper, or light text on
+  dark pages. Pictures keep their colors, and files, prints and exports
+  do not change.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
 - **Text in scans:** with "Recognize text in scans" on in Settings, pages

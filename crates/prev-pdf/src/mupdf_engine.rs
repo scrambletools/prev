@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use mupdf::pdf::{PdfDocument, PdfObject};
 use mupdf::text_page::{TextBlockType, TextCharFlags, TextPageFlags};
@@ -14,13 +14,13 @@ use mupdf::{
 use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::arabic::{self, Letter};
 use crate::engine::{
-    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, LinkTarget, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result,
+    Bitmap, CropBox, Document, Engine, Error, ExportOptions, KeptArea, Lifted, Link, LinkTarget,
+    Metadata, OutlineItem, PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
 use crate::recognize::{Recognized, Scan};
 use crate::text::{TextChar, TextLayout, TextLine, whole_matches};
-use crate::{mupdf_annotations, mupdf_pages};
+use crate::{mupdf_annotations, mupdf_colors, mupdf_pages};
 
 const MAX_SEARCH_HITS: u32 = 10_000;
 
@@ -251,6 +251,7 @@ impl Document for MupdfDocument {
             list,
             bounds,
             transparent: false,
+            kept: OnceLock::new(),
             recognized: self.recognized_in(index),
         }))
     }
@@ -266,6 +267,7 @@ impl Document for MupdfDocument {
             list,
             bounds,
             transparent: false,
+            kept: OnceLock::new(),
             recognized: Recognized::default(),
         };
         let has_text = bare
@@ -487,6 +489,7 @@ fn page_display(document: &PdfDocument, transparent: bool) -> Result<Arc<dyn Pag
         list,
         bounds,
         transparent,
+        kept: OnceLock::new(),
         recognized: Recognized::default(),
     }))
 }
@@ -496,6 +499,8 @@ struct MupdfPage {
     bounds: mupdf::Rect,
     /// Renders on a transparent background instead of white paper.
     transparent: bool,
+    /// Found when first asked for.
+    kept: OnceLock<Vec<KeptArea>>,
     recognized: Recognized,
 }
 
@@ -592,6 +597,11 @@ impl PageDisplay for MupdfPage {
             return Ok(premultiplied_to_rgba(&pixmap, area.width, area.height));
         }
         Ok(rgb_to_rgba(&pixmap, area.width, area.height))
+    }
+
+    fn kept_areas(&self) -> &[KeptArea] {
+        self.kept
+            .get_or_init(|| mupdf_colors::kept(&self.list, self.bounds))
     }
 
     fn text(&self) -> Result<TextLayout> {

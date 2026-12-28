@@ -17,8 +17,9 @@ use iced::{
 use super::layout::{Area, visible_tiles};
 use super::markup::{self, Eraser, Handle, Tool};
 use super::overlay::{self, Mapping};
+use super::paper;
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
-use prev_pdf::annotation::{FieldKind, Kind};
+use prev_pdf::annotation::{FieldKind, Kind, Rgb};
 
 const LINE_SCROLL_ZOOM: f32 = 1.1;
 
@@ -388,10 +389,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         let scale = viewer.render_scale();
         let points_to_pixels = scale / viewer.device_scale;
         let palette = theme.extended_palette();
-        let selection_color = Color {
-            a: 0.35,
-            ..palette.primary.base.color
-        };
+        // Like ink, the accent may be too dark for a dark page.
+        let accent = palette.primary.base.color;
+        let accent = Rgb::new(accent.r, accent.g, accent.b);
+        let selection_color = overlay::color(paper::ink(accent, viewer.page_color), 0.35);
 
         let pages: Vec<(usize, Rectangle)> = viewer
             .layout
@@ -430,7 +431,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     shadow,
                     snap: false,
                 },
-                Background::Color(Color::WHITE),
+                Background::Color(paper::page(viewer.page_color)),
             );
             let area = viewer.layout.page_area(page).unwrap_or_default();
             let tiles: Vec<_> = visible_tiles(&area, &view, viewer.device_scale)
@@ -660,7 +661,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             && let Some(mapping) = mapping_for(*page)
             && !lifted(*page, &annotation.id)
         {
-            overlay::paint(&mut frame, annotation, &mapping, viewer.device_scale);
+            overlay::paint(
+                &mut frame,
+                annotation,
+                &mapping,
+                viewer.page_color,
+                viewer.device_scale,
+            );
         }
         if let Some((page, annotation)) = viewer.selected_annotation()
             && let Some(mapping) = mapping_for(page)
