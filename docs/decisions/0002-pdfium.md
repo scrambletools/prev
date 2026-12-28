@@ -35,6 +35,14 @@ images `hayro-jpeg2000`.
 
 - The minimum macOS is 13, as the library's.
 - No RISC-V packages, as there is no such library.
+- On Windows on ARM text recognition uses Tesseract's slower code, as its
+  NEON code does not build with MSVC.
+- Letters without ink, alone in their piece of text, cannot be selected,
+  and text boxes from other programs that lack a drawing are shown
+  without their callout line.
+- 2.6.0's updater replaces only the program where it stands by itself
+  outside a `bin` folder, and does not know that macOS 11 and 12 are left
+  behind. The release with PDFium needs a word about both.
 - PDFium does one thing at a time per process. Drawing gives way to
   shorter work in between, but several windows share one queue.
 - Where files are badly damaged, prev's own reader decides what opens. In
