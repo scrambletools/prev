@@ -50,8 +50,7 @@ jobs:
 
   macos:
     # Apple Silicon, and Intel Macs cross-compiled there, their tests and
-    # the app run under Rosetta. The release job adds the decode-only
-    # libheif.
+    # the app run under Rosetta.
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +78,22 @@ jobs:
         env:
           PREV_TESSDATA: ${{ runner.temp }}/tessdata
           PREV_TESSDATA_REQUIRED: 1
+      # Photos of several makes, developed by macOS itself.
+      - if: matrix.arch == 'arm64'
+        name: Camera RAW
+        run: |
+          scripts/fetch-raw-samples.sh "$RUNNER_TEMP/raw"
+          cargo test --release -p prev-image --test raw_samples -- --nocapture
+        env:
+          PREV_RAW_SAMPLES: ${{ runner.temp }}/raw
+          PREV_RAW_SAMPLES_REQUIRED: 1
+      # The LGPL's terms do not go with the Mac App Store's, so nothing
+      # under it alone is built into prev on macOS.
+      - name: No LGPL crates
+        run: |
+          target=${{ matrix.arch == 'x86_64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
+          cargo tree --locked -p prev -e normal --target "$target" --prefix none -f '{p}: {l}' >crates.txt
+          ! grep LGPL crates.txt | grep -v ' OR '
       - name: App and disk image
         run: packaging/macos/bundle.sh --arch ${{ matrix.arch }} --dmg
       - name: Check that it runs

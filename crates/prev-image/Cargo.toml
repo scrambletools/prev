@@ -14,20 +14,32 @@ image = { version = "0.25", default-features = false, features = ["bmp", "exr", 
 bytes = "1"
 hayro-jpeg2000 = "0.6"
 img-parts = "0.4"
-libloading = "0.9"
 kamadak-exif = "0.6"
-rawler = { version = "0.8", optional = true }
 resvg = "0.46"
 roxmltree = "0.20"
 tiny-skia = "0.11"
 usvg = "0.46"
+
+# Camera RAW, HEIC and AVIF on macOS, by the system itself: prev.app
+# carries no LGPL library, which the Mac App Store would not go with.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"] }
+objc2-core-image = { version = "0.3", default-features = false, features = ["std", "CIContext", "CIFilter", "CIImage", "CIRAWFilter", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSString"] }
+objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageProperties", "CGImageSource", "objc2-core-graphics"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+libloading = "0.9"
+rawler = { version = "0.8", optional = true }
 
 [dev-dependencies]
 flate2 = "1"
 
 [features]
 default = ["raw"]
-# Camera RAW decoding with rawler (LGPL-2.1).
+# Camera RAW: by macOS itself there, with rawler (LGPL-2.1) elsewhere.
 raw = ["dep:rawler"]
 
 [[example]]

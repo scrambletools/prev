@@ -20,9 +20,9 @@ BUNDLED = [
     ("Tesseract", "Apache-2.0", "text recognition in scans, built from its source", "https://github.com/tesseract-ocr/tesseract"),
     ("Leptonica", "BSD-2-Clause", "pictures for Tesseract, built from its source", "http://www.leptonica.org"),
     ("tessdata_fast", "Apache-2.0", "the languages Tesseract reads; not bundled, downloaded when text recognition is turned on", "https://github.com/tesseract-ocr/tessdata_fast"),
-    ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows, macOS and in the Flatpak, the system's elsewhere", "https://github.com/strukturag/libheif"),
-    ("libde265", "LGPL-3.0-or-later", "HEVC decoder for libheif; bundled on Windows, macOS and in the Flatpak", "https://github.com/strukturag/libde265"),
-    ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows and macOS", "https://aomedia.googlesource.com/aom"),
+    ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows and in the Flatpak, the system's elsewhere on Linux; not used on macOS", "https://github.com/strukturag/libheif"),
+    ("libde265", "LGPL-3.0-or-later", "HEVC decoder for libheif; bundled on Windows and in the Flatpak", "https://github.com/strukturag/libde265"),
+    ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows", "https://aomedia.googlesource.com/aom"),
     ("Microsoft Visual C++ runtime", "Microsoft Visual Studio license, distributable code", "MSVCP140.dll and VCRUNTIME140 DLLs that prev.exe and libheif load, bundled on Windows as Microsoft signs them", "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files"),
     ("wl-clipboard", "GPL-3.0-or-later", "clipboard images on Wayland, run as a separate program; bundled in the Flatpak", "https://github.com/bugaevc/wl-clipboard"),
     ("Roboto Flex", "OFL-1.1", "interface font", "https://github.com/googlefonts/roboto-flex"),
@@ -90,7 +90,8 @@ def main():
         "",
         f"## Rust crates ({len(crates)})",
         "",
-        "Grouped by license, as each crate declares it.",
+        "Grouped by license, as each crate declares it. Not every crate is in",
+        "every system's build: rawler, under the LGPL, is not in the macOS one.",
         "",
     ]
     for license in sorted(by_license, key=lambda license: (-len(by_license[license]), license)):

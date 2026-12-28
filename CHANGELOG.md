@@ -14,6 +14,9 @@ All notable changes to prev. Versions follow
   out wrong are now right. Very detailed drawings can take longer to
   appear, and a few rare color effects are drawn less exactly.
 - prev needs macOS 13 or later.
+- On macOS, HEIC, AVIF and camera RAW are read by macOS itself. RAW files
+  open from the cameras Apple supports, which leaves out some that opened
+  before.
 
 ### Removed
 

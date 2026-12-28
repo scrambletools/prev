@@ -27,8 +27,8 @@ Material Design 3.
 | Language | Rust, stable toolchain, edition 2024, minimum Rust 1.95 |
 | GUI | iced 0.14: wgpu (Vulkan on Linux, DirectX 12 or Vulkan on Windows, Metal on macOS), tiny-skia on the CPU when no GPU backend starts |
 | PDF engine | PDFium draws pages and reads their text, as a library beside prev; prev's own code reads, changes and saves the file. Both behind an engine trait ([ADR 0002](decisions/0002-pdfium.md)) |
-| Images | The `image` crate and format decoders; rawler for camera RAW (LGPL-2.1, pure Rust) |
-| HEIC and AVIF | Open only, through libheif loaded at run time: the system's on Linux, bundled in the Flatpak, on Windows and on macOS (a decode-only build with libde265 and aom's decoder, built for macOS 11). Never encoded |
+| Images | The `image` crate and format decoders; rawler for camera RAW (LGPL-2.1, pure Rust), but on macOS its own Core Image |
+| HEIC and AVIF | Open only, through libheif loaded at run time: the system's on Linux, bundled in the Flatpak and on Windows; on macOS through its own Image I/O. Never encoded |
 | SVG | resvg |
 | Markdown | iced's Markdown widget (pulldown-cmark), syntect highlighting; view, export as a picture, and edit in the document itself or in the source beside it |
 | Text editing | scramble-ui's source editor on iced's `text_editor`: fixed width fonts only, Markdown highlighting, undo history and optional Vim motions; every text file opens in it |
@@ -180,10 +180,11 @@ engine, and `prev-pdf` calls its C interface (`tesseract.rs`).
 
 ### Images
 
-RAW files are developed by rawler to linear light, then given the
+RAW files are developed by rawler to linear light, or on macOS by Core
+Image with Apple's settings, then given the
 camera's look with a tone curve per channel matched to the JPEG preview
 stored in the file (after RawTherapee's auto-matched curve); files
-without a preview get a standard curve. Edits keep EXIF, ICC and XMP in
+without a preview get a standard curve, or on macOS keep Apple's look. Edits keep EXIF, ICC and XMP in
 JPEG, PNG, WebP and TIFF.
 
 ### Platform layer
@@ -245,6 +246,8 @@ Tools and agents name tabs, each of which they see as a window.
 - A new crate is added only after checking its license and maintenance,
   and whether an existing dependency already does the job.
 - RAW support is a cargo feature, so a smaller build is possible.
+- prev on macOS has no LGPL parts, whose terms do not go with the Mac App
+  Store's; CI checks its crates ([ADR 0003](decisions/0003-macos-photos.md)).
 - PDFium has stand-ins for the base 14 fonts; other fonts come from the
   system.
 - PDFium is a library built by others from Google's source, pinned by

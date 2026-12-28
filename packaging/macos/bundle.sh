@@ -149,32 +149,6 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-# HEIC and AVIF: the decode-only libheif build-libheif.sh makes, when it
-# has been built for this kind of Mac (the release does); else, for a
-# build on this Mac only, Homebrew's, with the libraries it needs.
-libheif="$root/target/libheif/$arch"
-if [ -e "$libheif/lib/libheif.1.dylib" ]; then
-    cp "$libheif/lib/libheif.1.dylib" "$app/Contents/Frameworks/"
-    cp "$libheif"/{COPYING-*,LICENSE-*,PATENTS-*} "$licenses/"
-else
-    for prefix in /opt/homebrew /usr/local; do
-        heif="$prefix/lib/libheif.1.dylib"
-        [ -e "$heif" ] && lipo "$heif" -verify_arch "$arch" 2>/dev/null || continue
-        cp -L "$heif" "$app/Contents/Frameworks/"
-        for dependency in $(otool -L "$heif" | awk 'NR > 1 {print $1}' | grep "^$prefix/"); do
-            base=$(basename "$dependency")
-            cp -L "$dependency" "$app/Contents/Frameworks/$base"
-            install_name_tool -change "$dependency" "@loader_path/$base" \
-                "$app/Contents/Frameworks/libheif.1.dylib"
-        done
-        break
-    done
-fi
-if [ -e "$app/Contents/Frameworks/libheif.1.dylib" ]; then
-    install_name_tool -id @executable_path/../Frameworks/libheif.1.dylib \
-        "$app/Contents/Frameworks/libheif.1.dylib"
-fi
-
 # Extended attributes would break the signature's seal.
 xattr -cr "$app"
 identity=${PREV_SIGN_IDENTITY:--}

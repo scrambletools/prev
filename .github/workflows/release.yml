@@ -280,17 +280,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: macos-${{ matrix.arch }}
-      - uses: actions/cache@v4
-        with:
-          path: target/libheif/${{ matrix.arch }}
-          key: libheif-macos-${{ matrix.arch }}-${{ hashFiles('packaging/macos/build-libheif.sh') }}
-      - name: libheif, decode only
-        run: |
-          command -v ninja >/dev/null || brew install ninja
-          if [ ${{ matrix.arch }} = x86_64 ]; then
-            command -v nasm >/dev/null || brew install nasm
-          fi
-          packaging/macos/build-libheif.sh --arch ${{ matrix.arch }}
       - if: matrix.arch == 'x86_64'
         name: Rosetta, to start the Intel app
         run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
@@ -340,7 +329,6 @@ jobs:
           for file in dist/prev.app/Contents/MacOS/prev dist/prev.app/Contents/Frameworks/*.dylib; do
             [ "$(lipo -archs "$file")" = ${{ matrix.arch }} ]
           done
-          otool -L dist/prev.app/Contents/Frameworks/libheif.1.dylib
       # The signatures, checked against the identity named: an app signed
       # by anyone else, or not notarized, must not go out.
       - if: env.SIGNING == 'true'

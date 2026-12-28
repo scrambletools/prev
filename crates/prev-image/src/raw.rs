@@ -1,74 +1,28 @@
-//! Camera RAW through rawler: decode the sensor data, develop it to linear
-//! light with demosaicing, white balance and camera calibration, then give
-//! it the camera's own look with a tone curve matched to the JPEG preview
-//! the camera embeds in the file.
+//! Camera RAW: macOS develops it itself, elsewhere rawler does. Both then
+//! give it the camera's own look, with a tone curve per channel matched to
+//! the JPEG preview the camera embeds in the file.
 
-use image::metadata::Orientation;
-use image::{DynamicImage, RgbaImage};
-use rawler::decoders::RawDecodeParams;
-use rawler::imgop::develop::{Intermediate, ProcessingStep, RawDevelop};
-use rawler::rawsource::RawSource;
+#[cfg(target_os = "macos")]
+mod core_image;
+#[cfg(not(target_os = "macos"))]
+mod rawler;
 
-use crate::decode::{DecodeError, Decoded, to_frame};
-use crate::tone::{ToneCurve, srgb_encode};
+#[cfg(target_os = "macos")]
+pub use self::core_image::decode;
+#[cfg(not(target_os = "macos"))]
+pub use self::rawler::decode;
+
+use image::RgbImage;
+
+use crate::tone::ToneCurve;
 
 /// Pixels sampled from each image to build the histograms.
 const SAMPLES: usize = 1 << 20;
 
-pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
-    let invalid = |error: rawler::RawlerError| DecodeError::Invalid(error.to_string());
-    let source = RawSource::new_from_slice(bytes);
-    let params = RawDecodeParams { image_index: 0 };
-    let raw = rawler::decode(&source, &params).map_err(invalid)?;
-    let orientation = orientation(raw.orientation);
-    // Everything but the final sRGB encoding: the curve does that.
-    let linear = RawDevelop::new_with(&[
-        ProcessingStep::Rescale,
-        ProcessingStep::Demosaic,
-        ProcessingStep::FujiRotate,
-        ProcessingStep::CropActiveArea,
-        ProcessingStep::WhiteBalance,
-        ProcessingStep::Calibrate,
-        ProcessingStep::CropDefault,
-    ])
-    .develop_intermediate(&raw)
-    .map_err(invalid)?;
-    let (width, height, pixels) = match linear {
-        Intermediate::ThreeColor(pixels) => (pixels.width, pixels.height, pixels.data),
-        Intermediate::Monochrome(pixels) => (
-            pixels.width,
-            pixels.height,
-            pixels.data.into_iter().map(|value| [value; 3]).collect(),
-        ),
-        Intermediate::FourColor(_) => {
-            return Err(DecodeError::Invalid(
-                "four color sensors are not supported".into(),
-            ));
-        }
-    };
-    let curves = camera_preview(&source, &params)
-        .and_then(|preview| matched_curves(&sample(&pixels), &preview))
-        .unwrap_or_else(|| {
-            [
-                ToneCurve::standard(),
-                ToneCurve::standard(),
-                ToneCurve::standard(),
-            ]
-        });
-    let mut rgba = Vec::with_capacity(pixels.len() * 4);
-    for pixel in &pixels {
-        let [red, green, blue] =
-            [0, 1, 2].map(|channel| curves[channel].at(srgb_encode(pixel[channel])));
-        let byte = |value: f32| (value * 255.0 + 0.5) as u8;
-        rgba.extend_from_slice(&[byte(red), byte(green), byte(blue), 255]);
-    }
-    let image = RgbaImage::from_raw(width as u32, height as u32, rgba)
-        .ok_or_else(|| DecodeError::Invalid("developed image has an unexpected size".into()))?;
-    let mut image = DynamicImage::ImageRgba8(image);
-    image.apply_orientation(orientation);
-    Ok(Decoded {
-        frames: vec![to_frame(image)],
-    })
+/// The curves that give the developed `raw`, in linear light, the look of
+/// the camera's `preview`. `None` when the preview says too little.
+fn camera_look(raw: &[[f32; 3]], preview: &RgbImage) -> Option<[ToneCurve; 3]> {
+    matched_curves(raw, &preview_pixels(preview)?)
 }
 
 /// A curve per channel, each matching the channel's histogram to the
@@ -91,20 +45,9 @@ fn sample<T: Copy>(pixels: &[T]) -> Vec<T> {
     pixels.iter().step_by(step).copied().collect()
 }
 
-/// The largest JPEG the camera stored with the RAW, without black bars
-/// around it, as RGB pixels.
-fn camera_preview(source: &RawSource, params: &RawDecodeParams) -> Option<Vec<[u8; 3]>> {
-    let decoder = rawler::get_decoder(source).ok()?;
-    let preview = [
-        decoder.full_image(source, params),
-        decoder.preview_image(source, params),
-        decoder.thumbnail_image(source, params),
-    ]
-    .into_iter()
-    .filter_map(|image| image.ok().flatten())
-    .max_by_key(|image| u64::from(image.width()) * u64::from(image.height()))?
-    .into_rgb8();
-    let image = trim_black_bars(&preview);
+/// The pixels of the camera's preview, without black bars around it.
+fn preview_pixels(preview: &RgbImage) -> Option<Vec<[u8; 3]>> {
+    let image = trim_black_bars(preview);
     let pixels: Vec<[u8; 3]> = image.pixels().map(|pixel| pixel.0).collect();
     // Tiny thumbnails say little about the curve.
     (pixels.len() >= 160 * 120).then(|| sample(&pixels))
@@ -112,7 +55,7 @@ fn camera_preview(source: &RawSource, params: &RawDecodeParams) -> Option<Vec<[u
 
 /// Crops rows and columns along the edges that are all but black, which
 /// some cameras add to fit a preview to the screen's shape.
-fn trim_black_bars(image: &image::RgbImage) -> image::RgbImage {
+fn trim_black_bars(image: &RgbImage) -> RgbImage {
     let dark = |pixel: &image::Rgb<u8>| pixel.0.iter().all(|channel| *channel < 12);
     let (width, height) = image.dimensions();
     let row_dark = |y: u32| (0..width).all(|x| dark(image.get_pixel(x, y)));
@@ -137,23 +80,11 @@ fn trim_black_bars(image: &image::RgbImage) -> image::RgbImage {
     image::imageops::crop_imm(image, left, top, right - left, bottom - top).to_image()
 }
 
-fn orientation(orientation: rawler::Orientation) -> Orientation {
-    use rawler::Orientation as Raw;
-    match orientation {
-        Raw::Normal | Raw::Unknown => Orientation::NoTransforms,
-        Raw::HorizontalFlip => Orientation::FlipHorizontal,
-        Raw::Rotate180 => Orientation::Rotate180,
-        Raw::VerticalFlip => Orientation::FlipVertical,
-        Raw::Transpose => Orientation::Rotate90FlipH,
-        Raw::Rotate90 => Orientation::Rotate90,
-        Raw::Transverse => Orientation::Rotate270FlipH,
-        Raw::Rotate270 => Orientation::Rotate270,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::DecodeError;
+    use crate::tone::srgb_encode;
 
     #[test]
     fn garbage_is_an_error() {
@@ -189,7 +120,7 @@ mod tests {
 
     #[test]
     fn black_bars_are_trimmed() {
-        let mut image = image::RgbImage::from_pixel(100, 60, image::Rgb([0, 0, 0]));
+        let mut image = RgbImage::from_pixel(100, 60, image::Rgb([0, 0, 0]));
         for y in 10..50 {
             for x in 0..100 {
                 image.put_pixel(x, y, image::Rgb([200, 120, 40]));
@@ -197,5 +128,120 @@ mod tests {
         }
         let trimmed = trim_black_bars(&image);
         assert_eq!(trimmed.dimensions(), (100, 40));
+    }
+
+    /// An uncompressed DNG from a sensor of 384 by 256 pixels: light on the
+    /// left, dark on the right, stored with a quarter turn clockwise.
+    fn dng() -> Vec<u8> {
+        const WIDTH: u32 = 384;
+        const HEIGHT: u32 = 256;
+        let short = |values: &[u16]| {
+            let data: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            (3u16, values.len() as u32, data)
+        };
+        let long = |value: u32| (4u16, 1, value.to_le_bytes().to_vec());
+        let bytes = |values: &[u8]| (1u16, values.len() as u32, values.to_vec());
+        let text = |value: &str| {
+            let data = [value.as_bytes(), &[0]].concat();
+            (2u16, data.len() as u32, data)
+        };
+        let ratio = |kind: u16, values: &[i32]| {
+            let data = values
+                .iter()
+                .flat_map(|value| [value.to_le_bytes(), 10_000i32.to_le_bytes()].concat())
+                .collect();
+            (kind, values.len() as u32, data)
+        };
+        // XYZ to a camera that sees in sRGB's primaries.
+        let matrix = [
+            32_405, -15_371, -4_985, -9_693, 18_760, 416, 556, -2_040, 10_572,
+        ];
+        let mut tags = vec![
+            (254u16, long(0)),
+            (256, long(WIDTH)),
+            (257, long(HEIGHT)),
+            (258, short(&[16])),
+            (259, short(&[1])),
+            (262, short(&[32_803])),
+            (271, text("prev")),
+            (272, text("prev test")),
+            (273, long(0)),
+            (274, short(&[6])),
+            (277, short(&[1])),
+            (278, long(HEIGHT)),
+            (279, long(WIDTH * HEIGHT * 2)),
+            (284, short(&[1])),
+            (33_421, short(&[2, 2])),
+            (33_422, bytes(&[0, 1, 1, 2])),
+            (50_706, bytes(&[1, 4, 0, 0])),
+            (50_707, bytes(&[1, 1, 0, 0])),
+            (50_708, text("prev test")),
+            (50_714, short(&[0])),
+            (50_717, long(65_535)),
+            (50_721, ratio(10, &matrix)),
+            (50_728, ratio(5, &[10_000; 3])),
+            (50_778, short(&[21])),
+        ];
+        let directory = 8 + 2 + tags.len() * 12 + 4;
+        let extra: usize = tags
+            .iter()
+            .map(|(_, (_, _, data))| {
+                if data.len() > 4 {
+                    data.len().next_multiple_of(2)
+                } else {
+                    0
+                }
+            })
+            .sum();
+        let strip = (directory + extra) as u32;
+        tags[8].1 = long(strip);
+        let mut file = b"II*\0\x08\0\0\0".to_vec();
+        file.extend((tags.len() as u16).to_le_bytes());
+        let mut values = Vec::new();
+        for (tag, (kind, count, mut data)) in tags {
+            file.extend(tag.to_le_bytes());
+            file.extend(kind.to_le_bytes());
+            file.extend(count.to_le_bytes());
+            if data.len() > 4 {
+                file.extend(((directory + values.len()) as u32).to_le_bytes());
+                data.resize(data.len().next_multiple_of(2), 0);
+                values.extend(data);
+            } else {
+                data.resize(4, 0);
+                file.extend(data);
+            }
+        }
+        file.extend(0u32.to_le_bytes());
+        file.extend(values);
+        for _ in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let value: u16 = if x < WIDTH / 2 { 40_000 } else { 1_000 };
+                file.extend(value.to_le_bytes());
+            }
+        }
+        file
+    }
+
+    #[test]
+    fn a_turned_dng_is_developed_upright() {
+        let decoded = decode(&dng()).unwrap();
+        let frame = &decoded.frames[0];
+        // Developing may leave out a few pixels along the edges.
+        assert!(
+            frame.width.abs_diff(256) <= 16 && frame.height.abs_diff(384) <= 16,
+            "{frame:?}"
+        );
+        let gray = |x: u32, y: u32| {
+            let at = ((y * frame.width + x) * 4) as usize;
+            let pixel = &frame.pixels[at..at + 4];
+            assert_eq!(pixel[3], 255);
+            let (low, high) = (pixel[..3].iter().min(), pixel[..3].iter().max());
+            assert!(high.unwrap() - low.unwrap() < 40, "a cast: {pixel:?}");
+            u32::from(pixel[1])
+        };
+        for x in [40, 200] {
+            let (top, bottom) = (gray(x, 60), gray(x, 320));
+            assert!(top > 120 && bottom < 80, "{top} above {bottom}");
+        }
     }
 }

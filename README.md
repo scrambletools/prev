@@ -126,7 +126,8 @@ For a walkthrough of every feature with more screenshots, see
 - **Slideshow**, full screen and printing through the system print dialog.
 - **Images:** PNG, JPEG, GIF and animated GIF, WebP, AVIF, HEIC, TIFF, BMP,
   ICO, TGA, PNM, QOI, JPEG 2000, OpenEXR, Radiance HDR and camera RAW
-  from the cameras [rawler](https://github.com/dnglab/dnglab) supports.
+  from the cameras [rawler](https://github.com/dnglab/dnglab) supports, or
+  on macOS from [those Apple supports](https://support.apple.com/127493).
   RAW photos open looking like the camera's own JPEG: prev matches its
   tone curves to the preview the camera stores in the file.
   - Images opened together share one window with a thumbnail sidebar;
@@ -134,8 +135,8 @@ For a walkthrough of every feature with more screenshots, see
   - Zoom, fit, actual size, Ctrl+scroll zoom and drag to pan.
   - Printing through the system print dialog, with edits and markup; an
     animation prints the frame shown.
-  - HEIC and AVIF open through libheif: the system's on Linux, built in
-    on Windows, macOS and in the Flatpak.
+  - HEIC and AVIF open through libheif, the system's on Linux and built in
+    on Windows and in the Flatpak, and through macOS itself on a Mac.
 - **Image editing:** rotate, flip, crop, resize and Adjust Color (exposure,
   contrast, saturation, temperature, tint, sepia, sharpness and levels),
   with undo.
@@ -327,8 +328,9 @@ Every package has every feature. Some depend on where prev runs:
   - Shortcuts use ⌘ where Linux and Windows use Ctrl, and the menus are
     in the menu bar.
   - Command, as well as Shift, moves pages dragged out, as in Finder.
-  - HEIC and AVIF work out of the box, as a decode-only libheif comes
-    with prev.
+  - HEIC, AVIF and camera RAW are read by macOS itself. RAW files open
+    from [the cameras Apple supports](https://support.apple.com/127493),
+    and newer macOS versions add cameras.
   - Printing uses the system print panel, with pages drawn as prev shows
     them.
 - **Holding Shift or Ctrl** during a drop from another app is seen only
@@ -450,10 +452,7 @@ makes the MSI and zip with WiX.
 
 On macOS, install the Xcode Command Line Tools (`xcode-select
 --install`), then run the same commands. `packaging/macos/bundle.sh`
-makes `prev.app` (and with `--dmg` the disk image). For HEIC and AVIF,
-`packaging/macos/build-libheif.sh` first builds a decode-only libheif for
-it to include (it needs cmake and ninja); without one, `bundle.sh` copies
-Homebrew's libheif for use on that Mac.
+makes `prev.app` (and with `--dmg` the disk image).
 
 On Linux, prev runs without these, but uses them when they are
 installed:
