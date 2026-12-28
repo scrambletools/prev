@@ -359,12 +359,15 @@ impl Pdf {
                 .flatten();
             !matches!(kind.as_deref(), Some(b"XRef" | b"ObjStm")) && encryption != Some(*number)
         });
+        // A damaged file may have numbers so high that the table, which lists
+        // every number, would fill the disk.
+        let highest = objects.iter().max().copied().unwrap_or(0);
+        let renumber = options.renumber || highest as usize > objects.len() * 16 + 1_000_000;
         if !options.renumber {
             objects.sort_unstable();
         }
-        let numbers: Option<HashMap<i32, i32>> = options
-            .renumber
-            .then(|| objects.iter().copied().zip(1..).collect());
+        let numbers: Option<HashMap<i32, i32>> =
+            renumber.then(|| objects.iter().copied().zip(1..).collect());
         let trailer = self.trailer().copy();
         trailer.delete("Prev");
         let old = self.0.crypt.borrow();

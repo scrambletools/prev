@@ -103,7 +103,10 @@ impl PdfiumDocument {
             (unlocked && file.pages() == before.page_count()).then_some(file)
         });
         let file = file.as_ref()?;
-        if is_changed(page) || annots(page).iter().any(pdf_pages::is_left_out) {
+        if is_changed(page)
+            || annots(page).iter().any(pdf_pages::is_left_out)
+            || pdf_pages::has_crowded_patterns(page)
+        {
             return None;
         }
         let index = match self.pdf.has_changes() {

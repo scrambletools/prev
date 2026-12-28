@@ -247,7 +247,7 @@ impl Utf8Paths {
 
 #[cfg(windows)]
 mod locale {
-    use super::{c_char, c_int};
+    use std::ffi::{c_char, c_int};
 
     pub const CHARACTERS: c_int = 2;
     pub const PER_THREAD: c_int = 1;

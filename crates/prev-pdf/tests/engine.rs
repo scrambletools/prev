@@ -375,3 +375,34 @@ fn a_file_with_the_highest_object_number_keeps_its_pages() {
     assert_eq!(document.page_count().unwrap(), 1);
     assert_eq!(document.annotations(0).unwrap().len(), 1);
 }
+
+/// A pattern repeated every thousandth of a point is drawn without PDFium
+/// drawing each of its copies.
+#[test]
+fn a_crowded_pattern_draws_in_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_fixture(
+        &dir,
+        "crowded.pdf",
+        b"%PDF-1.7\n1 0 obj <</Type /Catalog /Pages 2 0 R>>\nendobj\n\
+          2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>>\nendobj\n\
+          3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] \
+          /Resources <</Pattern <</P1 4 0 R>>>> /Contents 5 0 R>>\nendobj\n\
+          4 0 obj <</PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] \
+          /XStep 0.001 /YStep 0.001 /Resources <<>> /Length 14>>\n\
+          stream\n0 0 10 10 re f\nendstream\nendobj\n\
+          5 0 obj <</Length 38>>\n\
+          stream\n/Pattern cs /P1 scn 0 0 100 100 re f   \nendstream\nendobj\n",
+    );
+    let document = PdfiumEngine.open(&path).unwrap();
+    let page = document.display(0).unwrap();
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+    };
+    let bitmap = page.render(1.0, area).unwrap();
+    let middle = (50 * 100 + 50) * 4;
+    assert_eq!(bitmap.pixels[middle..middle + 3], [0, 0, 0]);
+}

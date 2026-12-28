@@ -6,7 +6,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use rustybuzz::{Direction, UnicodeBuffer, ttf_parser};
+use harfrust::{Direction, ShaperData, UnicodeBuffer};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::raw::TableProvider;
+use skrifa::{FontRef, GlyphId, MetadataProvider};
 use unicode_bidi::BidiInfo;
 
 use crate::annotation::{Align, Font, Rgb, TextRun};
@@ -230,25 +233,17 @@ impl System {
     }
 
     fn has(&self, id: fontdb::ID, character: char) -> bool {
-        self.with_face(id, |face| {
-            let allowed = !matches!(
-                face.permissions(),
-                Some(ttf_parser::Permissions::Restricted)
-            );
-            let drawn = face.tables().glyf.is_some() || face.tables().cff.is_some();
-            allowed && drawn && !face.is_variable() && face.glyph_index(character).is_some()
-        })
-        .unwrap_or(false)
-    }
-
-    fn with_face<T>(&self, id: fontdb::ID, read: impl FnOnce(&ttf_parser::Face) -> T) -> Option<T> {
         self.database
             .with_face_data(id, |data, index| {
-                ttf_parser::Face::parse(data, index)
-                    .ok()
-                    .map(|face| read(&face))
+                let font = FontRef::from_index(data, index).ok()?;
+                // The font says it may not be put in a file.
+                let restricted = font.os2().is_ok_and(|table| table.fs_type() & 0xf == 2);
+                let drawn = font.glyf().is_ok() || font.cff().is_ok();
+                let varies = font.fvar().is_ok();
+                Some(!restricted && drawn && !varies && font.charmap().map(character).is_some())
             })
             .flatten()
+            .unwrap_or(false)
     }
 }
 
@@ -340,8 +335,10 @@ impl Paragraph {
             Source::System(id) => system()
                 .database
                 .with_face_data(id, |data, index| {
-                    let face = rustybuzz::Face::from_slice(data, index)?;
-                    let unit = face.units_per_em() as f32;
+                    let font = FontRef::from_index(data, index).ok()?;
+                    let shaping = ShaperData::new(&font);
+                    let shaper = shaping.shaper(&font).build();
+                    let unit = shaper.units_per_em() as f32;
                     let mut buffer = UnicodeBuffer::new();
                     for (index, character) in (from..to).zip(&self.characters[from..to]) {
                         buffer.add(character.1, index as u32);
@@ -351,7 +348,7 @@ impl Paragraph {
                         true => Direction::RightToLeft,
                         false => Direction::LeftToRight,
                     });
-                    let shaped = rustybuzz::shape(&face, &[], buffer);
+                    let shaped = shaper.shape(buffer, &[]);
                     let glyphs = shaped.glyph_infos().iter().zip(shaped.glyph_positions());
                     Some(
                         glyphs
@@ -677,30 +674,32 @@ fn embed(
     system
         .database
         .with_face_data(id, |data, index| {
-            let face = ttf_parser::Face::parse(data, index).ok()?;
+            let font = FontRef::from_index(data, index).ok()?;
+            let metrics = font.metrics(Size::unscaled(), LocationRef::default());
+            let advances = font.glyph_metrics(Size::unscaled(), LocationRef::default());
             let mut numbers = subsetter::GlyphRemapper::new();
             for code in glyphs.keys() {
                 numbers.remap(*code);
             }
             let small = subsetter::subset(data, index, &numbers).ok()?;
             *content = renumbered(content, name, &numbers);
-            let unit = 1000.0 / f32::from(face.units_per_em());
-            let is_cff = face.tables().glyf.is_none();
+            let unit = 1000.0 / f32::from(metrics.units_per_em);
+            let is_cff = font.glyf().is_err();
             let file = pdf.add_stream(small, None);
             if is_cff {
                 file.put("Subtype", pdf.name("OpenType"));
             }
-            let bounds = face.global_bounding_box();
+            let bounds = metrics.bounds.unwrap_or_default();
             let descriptor = pdf.parse(&format!(
                 "<</Type/FontDescriptor/FontName/PREVAA+{label}/Flags 4/ItalicAngle 0/StemV 80\
 /Ascent {}/Descent {}/CapHeight {}/FontBBox[{} {} {} {}]>>",
-                f32::from(face.ascender()) * unit,
-                f32::from(face.descender()) * unit,
-                f32::from(face.capital_height().unwrap_or(face.ascender())) * unit,
-                f32::from(bounds.x_min) * unit,
-                f32::from(bounds.y_min) * unit,
-                f32::from(bounds.x_max) * unit,
-                f32::from(bounds.y_max) * unit,
+                metrics.ascent * unit,
+                metrics.descent * unit,
+                metrics.cap_height.unwrap_or(metrics.ascent) * unit,
+                bounds.x_min * unit,
+                bounds.y_min * unit,
+                bounds.x_max * unit,
+                bounds.y_max * unit,
             ));
             descriptor.put(if is_cff { "FontFile3" } else { "FontFile2" }, file);
             let descriptor = pdf.add(&descriptor);
@@ -708,10 +707,8 @@ fn embed(
             let mut characters = String::new();
             for (code, text) in glyphs {
                 let new = numbers.get(*code)?;
-                let width = face
-                    .glyph_hor_advance(ttf_parser::GlyphId(*code))
-                    .unwrap_or(0);
-                let _ = write!(widths, "{new}[{}]", number(f32::from(width) * unit));
+                let width = advances.advance_width(GlyphId::from(*code)).unwrap_or(0.0);
+                let _ = write!(widths, "{new}[{}]", number(width * unit));
                 let text: String = text
                     .encode_utf16()
                     .map(|unit| format!("{unit:04x}"))

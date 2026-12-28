@@ -315,6 +315,52 @@ pub(crate) fn lacks_look(annot: &Object) -> bool {
     }
 }
 
+/// The tiling patterns of a page that lay hundreds of copies over each
+/// other, each with its size over its step. PDFium draws every one, which
+/// can take hours.
+fn crowded_patterns(page: &Object) -> Vec<(Object, [f64; 2])> {
+    let patterns = page
+        .get_inheritable("Resources")
+        .and_then(|resources| resources.get("Pattern"));
+    let mut crowded = Vec::new();
+    for (_, pattern) in patterns.iter().flat_map(Object::entries) {
+        let Some([x0, y0, x1, y1]) = pattern.get("BBox").and_then(|bounds| bounds.numbers()) else {
+            continue;
+        };
+        let copies = |key: &str, size: f64| {
+            let step = pattern.get(key).and_then(|step| step.real());
+            size.abs() / step.unwrap_or(size).abs().max(1e-9)
+        };
+        let copies = [copies("XStep", x1 - x0), copies("YStep", y1 - y0)];
+        if copies[0].max(1.0) * copies[1].max(1.0) > MOST_COPIES {
+            crowded.push((pattern, copies));
+        }
+    }
+    crowded
+}
+
+/// How many copies of a pattern may cover one spot.
+const MOST_COPIES: f64 = 256.0;
+
+pub(crate) fn has_crowded_patterns(page: &Object) -> bool {
+    !crowded_patterns(page).is_empty()
+}
+
+/// Leaves out most copies of patterns that lie over each other.
+fn thin_out(page: &Object) {
+    let most = MOST_COPIES.sqrt();
+    for (pattern, copies) in crowded_patterns(page) {
+        for (key, copies) in ["XStep", "YStep"].into_iter().zip(copies) {
+            if copies > most
+                && let Some(step) = pattern.get(key).and_then(|step| step.real())
+            {
+                let step = step.abs().max(1e-9) * (copies / most).ceil();
+                pattern.put(key, page.pdf().real(step as f32));
+            }
+        }
+    }
+}
+
 /// A file of one page for PDFium to draw: a copy of `page` with the
 /// annotations `keep` accepts and drawings for those without, and with the
 /// page's own contents or without them.
@@ -327,6 +373,7 @@ pub(crate) fn page_copy(
     let pdf = Pdf::new();
     let mut graft = Graft::new(&pdf);
     let copy = copy_page(&pdf, &mut graft, page, contents);
+    thin_out(&copy);
     pdf.insert_page(0, &copy)?;
     let space = PageSpace::of(&copy);
     let list = pdf.array();
