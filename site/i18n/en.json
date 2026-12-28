@@ -367,9 +367,9 @@
   "page": "index.html",
   "text": "Privacy"
  },
- "d52ab9d1eb0e": {
+ "4cd94cd5727f": {
   "page": "index.html",
-  "text": "This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. prev goes online only to fetch a picture you drop onto it as a web address, to open links you click, to update itself when you ask, and, when you use the assistant with a model you added, to send that model your messages and what it asks to read from the file you are working on: to the provider you chose for a cloud model, or to the server you gave for a local model. API keys stay in your system's keychain. Check for Updates in Settings asks GitHub for prev's latest release, sending nothing about you or your computer, and Update and Restart downloads it from there. prev has no accounts and sends no telemetry. This website sets no cookies and loads nothing from other sites."
+  "text": "This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. prev goes online only to fetch a picture you drop onto it as a web address, to open links you click, to download languages from GitHub when you turn on text recognition or add one, to update itself when you ask, and, when you use the assistant with a model you added, to send that model your messages and what it asks to read from the file you are working on: to the provider you chose for a cloud model, or to the server you gave for a local model. API keys stay in your system's keychain. Check for Updates in Settings asks GitHub for prev's latest release, sending nothing about you or your computer, and Update and Restart downloads it from there. prev has no accounts and sends no telemetry. This website sets no cookies and loads nothing from other sites."
  },
  "fa65e35be3b4": {
   "page": "index.html",
@@ -2187,9 +2187,9 @@
   "page": "specs.html",
   "text": "Network"
  },
- "3584757747e4": {
+ "6ac688387dbc": {
   "page": "specs.html",
-  "text": "None of its own: prev goes online only to fetch a picture dropped onto it as a web address, to open links you click, to check GitHub for updates when you ask, and, when you use the assistant, to talk to the model you added. No accounts, no telemetry"
+  "text": "None of its own: prev goes online only to fetch a picture dropped onto it as a web address, to open links you click, to download languages from GitHub when you turn on text recognition or add one, to check GitHub for updates when you ask, and, when you use the assistant, to talk to the model you added. No accounts, no telemetry"
  },
  "cc61ce11f724": {
   "page": "specs.html",
