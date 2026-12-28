@@ -282,7 +282,7 @@ impl PdfViewer {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     use std::path::Path;
@@ -298,7 +298,7 @@ mod tests {
     use crate::pdf::viewer::editing::{AgentEdit, EditMessage};
 
     /// Two blank letter pages.
-    fn blank_pdf() -> Vec<u8> {
+    pub(in crate::pdf::viewer) fn blank_pdf() -> Vec<u8> {
         let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>";
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
@@ -317,7 +317,7 @@ mod tests {
         pdf.into_bytes()
     }
 
-    fn open(path: &Path) -> PdfViewer {
+    pub(in crate::pdf::viewer) fn open(path: &Path) -> PdfViewer {
         let (handle, opened) = DocumentHandle::open(Arc::new(MupdfEngine), path.to_owned());
         let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
             panic!("not opened");
@@ -329,7 +329,7 @@ mod tests {
     }
 
     /// Runs tasks, and those their answers lead to, until none are left.
-    fn settle(viewer: &mut PdfViewer, tasks: Vec<Task<PdfMessage>>) {
+    pub(in crate::pdf::viewer) fn settle(viewer: &mut PdfViewer, tasks: Vec<Task<PdfMessage>>) {
         let mut running = stream::SelectAll::new();
         running.extend(
             tasks
@@ -348,7 +348,11 @@ mod tests {
         settle(viewer, vec![task]);
     }
 
-    fn draw(viewer: &mut PdfViewer, page: usize, strokes: Vec<Vec<Point>>) {
+    pub(in crate::pdf::viewer) fn draw(
+        viewer: &mut PdfViewer,
+        page: usize,
+        strokes: Vec<Vec<Point>>,
+    ) {
         let points: Vec<Point> = strokes.iter().flatten().copied().collect();
         let annotation = Annotation::new(new_id(), Kind::Ink(strokes), markup::bounds(&points));
         let add = AgentEdit::Add { page, annotation };
@@ -377,7 +381,7 @@ mod tests {
     }
 
     /// The strokes of each ink annotation, as the document has them.
-    fn ink(viewer: &PdfViewer, page: usize) -> Vec<Vec<Vec<Point>>> {
+    pub(in crate::pdf::viewer) fn ink(viewer: &PdfViewer, page: usize) -> Vec<Vec<Vec<Point>>> {
         let markup = block_on(viewer.handle.markup(page)).unwrap().unwrap();
         let shown = &viewer.markup[&page].annotations;
         assert_eq!(*shown, markup.annotations, "the viewer shows the document");
@@ -401,7 +405,7 @@ mod tests {
             .unwrap();
     }
 
-    fn line(y: f32) -> Vec<Point> {
+    pub(in crate::pdf::viewer) fn line(y: f32) -> Vec<Point> {
         vec![Point::new(100.0, y), Point::new(300.0, y)]
     }
 

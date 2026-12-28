@@ -4,7 +4,7 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
@@ -292,6 +292,9 @@ pub struct Restructured {
 /// Writes a saved document's bytes to its file.
 pub type Writer = Box<dyn FnOnce(&[u8]) -> std::result::Result<(), String> + Send>;
 
+/// Puts an earlier version in the place of a document's file.
+pub type Restorer = Box<dyn FnOnce() -> std::result::Result<(), String> + Send>;
+
 /// A page's search matches, each with the words around it.
 pub type PageMatches = Vec<(Quad, Snippet)>;
 
@@ -310,6 +313,12 @@ enum Request {
     AllAnnotations(oneshot::Sender<Result<DocumentAnnotations>>),
     Edit(usize, Box<Edit>, oneshot::Sender<Result<Edited>>),
     Save(Writer, oneshot::Sender<Result<()>>),
+    Revert(
+        PathBuf,
+        Writer,
+        Restorer,
+        oneshot::Sender<Result<DocumentInfo>>,
+    ),
     Pages(PageEdit, oneshot::Sender<Result<Restructured>>),
     Extract(Vec<usize>, oneshot::Sender<Result<Vec<u8>>>),
     Lift(usize, String, oneshot::Sender<Result<Lifted>>),
@@ -442,6 +451,18 @@ impl DocumentHandle {
     /// what is on disk.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
         self.request(|sender| Request::Save(write, sender))
+    }
+
+    /// Saves every edit so far through `write`, then has `restore` put the
+    /// earlier version at `version` in the file's place, and opens that.
+    /// Nothing is replaced when saving fails or the version does not open.
+    pub fn revert(
+        &self,
+        version: PathBuf,
+        write: Writer,
+        restore: Restorer,
+    ) -> oneshot::Receiver<Result<DocumentInfo>> {
+        self.request(|sender| Request::Revert(version, write, restore, sender))
     }
 
     /// Changes the pages. Every page's display and markup must be fetched
@@ -614,24 +635,48 @@ impl DocumentThread {
             return Err(Error::SavedUnreadable);
         }
         write(&bytes).map_err(Error::Write)?;
-        let mut reopened = self.engine.open(&self.path)?;
-        if let Some(password) = &self.password
-            && !reopened.authenticate(password)
-        {
-            return Err(Error::SavedUnreadable);
-        }
+        let mut reopened = self.open_unlocked(&self.path)?;
         reopened.keep_recognized(self.document.recognized());
         self.document = reopened;
         Ok(())
     }
 
-    fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
-        // Page numbers change, so nothing cached by number holds.
+    /// Opens `path` with the password that unlocked the document.
+    fn open_unlocked(&self, path: &Path) -> Result<Box<dyn Document>> {
+        let mut document = self.engine.open(path)?;
+        if document.needs_password()
+            && !self
+                .password
+                .as_ref()
+                .is_some_and(|password| document.authenticate(password))
+        {
+            return Err(Error::SavedUnreadable);
+        }
+        Ok(document)
+    }
+
+    fn revert(&mut self, version: &Path, write: Writer, restore: Restorer) -> Result<DocumentInfo> {
+        self.save(write)?;
+        if self.open_unlocked(version)?.page_count()? == 0 {
+            return Err(Error::SavedUnreadable);
+        }
+        restore().map_err(Error::Write)?;
+        self.document = self.open_unlocked(&self.path)?;
+        self.forget_pages();
+        self.info()
+    }
+
+    /// Drops everything cached by page number.
+    fn forget_pages(&mut self) {
         self.displays.clear();
         self.recent.clear();
         if let Some(search) = self.search.take() {
             search.ticket.cancel();
         }
+    }
+
+    fn page_edit(&mut self, edit: PageEdit) -> Result<Restructured> {
+        self.forget_pages();
         let outcome = match edit {
             PageEdit::Rotate {
                 pages,
@@ -776,6 +821,9 @@ impl DocumentThread {
             }
             Request::Save(write, reply) => {
                 let _ = reply.send(self.save(write));
+            }
+            Request::Revert(version, write, restore, reply) => {
+                let _ = reply.send(self.revert(&version, write, restore));
             }
             Request::Pages(edit, reply) => {
                 let _ = reply.send(self.page_edit(edit));

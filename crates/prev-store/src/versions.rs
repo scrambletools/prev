@@ -101,7 +101,12 @@ impl VersionStore {
     }
 
     pub fn contents(&self, document: &Path, version: &Version) -> io::Result<Vec<u8>> {
-        std::fs::read(self.folder(document).join(&version.file))
+        std::fs::read(self.file(document, version))
+    }
+
+    /// Where `version` of `document` is kept.
+    pub fn file(&self, document: &Path, version: &Version) -> PathBuf {
+        self.folder(document).join(&version.file)
     }
 
     /// Stores the document's current contents as a new version.

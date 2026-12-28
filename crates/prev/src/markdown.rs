@@ -26,7 +26,7 @@ use iced::widget::{
     Id, column, container, image, markdown, operation, rich_text, scrollable, text, text_input,
 };
 use iced::{Center, Element, Fill, Padding, Task, Theme, padding};
-use prev_store::versions::{self, Version, VersionStore};
+use prev_store::versions::{Version, VersionStore};
 
 use crate::filetype::{self, FileKind};
 use crate::info;
@@ -3696,32 +3696,12 @@ impl MarkdownWindow {
         if self.source.is_none() {
             return facts;
         }
-        let mut content =
-            crate::column![facts, component::section(crate::fl!("editor-revert-to"))].spacing(6);
-        if self.versions.is_empty() {
-            content = content.push(
-                ui::styled(crate::fl!("editor-no-versions-kept"), Type::BodyMedium)
-                    .style(style::on_surface_variant),
-            );
-        }
-        for version in &self.versions {
-            content = content.push(
-                crate::row![
-                    ui::icon(Icon::History, 20).style(style::on_surface_variant),
-                    crate::column![
-                        ui::styled(versions::describe_age(version.saved_at), Type::BodyMedium),
-                        ui::styled(crate::info::human_size(version.size), Type::BodySmall)
-                            .style(style::on_surface_variant),
-                    ]
-                    .width(Fill),
-                    ui::button(button::Kind::Text, crate::fl!("editor-revert"))
-                        .on_press(Message::Revert(version.clone())),
-                ]
-                .spacing(12)
-                .align_y(Center),
-            );
-        }
-        content.into()
+        crate::column![
+            facts,
+            info::versions_view(&self.versions, Some(Message::Revert))
+        ]
+        .spacing(6)
+        .into()
     }
 }
 

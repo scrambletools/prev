@@ -50,7 +50,6 @@ scripting and animation.
 
 Planned or considered, but not in prev today:
 
-- Revert To for PDFs, as images have it.
 - Dragging annotations out of a window or between documents (image
   annotations can go to their own window's sidebar).
 - Images dropped on an image window's sidebar going where they are let

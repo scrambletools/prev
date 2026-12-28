@@ -1235,9 +1235,9 @@
   "page": "guide.html",
   "text": "Saving and versions"
  },
- "118b45b90fe2": {
+ "d6750f0e9c61": {
   "page": "guide.html",
-  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, prev keeps the original as a version in the version history folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\\prev\\versions</code> on Windows; <code>~/Library/Application Support/prev/versions</code> on macOS), unless the settings say otherwise. For images, Markdown and text files, the inspector's Revert To list puts an earlier version back; Revert To for PDFs is still to come."
+  "text": "There is no Save command: edits to PDFs, images, Markdown and text files are written in place a moment after you stop, and when a window closes. Before the first write, prev keeps the original as a version in the version history folder (<code>~/.local/share/prev/versions</code>; <code>%APPDATA%\\prev\\versions</code> on Windows; <code>~/Library/Application Support/prev/versions</code> on macOS), unless the settings say otherwise. The inspector's Revert To list puts an earlier version back."
  },
  "c7f73bb54d92": {
   "page": "guide.html",

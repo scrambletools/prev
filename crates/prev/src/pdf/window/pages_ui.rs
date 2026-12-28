@@ -502,6 +502,10 @@ impl PdfWindow {
 
     pub(super) fn apply_redactions(&mut self) -> Task<Message> {
         self.redact_confirm = false;
+        // A version kept while reverting would outlive the forgetting.
+        if self.reverting {
+            return Task::none();
+        }
         // The original must not survive as a version either.
         self.original_kept = true;
         if let Some(store) = prev_store::versions::VersionStore::default_location()
@@ -516,7 +520,7 @@ impl PdfWindow {
             return Task::none();
         };
         let task = viewer.apply_redactions();
-        self.viewer_task(task)
+        Task::batch([self.viewer_task(task), self.load_versions()])
     }
 
     pub(super) fn redact_dialog<'a>(&'a self, base: Element<'a, Message>) -> Element<'a, Message> {

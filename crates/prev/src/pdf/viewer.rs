@@ -181,6 +181,8 @@ pub enum PdfMessage {
     /// Time to see whether the view's size has come to rest.
     SizeSettled,
     Restructured(pages::PagesSent, Result<Restructured, String>),
+    /// An earlier version is in the file's place, or why it is not.
+    Reverted(Result<DocumentInfo, String>),
     /// A page was looked at for text to recognize, by the reading's
     /// number.
     Recognized(u64, recognizing::Outcome),
@@ -202,6 +204,8 @@ pub enum Request {
     /// Pages were added, removed, moved or changed: thumbnails, outline
     /// and notes need loading again.
     PagesChanged,
+    /// Reverting to an earlier version ended.
+    Reverted(Result<(), String>),
     Notice(String),
     /// Selected text or an area is being dragged out of the document.
     DragOut(editing::Outgoing),
@@ -754,6 +758,7 @@ impl PdfViewer {
             PdfMessage::Fresh(epoch, message) if epoch == self.epoch => self.update(*message),
             PdfMessage::Fresh(..) => Task::none(),
             PdfMessage::Restructured(sent, result) => self.restructured(sent, result),
+            PdfMessage::Reverted(result) => self.reverted(result),
             PdfMessage::Recognized(id, outcome) => self.recognized(id, outcome),
             PdfMessage::PageSearched(generation, page, matches) => {
                 if generation == self.search.generation {

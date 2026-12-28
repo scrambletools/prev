@@ -3,13 +3,15 @@
 //! numbers change.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
 use prev_pdf::geometry::Size;
 use prev_pdf::pages;
-use prev_pdf::worker::{PageEdit, PageOutcome, Restructured};
+use prev_pdf::worker::{DocumentInfo, PageEdit, PageOutcome, Restorer, Restructured, Writer};
 
+use super::editing::EditMessage;
 use super::{PdfMessage, PdfViewer, Request, TileKey};
 use crate::i18n::Describe;
 use crate::pdf::history::{Change, Entry, Insertion, PageChange};
@@ -229,6 +231,61 @@ impl PdfViewer {
         self.send_pages(PageEdit::ApplyRedactions, None, None)
     }
 
+    /// Puts an earlier version back; see `DocumentHandle::revert`. What is
+    /// being typed or erased goes in first, so it is saved with the rest.
+    pub fn revert(
+        &mut self,
+        version: PathBuf,
+        write: Writer,
+        restore: Restorer,
+    ) -> Task<PdfMessage> {
+        let erased = self.finish_erasing();
+        let typed = self.update(PdfMessage::Editing(EditMessage::Deselect));
+        let receiver = self.handle.revert(version, write, restore);
+        let reverted = Task::perform(receiver, |result| {
+            PdfMessage::Reverted(match result {
+                Ok(result) => result.map_err(|error| error.describe()),
+                Err(_) => Err(crate::fl!("pdf-document-closed")),
+            })
+        });
+        Task::batch([erased, typed, reverted])
+    }
+
+    /// Shows the version put back where the view was. The history is
+    /// cleared: its steps belong to the document replaced.
+    pub(super) fn reverted(&mut self, result: Result<DocumentInfo, String>) -> Task<PdfMessage> {
+        let info = match result {
+            Ok(info) => info,
+            Err(error) => {
+                self.requests.push(Request::Reverted(Err(error)));
+                return Task::none();
+            }
+        };
+        self.edit.history.clear();
+        let anchor = self.layout.hit_nearest(self.view.x, self.view.y);
+        let before = self.page_count();
+        let count = info.page_sizes.len();
+        let slots: Vec<Option<usize>> = (0..count)
+            .map(|page| (page < before).then_some(page))
+            .collect();
+        self.remap(&slots, &(0..before).collect());
+        self.recognizing.read_again();
+        self.info = info;
+        self.current = self.current.min(count.saturating_sub(1));
+        self.relayout();
+        if let Some((page, point)) = anchor {
+            self.keep_in_view(page.min(count.saturating_sub(1)), point);
+        }
+        self.requests.push(Request::PagesChanged);
+        self.requests.push(Request::Reverted(Ok(())));
+        let search = if self.search.query.trim().is_empty() {
+            Task::none()
+        } else {
+            self.start_search(self.search.query.clone())
+        };
+        Task::batch([search, self.schedule()])
+    }
+
     pub(super) fn undo_pages(&mut self, edit: PageEdit, entry: Entry) -> Task<PdfMessage> {
         self.send_pages(edit, Some(entry), None)
     }
@@ -443,7 +500,93 @@ impl PdfViewer {
 
 #[cfg(test)]
 mod tests {
+    use prev_store::versions::VersionStore;
+
+    use super::super::erasing::tests::{blank_pdf, draw, ink, line, open, settle};
     use super::*;
+
+    #[test]
+    fn reverting_shows_the_version_and_keeps_the_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.pdf");
+        std::fs::write(&path, blank_pdf()).unwrap();
+        let versions = dir.path().join("versions");
+        let original = VersionStore::new(versions.clone()).keep(&path).unwrap();
+        let mut viewer = open(&path);
+        draw(&mut viewer, 0, vec![line(100.0)]);
+        viewer.current = 1;
+        viewer.take_requests();
+
+        let revert = |viewer: &mut PdfViewer, version| {
+            let store = VersionStore::new(versions.clone());
+            let (saved, restored) = (path.clone(), path.clone());
+            let task = viewer.revert(
+                store.file(&path, &version),
+                Box::new(move |bytes| {
+                    prev_store::atomic::write(&saved, bytes).map_err(|error| error.to_string())
+                }),
+                Box::new(move || {
+                    store
+                        .restore(&restored, &version)
+                        .map_err(|error| error.to_string())
+                }),
+            );
+            settle(viewer, vec![task]);
+            viewer.take_requests()
+        };
+        let requests = revert(&mut viewer, original);
+        assert!(requests.contains(&Request::Reverted(Ok(()))));
+        assert!(ink(&viewer, 0).is_empty());
+        assert!(!viewer.edit.history.can_undo());
+        assert_eq!(std::fs::read(&path).unwrap(), blank_pdf());
+
+        // The drawing had not been saved, and is a version now.
+        let edited = VersionStore::new(versions.clone()).list(&path)[0].clone();
+        revert(&mut viewer, edited.clone());
+        assert_eq!(ink(&viewer, 0).len(), 1);
+
+        let missing = prev_store::versions::Version {
+            file: "gone.pdf".into(),
+            ..edited
+        };
+        let requests = revert(&mut viewer, missing);
+        assert!(matches!(requests[..], [Request::Reverted(Err(_))]));
+        assert_eq!(ink(&viewer, 0).len(), 1, "the document stays as it was");
+    }
+
+    #[test]
+    fn reverting_to_fewer_pages_stays_in_the_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.pdf");
+        std::fs::write(&path, blank_pdf()).unwrap();
+        let version = dir.path().join("version.pdf");
+        std::fs::copy(&path, &version).unwrap();
+        let mut viewer = open(&path);
+        for _ in 0..3 {
+            let task = viewer.insert_blank_page();
+            settle(&mut viewer, vec![task]);
+        }
+        let task = viewer.go_to(4, None);
+        settle(&mut viewer, vec![task]);
+        assert_eq!(viewer.page_count(), 5);
+
+        let (saved, from) = (path.clone(), version.clone());
+        let task = viewer.revert(
+            version,
+            Box::new(move |bytes| {
+                prev_store::atomic::write(&saved, bytes).map_err(|error| error.to_string())
+            }),
+            Box::new(move || {
+                std::fs::copy(from, path)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            }),
+        );
+        settle(&mut viewer, vec![task]);
+        assert_eq!(viewer.page_count(), 2);
+        assert!(viewer.current < 2);
+        assert!(viewer.selected_pages.iter().all(|page| *page < 2));
+    }
 
     #[test]
     fn slots_follow_each_edit() {

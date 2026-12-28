@@ -284,7 +284,7 @@
  "5946181c36e9": "代理程式一邊告訴你最大的一筆支出，一邊把它指給你看。",
  "5ef0d2792040": "代理程式的工作方式和你一樣：每項變更都會自動儲存，而且都是一步「還原」，所以你可以收回代理程式所做的事。",
  "5e67cc484f29": "儲存與版本",
- "118b45b90fe2": "沒有「儲存」指令：對 PDF、影像、Markdown 和文字檔的編輯會在你停下後片刻，以及視窗關閉時，直接寫入原檔案。在第一次寫入之前，prev 會將原始檔案保留為版本記錄資料夾中的一個版本（<code>~/.local/share/prev/versions</code>；Windows 上是 <code>%APPDATA%\\prev\\versions</code>；macOS 上是 <code>~/Library/Application Support/prev/versions</code>），除非設定中另有指定。對於影像、Markdown 和文字檔，檢閱器中的「回復成」清單可以放回先前的版本；PDF 的「回復成」功能則尚待推出。",
+ "d6750f0e9c61": "沒有「儲存」指令：對 PDF、影像、Markdown 和文字檔的編輯會在你停下後片刻，以及視窗關閉時，直接寫入原檔案。在第一次寫入之前，prev 會將原始檔案保留為版本記錄資料夾中的一個版本（<code>~/.local/share/prev/versions</code>；Windows 上是 <code>%APPDATA%\\prev\\versions</code>；macOS 上是 <code>~/Library/Application Support/prev/versions</code>），除非設定中另有指定。檢閱器中的「回復成」清單可以放回先前的版本。",
  "c7f73bb54d92": "設定",
  "e5ed4659d00a": "「設定」會在目前視窗上開啟，可以從工具列尾端的齒輪按鈕或 Ctrl+, 開啟。用它的關閉按鈕、Escape 或在外面按一下即可關閉。變更會立即套用到每個視窗。它有五個分頁：「一般」，包含語言、預設 App、「Vim 操作」和「檢查更新」；「外觀」，包含淺色或深色、顏色、字體和視窗的外觀；「助理」，包含<a1>助理</a1>使用的模型；「代理程式」，用於 <a2>AI 代理程式</a2>；以及「儲存位置」，包含 prev 存放你檔案的位置：",
  "04846aae4f2e": "<strong>外觀</strong>：跟隨系統的淺色或深色設定，或自行選擇一種。",

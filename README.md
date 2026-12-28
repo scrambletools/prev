@@ -114,7 +114,7 @@ For a walkthrough of every feature with more screenshots, see
 - **Inspector** (Ctrl+I, [details](https://prev.run/guide.html#inspector)) with the file, the document information (title,
   author, dates, producer, PDF version, encryption) and page size.
 - **Autosave:** edits are written in place a moment after you stop, with
-  the original kept for Revert To.
+  the original kept for Revert To, in the inspector.
 - **Text selection and copy**, including across pages; double-click selects a
   word, triple-click a line. A rectangular selection copies an area as an
   image (on Linux, this needs wl-clipboard).
@@ -213,7 +213,6 @@ For a walkthrough of every feature with more screenshots, see
 
 ### Planned
 
-- Revert To for PDFs, as images have it.
 - Dragging annotations between documents.
 - prev on winget and the AUR.
 

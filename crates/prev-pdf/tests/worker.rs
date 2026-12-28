@@ -229,6 +229,35 @@ fn password_flow() {
         .unwrap()
         .unwrap();
     assert_eq!(info.page_sizes.len(), 3);
+
+    // An earlier version opens with the same password; one that needs
+    // another is refused before the file is touched.
+    let path = dir.path().join("fixture.pdf");
+    let revert = |version: std::path::PathBuf| {
+        let (from, to) = (version.clone(), path.clone());
+        flatten(block_on(handle.revert(
+            version,
+            Box::new(|_| panic!("nothing to save")),
+            Box::new(move || {
+                std::fs::copy(from, to)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            }),
+        )))
+    };
+    let version = dir.path().join("version.pdf");
+    std::fs::write(&version, &bytes).unwrap();
+    assert_eq!(revert(version.clone()).unwrap().page_sizes.len(), 3);
+    let mut options = PdfWriteOptions::default();
+    options
+        .set_encryption(Encryption::Aes256)
+        .set_user_password("other")
+        .set_owner_password("other owner");
+    let mut other = Vec::new();
+    source.write_to_with_options(&mut other, options).unwrap();
+    std::fs::write(&version, other).unwrap();
+    assert!(revert(version).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }
 
 #[test]

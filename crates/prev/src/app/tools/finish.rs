@@ -289,6 +289,14 @@ impl Prev {
                 Err(invalid(format!("Window {} closed.", number(id)))),
             );
         }
+        if self.pdf_mut(id).is_some_and(|pdf| pdf.is_reverting()) {
+            return reply(
+                answer,
+                Err(failed(
+                    "The PDF is going back to an earlier version; try again.",
+                )),
+            );
+        }
         answer.send(Ok(Output::Json(json!({
             "window": number(id),
             "applied": marks,

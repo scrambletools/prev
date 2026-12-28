@@ -17,6 +17,7 @@ use prev_pdf::engine::{Engine, LinkTarget, OutlineItem};
 use prev_pdf::mupdf_engine::MupdfEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 use prev_store::bookmarks::{self, Bookmark, BookmarkStore};
+use prev_store::versions::{Version, VersionStore};
 
 use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
@@ -28,6 +29,7 @@ mod drag_ui;
 mod markup_ui;
 mod pages_ui;
 mod results_ui;
+mod revert;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::portal;
@@ -48,7 +50,7 @@ const LINE_SCROLL: f32 = 48.0;
 const AUTOSAVE_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
 
 fn write_document(path: &std::path::Path, bytes: &[u8], keep_original: bool) -> Result<(), String> {
-    if keep_original && let Some(store) = prev_store::versions::VersionStore::default_location() {
+    if keep_original && let Some(store) = VersionStore::default_location() {
         store
             .keep(path)
             .map_err(|error| crate::fl!("pdf-keep-original-failed", error = error.to_string()))?;
@@ -185,6 +187,9 @@ pub enum Message {
     Side(crate::ui::Outside),
     ToggleInspector,
     MetadataLoaded(prev_pdf::engine::Metadata),
+    /// The versions of the file kept for Revert To.
+    Versions(Vec<Version>),
+    Revert(Version),
     /// What the clipboard held when Paste was pressed.
     Pasted(Result<crate::paste::Clip, String>),
     /// Clipboard text, read without wl-clipboard.
@@ -291,6 +296,10 @@ pub struct PdfWindow {
     /// The inspector panel, with the document information once loaded.
     inspector: Option<Option<prev_pdf::engine::Metadata>>,
     inspector_width: Width,
+    /// Versions of the file kept for Revert To, shown in the inspector.
+    versions: Vec<Version>,
+    /// An earlier version is being put back.
+    reverting: bool,
     /// Whether the app shows its assistant panel beside this window.
     assistant_shown: bool,
     /// Whether the window is full screen, for the toolbar's button.
@@ -380,6 +389,8 @@ impl PdfWindow {
             pointer_inside: true,
             inspector: None,
             inspector_width: component::SIDE_SHEET_RESIZE,
+            versions: Vec::new(),
+            reverting: false,
             assistant_shown: false,
             fullscreen: false,
             image_mode: false,
@@ -745,6 +756,7 @@ impl PdfWindow {
                 self.notice = Some(notice);
                 Task::none()
             }
+            Request::Reverted(result) => self.reverted(result),
             Request::DragOut(out) => self.drag_out(out),
             Request::PagesChanged => {
                 let State::Ready(viewer) = &self.state else {
@@ -946,7 +958,7 @@ impl PdfWindow {
                     }
                     Err(error) => self.notice = Some(crate::fl!("pdf-save-failed", error = error)),
                 }
-                Task::none()
+                self.load_versions()
             }
             Message::SidebarResized(drag) => {
                 self.sidebar_width.drag(drag);
@@ -1043,6 +1055,11 @@ impl PdfWindow {
                 }
                 Task::none()
             }
+            Message::Versions(versions) => {
+                self.versions = versions;
+                Task::none()
+            }
+            Message::Revert(version) => self.revert(version),
             Message::PrintFinished(result) | Message::OpenUriFinished(result) => {
                 self.notice = result.err();
                 Task::none()
@@ -1984,14 +2001,18 @@ impl PdfWindow {
         let State::Ready(viewer) = &self.state else {
             return Task::none();
         };
+        let metadata = viewer.handle.metadata();
         self.inspector = Some(None);
-        Task::perform(viewer.handle.metadata(), |result| {
-            Message::MetadataLoaded(result.unwrap_or_default())
-        })
+        Task::batch([
+            Task::perform(metadata, |result| {
+                Message::MetadataLoaded(result.unwrap_or_default())
+            }),
+            self.load_versions(),
+        ])
     }
 
     /// Everything about the document: the file, its information entries,
-    /// and its pages.
+    /// its pages and its earlier versions.
     fn inspector_view<'a>(
         &'a self,
         viewer: &'a PdfViewer,
@@ -2061,7 +2082,7 @@ impl PdfWindow {
                 .style(style::on_surface_variant)
                 .into()
         } else {
-            info::sections_view(vec![
+            let facts = info::sections_view(vec![
                 (
                     crate::i18n::lasting(crate::fl!("pdf-inspector-file")),
                     info::file_facts(&self.path),
@@ -2074,7 +2095,11 @@ impl PdfWindow {
                     crate::i18n::lasting(crate::fl!("pdf-inspector-pages")),
                     pages,
                 ),
-            ])
+            ]);
+            let revert = (!self.reverting).then_some(Message::Revert);
+            column![facts, info::versions_view(&self.versions, revert)]
+                .spacing(6)
+                .into()
         };
         component::side_sheet_resizable(
             crate::i18n::lasting(crate::fl!("pdf-inspector")),

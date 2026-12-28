@@ -284,7 +284,7 @@
  "5946181c36e9": "智能体一边介绍最大的一笔支出，一边向你指出它。",
  "5ef0d2792040": "智能体的工作方式和你一样：每次更改都会自动保存，并且是一步撤销，因此你可以收回智能体所做的事。",
  "5e67cc484f29": "保存与版本",
- "118b45b90fe2": "没有“保存”命令：对 PDF、图像、Markdown 和文本文件的编辑会在你停止操作片刻后，以及窗口关闭时，直接写入原文件。在第一次写入之前，prev 会将原始文件作为一个版本保存在版本历史记录文件夹中（<code>~/.local/share/prev/versions</code>；Windows 上为 <code>%APPDATA%\\prev\\versions</code>；macOS 上为 <code>~/Library/Application Support/prev/versions</code>），除非设置中另有指定。对于图像、Markdown 和文本文件，检查器中的“复原到”列表可以恢复早期版本；PDF 的“复原到”功能尚待推出。",
+ "d6750f0e9c61": "没有“保存”命令：对 PDF、图像、Markdown 和文本文件的编辑会在你停止操作片刻后，以及窗口关闭时，直接写入原文件。在第一次写入之前，prev 会将原始文件作为一个版本保存在版本历史记录文件夹中（<code>~/.local/share/prev/versions</code>；Windows 上为 <code>%APPDATA%\\prev\\versions</code>；macOS 上为 <code>~/Library/Application Support/prev/versions</code>），除非设置中另有指定。检查器中的“复原到”列表可以恢复早期版本。",
  "c7f73bb54d92": "设置",
  "e5ed4659d00a": "“设置”可通过工具栏末端的齿轮按钮或 Ctrl+, 在当前窗口上方打开。点击其关闭按钮、按 Escape 或点击外部即可关闭。更改会立即应用到每个窗口。它有五个标签页：“通用”，包含语言、默认应用、“Vim 操作”和“检查更新”；“外观”，包含浅色或深色、颜色、字体以及窗口的外观；“助手”，包含<a1>助手</a1>使用的模型；“智能体”，用于 <a2>AI 智能体</a2>；“存储位置”，包含 prev 存放你的文件的位置：",
  "04846aae4f2e": "<strong>外观</strong>：跟随系统的浅色或深色设置，或选择其中之一。",

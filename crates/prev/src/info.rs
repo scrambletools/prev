@@ -5,10 +5,12 @@ use std::path::Path;
 
 use crate::{column, row};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, TimeZone};
-use iced::Element;
 use iced::widget::text;
+use iced::{Center, Element, Fill};
+use prev_store::versions::{self, Version};
 
-use crate::ui::{self, Type, component, style};
+use crate::ui::button::Kind;
+use crate::ui::{self, Icon, Type, component, style};
 
 /// A labeled value in an inspector.
 pub type Fact = (String, String);
@@ -151,6 +153,39 @@ pub fn sections_view<'a, Message: Clone + 'a>(
                 .spacing(8),
             );
         }
+    }
+    content.into()
+}
+
+/// The earlier versions of a file, each with a button that puts it back.
+/// `revert` is `None` while one is being put back.
+pub fn versions_view<'a, Message: Clone + 'a>(
+    versions: &[Version],
+    revert: Option<impl Fn(Version) -> Message>,
+) -> Element<'a, Message> {
+    let mut content = column![component::section(crate::fl!("editor-revert-to"))].spacing(6);
+    if versions.is_empty() {
+        content = content.push(
+            ui::styled(crate::fl!("editor-no-versions-kept"), Type::BodyMedium)
+                .style(style::on_surface_variant),
+        );
+    }
+    for version in versions {
+        content = content.push(
+            row![
+                ui::icon(Icon::History, 20).style(style::on_surface_variant),
+                column![
+                    ui::styled(versions::describe_age(version.saved_at), Type::BodyMedium),
+                    ui::styled(human_size(version.size), Type::BodySmall)
+                        .style(style::on_surface_variant),
+                ]
+                .width(Fill),
+                ui::button(Kind::Text, crate::fl!("editor-revert"))
+                    .on_press_maybe(revert.as_ref().map(|revert| revert(version.clone()))),
+            ]
+            .spacing(12)
+            .align_y(Center),
+        );
     }
     content.into()
 }
