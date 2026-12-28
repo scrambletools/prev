@@ -19,6 +19,7 @@ Everything a release ships is built from this repository:
 | `packaging/macos/build-libheif.sh` | The decode-only libheif prev.app carries, from pinned, checksummed sources, for either kind of Mac (the Intel one needs nasm); update its versions and checksums for new libheif, libde265 and aom releases |
 | `scripts/cross-setup.sh` | Prepares Ubuntu to cross-compile for RISC-V |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
+| `.github/workflows/winget.yml` | Sends a published release to winget |
 | `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts prev: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
 
 Each package is built for x86_64 and ARM64 on GitHub's runners of that
@@ -71,9 +72,39 @@ Builds without it are development builds.
    `packaging/arch/prev/prev.install`, run `makepkg --printsrcinfo >.SRCINFO`,
    build it once with `makepkg`, commit and push. `prev-git` needs this
    only when its PKGBUILD changes.
-7. The Flatpak is offered only as `prev-x86_64.flatpak` and
+7. Every release goes to winget and Omarchy too. Publishing it is enough
+   for both, but check that each has it (see
+   [winget and Omarchy](#winget-and-omarchy)).
+8. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
+
+## winget and Omarchy
+
+**winget**: publishing a release runs `.github/workflows/winget.yml`,
+which has Microsoft's `wingetcreate` write the manifests of
+`ScrambleTools.prev` for the release's MSIs and open a pull request with
+them in `microsoft/winget-pkgs`, where winget's own checks and reviewers
+take over. The description, file types and other details are carried over
+from the version winget has, so when they change, such as with a new file
+type, edit the manifests in that pull request. It fails when prev's MSIs
+are already on winget.
+
+It submits with `WINGET_TOKEN`, a secret of the environment `release`: a
+classic GitHub token with only the scope `public_repo`, as winget-pkgs
+takes no pull requests from fine-grained ones. The pull requests come from
+the token's account and its fork of winget-pkgs. When the token expires
+the workflow fails; set a new one and submit the release again with
+`gh workflow run winget.yml -f tag=vX.Y.Z -f submit=true`. Without
+`submit`, it only writes the manifests, as an artifact to look at.
+
+**Omarchy**: its package repository, `omacom/omarchy-pkgs`, has prev as
+`prev-bin`, made from the release's x86_64 and aarch64 `-linux.tar.gz`.
+The package's `.omarchy/package.json` watches prev's GitHub releases, so
+Omarchy's bot finds a new one within hours, updates the version and
+checksums, and merges it once its build passes; nothing is sent from here.
+It needs a pull request there by hand only when the packaging changes,
+such as a new dependency, a renamed tarball or a moved repository.
 
 ## Windows code signing
 
@@ -111,9 +142,6 @@ up again, such as in a new account:
    than ship an unsigned file as signed.
 6. Try it without releasing: run the Release workflow by hand with
    Windows only, and check the signature of `prev.exe` in the artifact.
-7. After each release, update prev on winget: manifests for
-   `ScrambleTools.prev` pointing at the release's MSIs, submitted as a
-   pull request to `microsoft/winget-pkgs`.
 
 ## macOS signing
 

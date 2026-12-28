@@ -221,7 +221,7 @@ For a walkthrough of every feature with more screenshots, see
 ### Planned
 
 - Dragging annotations between documents.
-- prev on winget and the AUR.
+- prev in Omarchy's packages and on the AUR.
 
 The [development plan](docs/PLAN.md#not-built-yet) lists more.
 
@@ -246,6 +246,7 @@ packages:
 | Any distribution | `prev-*-x86_64-linux.tar.gz`, a plain binary and data files to unpack under `/usr` or `~/.local` |
 | Any distribution, with [mise](https://mise.jdx.dev) | `mise use -g github:scrambletools/prev` |
 | Windows 10 and 11 | the `.msi` installer: open it; it installs for you alone, with no administrator prompt |
+| Windows 10 and 11, with winget | `winget install ScrambleTools.prev` |
 | Windows, portable | the `-windows.zip`: unpack it anywhere and run `prev.exe` |
 | macOS 11 or later | `prev-*-arm64.dmg` for Apple Silicon or `prev-*-x86_64.dmg` for Intel: open it and drag prev to Applications |
 | macOS, with [Homebrew](https://brew.sh) | `brew install --cask scrambletools/tap/prev` |

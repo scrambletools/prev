@@ -71,9 +71,9 @@ Planned or considered, but not in prev today:
 
 ## Next
 
-- **winget**: the listing for `ScrambleTools.prev` is in review; each
-  release after it needs its own manifests. See
-  [RELEASING.md](RELEASING.md#windows-code-signing).
+- **Omarchy's package repository**: `prev-bin` is in review; after that it
+  follows prev's releases by itself. See
+  [RELEASING.md](RELEASING.md#winget-and-omarchy).
 - **The AUR packages** (`prev`, `prev-git`), once an AUR account can be
   made.
 - **A Homebrew cask**, now that macOS releases are signed and
