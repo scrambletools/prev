@@ -120,6 +120,11 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
         }
         "aarch64" => {
             base.define("HAVE_NEON", None);
+            if is_msvc {
+                // MSVC has NEON on ARM64, but does not say so as others do.
+                base.define("__aarch64__", None);
+                base.define("__ARM_NEON", None);
+            }
         }
         _ => {}
     }
@@ -128,6 +133,10 @@ fn tesseract(folder: &Path, leptonica: &Path, own: &Path) {
         match is_msvc {
             true if !msvc.is_empty() => {
                 build.flag(*msvc);
+                // What `/arch:AVX2` includes, but MSVC defines no name for.
+                if *msvc == "/arch:AVX2" {
+                    build.define("__FMA__", None);
+                }
             }
             true => {}
             false => {
