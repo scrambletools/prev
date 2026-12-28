@@ -285,6 +285,7 @@ fn build() -> muda::Result<Menu> {
     let about = AboutMetadata {
         name: Some("prev".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
+        copyright: Some("© 2026 Scramble Tools LLC".into()),
         license: Some("AGPL-3.0-or-later".into()),
         website: Some("https://prev.run".into()),
         ..AboutMetadata::default()

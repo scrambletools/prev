@@ -3,6 +3,12 @@
 All notable changes to prev. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- About prev on macOS names Scramble Tools LLC.
+
 ## [2.6.0] - 2026-12-27
 
 ### Added
