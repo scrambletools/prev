@@ -95,18 +95,39 @@ fn slider_row<'a>(
 
 impl Prev {
     pub(super) fn settings_dialog(&self, id: window::Id) -> Element<'_, Message> {
-        let tab = |label: String, which: SettingsTab| component::Tab {
+        // Icons, named in their tooltips.
+        let tab = |icon: Icon, label: String, which: SettingsTab| component::Tab {
             label: prev::i18n::lasting(label),
-            icon: None,
+            icon: Some(icon),
             selected: self.settings_tab == which,
             on_press: Message::SettingsTab(which),
         };
         let tabs = component::tabs(vec![
-            tab(prev::fl!("settings-tab-general"), SettingsTab::General),
-            tab(prev::fl!("settings-appearance"), SettingsTab::Appearance),
-            tab(prev::fl!("settings-tab-assistant"), SettingsTab::Assistant),
-            tab(prev::fl!("settings-tab-agents"), SettingsTab::Agents),
-            tab(prev::fl!("settings-storage"), SettingsTab::Storage),
+            tab(
+                Icon::Tune,
+                prev::fl!("settings-tab-general"),
+                SettingsTab::General,
+            ),
+            tab(
+                Icon::DarkMode,
+                prev::fl!("settings-appearance"),
+                SettingsTab::Appearance,
+            ),
+            tab(
+                Icon::SmartToy,
+                prev::fl!("settings-tab-assistant"),
+                SettingsTab::Assistant,
+            ),
+            tab(
+                Icon::Hub,
+                prev::fl!("settings-tab-agents"),
+                SettingsTab::Agents,
+            ),
+            tab(
+                Icon::FolderOpen,
+                prev::fl!("settings-storage"),
+                SettingsTab::Storage,
+            ),
         ]);
         // The title, close button and tabs stay put while the settings
         // scroll.

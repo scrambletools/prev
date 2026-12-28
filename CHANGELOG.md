@@ -7,6 +7,7 @@ All notable changes to prev. Versions follow
 
 ### Changed
 
+- Settings shows its tabs as icons, with their names in tooltips.
 - About prev on macOS names Scramble Tools LLC.
 
 ## [2.6.0] - 2026-12-27
