@@ -285,7 +285,7 @@ pub async fn send_pdf(
 }
 
 /// `bytes` in a private temporary PDF, deleted when dropped.
-async fn temporary(bytes: Vec<u8>) -> Result<tempfile::NamedTempFile, String> {
+pub(crate) async fn temporary(bytes: Vec<u8>) -> Result<tempfile::NamedTempFile, String> {
     spawn(move || {
         let failed = |error: std::io::Error| crate::fl!("print-failed", error = error.to_string());
         let file = tempfile::Builder::new()

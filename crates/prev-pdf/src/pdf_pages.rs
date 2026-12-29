@@ -108,21 +108,26 @@ pub(crate) fn insert_document(pdf: &Pdf, at: usize, source: &Pdf) -> Result<usiz
         return Err(Error::PasswordProtected);
     }
     let pages: Vec<usize> = (0..source.page_count()).collect();
-    copy_pages(pdf, at, source, &pages)?;
+    copy_pages(pdf, &mut Graft::new(pdf), at, source, &pages)?;
     Ok(pages.len())
 }
 
 /// Copies pages of another file to `at`, with their annotations.
-fn copy_pages(pdf: &Pdf, at: usize, source: &Pdf, pages: &[usize]) -> Result<()> {
-    let mut graft = Graft::new(pdf);
+fn copy_pages(
+    pdf: &Pdf,
+    graft: &mut Graft,
+    at: usize,
+    source: &Pdf,
+    pages: &[usize],
+) -> Result<()> {
     let mut fields = Fields::default();
     for (offset, index) in pages.iter().enumerate() {
         let page = source.page(*index)?;
-        let copy = copy_page(pdf, &mut graft, &page, true);
+        let copy = copy_page(pdf, graft, &page, true);
         pdf.insert_page(at + offset, &copy)?;
-        fields.copy_annotations(pdf, &mut graft, &page, &copy)?;
+        fields.copy_annotations(pdf, graft, &page, &copy)?;
     }
-    fields.finish(pdf, &mut graft, source);
+    fields.finish(pdf, graft, source);
     Ok(())
 }
 
@@ -274,6 +279,15 @@ pub fn select_pages(bytes: &[u8], pages: &[usize]) -> Result<Vec<u8>> {
     extract_pages(&open(bytes)?, pages)
 }
 
+/// How many pages the PDF `bytes` has, which must open without a password.
+pub fn count_pages(bytes: &[u8]) -> Result<usize> {
+    let pdf = open(bytes)?;
+    if pdf.needs_password() {
+        return Err(Error::PasswordProtected);
+    }
+    Ok(pdf.page_count())
+}
+
 /// Options for writing a file that starts afresh.
 fn anew() -> WriteOptions {
     WriteOptions {
@@ -292,10 +306,14 @@ fn extracted(pdf: &Pdf, pages: &[usize]) -> Result<Pdf> {
         return Err(Error::NoPages);
     }
     let copy = Pdf::new();
-    copy_pages(&copy, 0, pdf, pages)?;
     let mut graft = Graft::new(&copy);
+    copy_pages(&copy, &mut graft, 0, pdf, pages)?;
     if let Some(intents) = pdf.catalog().get("OutputIntents") {
         copy.catalog().put("OutputIntents", graft.copy(&intents));
+    }
+    // Which layers are hidden, or they would all show.
+    if let Some(layers) = pdf.catalog().get("OCProperties") {
+        copy.catalog().put("OCProperties", graft.copy(&layers));
     }
     Ok(copy)
 }

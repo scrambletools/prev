@@ -43,6 +43,10 @@ All notable changes to prev. Versions follow
 
 ### Fixed
 
+- Printing on Linux prints only the pages chosen in the print dialog. It
+  printed the whole document. A print to a file also follows the dialog's
+  odd or even sheets, reverse order and copies.
+- Printing or exporting some pages of a PDF leaves its hidden layers hidden.
 - A PDF is only written over once the new file has been read back and has
   every page the window shows. Otherwise the old file stays as it was, and
   the changes stay in the window. Exports are checked the same way.

@@ -838,3 +838,43 @@ fn chosen_pages_repeat_for_copies() {
         [false, true, false, true]
     );
 }
+
+#[test]
+fn chosen_pages_keep_hidden_layers_hidden() {
+    // A page painted red all over on a layer that is off.
+    let objects = [
+        "<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[5 0 R]/D<</OFF[5 0 R]>>>>>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 20 20]/Contents 4 0 R\
+         /Resources<</Properties<</L 5 0 R>>>>>>",
+        "<</Length 42>>stream\n/OC /L BDC 1 0 0 rg 0 0 20 20 re f EMC    \nendstream",
+        "<</Type/OCG/Name(Notes)>>",
+    ];
+    let mut bytes = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(bytes.len());
+        bytes.extend(format!("{} 0 obj\n{object}\nendobj\n", index + 1).bytes());
+    }
+    let table = bytes.len();
+    bytes.extend(b"xref\n0 6\n0000000000 65535 f \n");
+    for offset in offsets {
+        bytes.extend(format!("{offset:010} 00000 n \n").bytes());
+    }
+    bytes.extend(format!("trailer<</Size 6/Root 1 0 R>>\nstartxref\n{table}\n%%EOF").bytes());
+
+    assert_eq!(prev_pdf::count_pages(&bytes).unwrap(), 1);
+    let chosen = prev_pdf::select_pages(&bytes, &[0]).unwrap();
+    for bytes in [bytes, chosen] {
+        let dir = tempfile::tempdir().unwrap();
+        let (handle, _, _) = open(&dir, &bytes);
+        let display = flatten(block_on(handle.display(0))).unwrap();
+        let rect = prev_pdf::geometry::PixelRect {
+            x: 10,
+            y: 10,
+            width: 1,
+            height: 1,
+        };
+        assert_ne!(display.render(1.0, rect).unwrap().pixels[..3], [255, 0, 0]);
+    }
+}

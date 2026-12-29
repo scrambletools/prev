@@ -49,6 +49,8 @@ mod linux {
     use iced::futures::StreamExt;
     use iced::futures::future::{self, Either};
 
+    use crate::i18n::Describe;
+
     pub async fn open_uri(uri: String) -> Result<(), String> {
         let parsed = ashpd::Uri::parse(&uri).map_err(|error| {
             crate::fl!(
@@ -120,12 +122,14 @@ mod linux {
         title: &str,
     ) -> Result<Printed, String> {
         let failed = |error: String| crate::fl!("print-failed", error = error);
-        let Some(token) = prepare_print(connection, title)
+        let Some((token, choice)) = prepare_print(connection, title)
             .await
             .map_err(dialog_error)?
         else {
             return Ok(Printed::Cancelled);
         };
+        let chosen = chosen_pages(path, choice).await?;
+        let path = chosen.as_ref().map_or(path, |file| file.path());
         let file = std::fs::File::open(path).map_err(|error| failed(error.to_string()))?;
         let printed = PrintProxy::with_connection(connection.clone())
             .await
@@ -145,11 +149,149 @@ mod linux {
         }
     }
 
-    /// Shows the print dialog, and gives the token to print with, or
-    /// nothing if it was cancelled. ashpd's own call reads back every
-    /// setting the dialog may answer with and fails on the first one
-    /// missing, as most are, so only the token is read here.
-    async fn prepare_print(connection: &Connection, title: &str) -> zbus::Result<Option<u32>> {
+    /// The PDF at `path` with only the pages of `choice`, in a private
+    /// temporary file; nothing if they are all of it as it is.
+    async fn chosen_pages(
+        path: &Path,
+        choice: Choice,
+    ) -> Result<Option<tempfile::NamedTempFile>, String> {
+        if choice == Choice::default() {
+            return Ok(None);
+        }
+        let failed = |error: String| crate::fl!("print-failed", error = error);
+        let path = path.to_owned();
+        let selected = crate::image::editor::spawn(move || {
+            let bytes = std::fs::read(path).map_err(|error| failed(error.to_string()))?;
+            let count = prev_pdf::count_pages(&bytes).map_err(|error| failed(error.describe()))?;
+            let pages = choice.pages(count);
+            if pages.iter().copied().eq(0..count) {
+                return Ok(None);
+            }
+            prev_pdf::select_pages(&bytes, &pages)
+                .map(Some)
+                .map_err(|error| failed(error.describe()))
+        })
+        .await
+        .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))?;
+        match selected {
+            Some(bytes) => crate::print::temporary(bytes).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// What of the print dialog's settings is left to prev: which pages to
+    /// print. The desktop has CUPS do the rest, but writes a print to a
+    /// file just as it gets it.
+    #[derive(Debug, Clone, Default, PartialEq)]
+    struct Choice {
+        /// The first and the last page of each range, from 0, to the end
+        /// without a last one; every page without ranges.
+        ranges: Vec<(usize, Option<usize>)>,
+        /// Set for a print to a file.
+        file: Option<Arrangement>,
+    }
+
+    /// How the pages of a print to a file are laid out.
+    #[derive(Debug, Clone, Default, PartialEq)]
+    struct Arrangement {
+        /// Only the odd ones of the sheets, or the even ones.
+        only: Option<Parity>,
+        reverse: bool,
+        copies: usize,
+        collate: bool,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Parity {
+        Odd,
+        Even,
+    }
+
+    impl Choice {
+        /// Reads the settings of a print dialog's answer, which are GTK's:
+        /// all of them text, with pages counted from 0.
+        fn read(settings: &HashMap<String, OwnedValue>) -> Self {
+            let text = |key: &str| {
+                settings
+                    .get(key)
+                    .and_then(|value| <&str>::try_from(value).ok())
+            };
+            // GTK says true, KDE yes.
+            let is_on = |key: &str| text(key).map(|value| matches!(value, "true" | "yes"));
+            let ranges = match text("print-pages") {
+                Some("ranges") => text("page-ranges").map(page_ranges).unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            let file = text("output-uri").map(|_| Arrangement {
+                only: match text("page-set") {
+                    Some("odd") => Some(Parity::Odd),
+                    Some("even") => Some(Parity::Even),
+                    _ => None,
+                },
+                reverse: is_on("reverse").unwrap_or(false),
+                copies: text("n-copies")
+                    .and_then(|copies| copies.parse().ok())
+                    .unwrap_or(1)
+                    .max(1),
+                collate: is_on("collate").unwrap_or(true),
+            });
+            Self { ranges, file }
+        }
+
+        /// The pages to print of `count`, from 0, in order. Odd and even
+        /// count the sheets that come out, as CUPS does.
+        fn pages(&self, count: usize) -> Vec<usize> {
+            let mut pages: Vec<usize> = if self.ranges.is_empty() {
+                (0..count).collect()
+            } else {
+                self.ranges
+                    .iter()
+                    .flat_map(|&(first, last)| {
+                        first..last.map_or(count, |last| last.saturating_add(1).min(count))
+                    })
+                    .collect()
+            };
+            let Some(file) = &self.file else {
+                return pages;
+            };
+            if let Some(only) = file.only {
+                let skipped = usize::from(only == Parity::Even);
+                pages = pages.into_iter().skip(skipped).step_by(2).collect();
+            }
+            if file.reverse {
+                pages.reverse();
+            }
+            if file.collate {
+                pages.repeat(file.copies)
+            } else {
+                pages
+                    .into_iter()
+                    .flat_map(|page| std::iter::repeat_n(page, file.copies))
+                    .collect()
+            }
+        }
+    }
+
+    /// Page ranges such as "0-2,7-7,9--1": from 0, with a last page of -1
+    /// for the end of the document.
+    fn page_ranges(ranges: &str) -> Vec<(usize, Option<usize>)> {
+        ranges
+            .split(',')
+            .filter_map(|range| {
+                let (first, last) = range.trim().split_once('-').unwrap_or((range, range));
+                Some((first.trim().parse().ok()?, last.trim().parse().ok()))
+            })
+            .collect()
+    }
+
+    /// Shows the print dialog, and gives the token to print with and the
+    /// pages chosen, or nothing if it was cancelled. ashpd's own call reads
+    /// back every setting the dialog may answer with and fails on the first
+    /// one missing, as most are, so the answer is read here.
+    async fn prepare_print(
+        connection: &Connection,
+        title: &str,
+    ) -> zbus::Result<Option<(u32, Choice)>> {
         const DESKTOP: &str = "org.freedesktop.portal.Desktop";
         // The dialog answers on a request named from this connection and
         // a token of prev's, listened to before asking so no answer is
@@ -186,7 +328,18 @@ mod linux {
         };
         let (response, results): (u32, HashMap<String, OwnedValue>) =
             answer.body().deserialize()?;
-        token(response, &results)
+        Ok(token(response, &results)?.map(|token| (token, choice(&results))))
+    }
+
+    /// The pages chosen in the print dialog's answer: all, if it has no
+    /// settings.
+    fn choice(results: &HashMap<String, OwnedValue>) -> Choice {
+        results
+            .get("settings")
+            .and_then(|settings| settings.try_clone().ok())
+            .and_then(|settings| HashMap::<String, OwnedValue>::try_from(settings).ok())
+            .map(|settings| Choice::read(&settings))
+            .unwrap_or_default()
     }
 
     /// The token in the print dialog's answer: none if it was cancelled
@@ -411,7 +564,7 @@ mod linux {
     mod tests {
         use super::*;
         use iced::futures::executor::block_on;
-        use std::io::{BufRead, BufReader, Write};
+        use std::io::{BufRead, BufReader, Read, Write};
         use std::process::Child;
         use std::sync::{Arc, Mutex};
 
@@ -459,12 +612,116 @@ mod linux {
                 return;
             };
             block_on(async {
-                let (_portal, printed) = bus.portal(Some(false)).await;
+                let (_portal, printed) = bus.portal(Some(false), &[]).await;
                 let file = tempfile::NamedTempFile::new().unwrap();
+                std::fs::write(file.path(), "as it is").unwrap();
                 let sent = print_with(&bus.connect().await, file.path(), "test").await;
                 assert_eq!(sent, Ok(Printed::Sent));
-                assert_eq!(*printed.lock().unwrap(), [7]);
+                assert_eq!(*printed.lock().unwrap(), [(7, b"as it is".to_vec())]);
             });
+        }
+
+        #[test]
+        fn only_the_pages_chosen_in_the_dialog_are_printed() {
+            let Some(bus) = Bus::start() else {
+                return;
+            };
+            // Ten pages, each a point wider than the one before.
+            let mut document = prev_pdf::PictureDocument::new();
+            for page in 0..10u8 {
+                let size = prev_pdf::geometry::Size::new(100.0 + f32::from(page), 100.0);
+                let picture = prev_pdf::engine::Bitmap {
+                    width: 1,
+                    height: 1,
+                    pixels: vec![0, 0, 0, 255],
+                };
+                let place = prev_pdf::geometry::Rect::new(0.0, 0.0, 10.0, 10.0);
+                document.add(&picture, size, place).unwrap();
+            }
+            let file = tempfile::NamedTempFile::new().unwrap();
+            std::fs::write(file.path(), document.finish().unwrap()).unwrap();
+            block_on(async {
+                // As GTK's dialog answers for page 8.
+                let settings = [
+                    ("print-pages", "ranges"),
+                    ("page-ranges", "7-7"),
+                    ("page-set", "all"),
+                    ("n-copies", "1"),
+                ];
+                let (_portal, printed) = bus.portal(Some(false), &settings).await;
+                let sent = print_with(&bus.connect().await, file.path(), "test").await;
+                assert_eq!(sent, Ok(Printed::Sent));
+                let printed = printed.lock().unwrap();
+                let [(7, bytes)] = printed.as_slice() else {
+                    panic!("one print with the dialog's token");
+                };
+                assert_eq!(widths(bytes), [107.0]);
+            });
+        }
+
+        /// The width of each page of the PDF `bytes`.
+        fn widths(bytes: &[u8]) -> Vec<f32> {
+            use prev_pdf::engine::Engine;
+            let file = tempfile::NamedTempFile::new().unwrap();
+            std::fs::write(file.path(), bytes).unwrap();
+            let document = prev_pdf::pdfium_engine::PdfiumEngine
+                .open(file.path())
+                .unwrap();
+            (0..document.page_count().unwrap())
+                .map(|page| document.display(page).unwrap().size().width)
+                .collect()
+        }
+
+        /// The pages, from 1, printed of ten with `settings`.
+        fn pages(settings: &[(&str, &str)]) -> Vec<usize> {
+            let settings = settings
+                .iter()
+                .map(|(key, value)| {
+                    let value = OwnedValue::try_from(Value::from(*value)).unwrap();
+                    ((*key).to_owned(), value)
+                })
+                .collect();
+            let pages = Choice::read(&settings).pages(10);
+            pages.into_iter().map(|page| page + 1).collect()
+        }
+
+        #[test]
+        fn page_ranges_are_read_as_the_dialogs_write_them() {
+            let ranges = |ranges| pages(&[("print-pages", "ranges"), ("page-ranges", ranges)]);
+            assert_eq!(ranges("7-7"), [8]);
+            assert_eq!(ranges("7"), [8]);
+            assert_eq!(ranges("0-2,8--1"), [1, 2, 3, 9, 10]);
+            assert_eq!(ranges("7-7,1-2"), [8, 2, 3]);
+            assert_eq!(ranges("8-20"), [9, 10]);
+            assert!(ranges("20-30").is_empty());
+            // A range typed in and then left for all pages.
+            let all = [("print-pages", "all"), ("page-ranges", "7-7")];
+            assert_eq!(pages(&all), (1..=10).collect::<Vec<_>>());
+        }
+
+        #[test]
+        fn a_print_to_a_file_is_arranged_by_prev_and_others_by_cups() {
+            let choice = |extra: &[(&'static str, &'static str)]| {
+                let mut settings = vec![("print-pages", "ranges"), ("page-ranges", "3-6")];
+                settings.extend(extra);
+                pages(&settings)
+            };
+            let file = ("output-uri", "file:///tmp/output.pdf");
+            assert_eq!(choice(&[file, ("page-set", "odd")]), [4, 6]);
+            assert_eq!(choice(&[file, ("page-set", "even")]), [5, 7]);
+            assert_eq!(choice(&[file, ("reverse", "true")]), [7, 6, 5, 4]);
+            assert_eq!(choice(&[file, ("reverse", "yes")]), [7, 6, 5, 4]);
+            let copies = ("n-copies", "2");
+            assert_eq!(choice(&[file, copies]), [4, 5, 6, 7, 4, 5, 6, 7]);
+            assert_eq!(
+                choice(&[file, copies, ("collate", "false")]),
+                [4, 4, 5, 5, 6, 6, 7, 7]
+            );
+            // CUPS does these itself, and would do them twice.
+            assert_eq!(
+                choice(&[("page-set", "odd"), ("reverse", "true"), copies]),
+                [4, 5, 6, 7]
+            );
         }
 
         #[test]
@@ -473,7 +730,7 @@ mod linux {
                 return;
             };
             block_on(async {
-                let (_portal, printed) = bus.portal(Some(true)).await;
+                let (_portal, printed) = bus.portal(Some(true), &[]).await;
                 let file = tempfile::NamedTempFile::new().unwrap();
                 let sent = print_with(&bus.connect().await, file.path(), "test").await;
                 assert_eq!(sent, Ok(Printed::Cancelled));
@@ -487,7 +744,7 @@ mod linux {
                 return;
             };
             block_on(async {
-                let _portal = bus.portal(None).await;
+                let _portal = bus.portal(None, &[]).await;
                 let file = tempfile::NamedTempFile::new().unwrap();
                 let sent = print_with(&bus.connect().await, file.path(), "test").await;
                 assert_eq!(sent, Err(crate::fl!("print-no-dialog")));
@@ -554,8 +811,13 @@ mod linux {
             }
 
             /// The desktop portal, with a print dialog that cancels or not,
-            /// or only another portal's, and the tokens printed with.
-            async fn portal(&self, cancels: Option<bool>) -> (Connection, Arc<Mutex<Vec<u32>>>) {
+            /// or only another portal's, answering with `settings`, and what
+            /// was printed.
+            async fn portal(
+                &self,
+                cancels: Option<bool>,
+                settings: &[(&'static str, &'static str)],
+            ) -> (Connection, Prints) {
                 let printed = Arc::new(Mutex::new(Vec::new()));
                 let mut builder = zbus::connection::Builder::address(self.address.as_str())
                     .unwrap()
@@ -565,6 +827,7 @@ mod linux {
                     Some(cancels) => {
                         let dialog = Dialog {
                             cancels,
+                            settings: settings.iter().copied().collect(),
                             printed: Arc::clone(&printed),
                         };
                         builder.serve_at("/org/freedesktop/portal/desktop", dialog)
@@ -595,11 +858,15 @@ mod linux {
             }
         }
 
-        /// The print portal, answering as GTK's does: with a token and no
-        /// settings, or cancelled.
+        /// The token and the file of each print.
+        type Prints = Arc<Mutex<Vec<(u32, Vec<u8>)>>>;
+
+        /// The print portal, answering as GTK's does: with a token and
+        /// `settings`, or cancelled.
         struct Dialog {
             cancels: bool,
-            printed: Arc<Mutex<Vec<u32>>>,
+            settings: HashMap<&'static str, &'static str>,
+            printed: Prints,
         }
 
         /// Where a request from `header`'s sender, with `options`'
@@ -639,7 +906,12 @@ mod linux {
                 let mut results: HashMap<&str, Value<'_>> = HashMap::new();
                 if !self.cancels {
                     let empty: HashMap<&str, Value<'_>> = HashMap::new();
-                    results.insert("settings", Value::from(empty.clone()));
+                    let settings: HashMap<&str, Value<'_>> = self
+                        .settings
+                        .iter()
+                        .map(|(key, value)| (*key, Value::from(*value)))
+                        .collect();
+                    results.insert("settings", Value::from(settings));
                     results.insert("page-setup", Value::from(empty));
                     results.insert("token", Value::from(7u32));
                 }
@@ -662,14 +934,18 @@ mod linux {
                 #[zbus(connection)] connection: &Connection,
                 _parent: &str,
                 _title: &str,
-                _file: zbus::zvariant::OwnedFd,
+                file: zbus::zvariant::OwnedFd,
                 options: HashMap<String, OwnedValue>,
             ) -> zbus::fdo::Result<OwnedObjectPath> {
                 if let Some(token) = options
                     .get("token")
                     .and_then(|token| u32::try_from(token).ok())
                 {
-                    self.printed.lock().unwrap().push(token);
+                    let mut bytes = Vec::new();
+                    std::fs::File::from(std::os::fd::OwnedFd::from(file))
+                        .read_to_end(&mut bytes)
+                        .unwrap();
+                    self.printed.lock().unwrap().push((token, bytes));
                 }
                 let path = request_path(&header, &options);
                 let results: HashMap<&str, Value<'_>> = HashMap::new();
