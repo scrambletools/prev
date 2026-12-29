@@ -5,8 +5,8 @@
 #
 #   packaging/app-store/export.sh APP ENTITLEMENTS OUT
 #
-# APPLE_API_KEY_FILE is an App Store Connect API key's .p8 file, with
-# APPLE_API_KEY_ID and APPLE_API_ISSUER. Signing this way takes a key
+# API_KEY is an App Store Connect API key, the text of its .p8 file or that
+# in base64, with API_KEY_ID and API_ISSUER. Signing this way takes a key
 # with the role Admin.
 set -euo pipefail
 
@@ -15,6 +15,12 @@ entitlements=$2
 out=$3
 team=8EN7PJ4532
 work=$(mktemp -d)
+key="$work/key.p8"
+trap 'rm -f "$key"' EXIT
+case $API_KEY in
+    *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
+    *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
+esac
 name=$(basename "$app" .app)
 
 # An archive as Xcode makes it, around the app.
@@ -73,9 +79,9 @@ EOF
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
     -exportOptionsPlist "$work/options.plist" -allowProvisioningUpdates \
-    -authenticationKeyPath "$APPLE_API_KEY_FILE" \
-    -authenticationKeyID "$APPLE_API_KEY_ID" \
-    -authenticationKeyIssuerID "$APPLE_API_ISSUER" 2>&1 | tee "$work/log" || {
+    -authenticationKeyPath "$key" \
+    -authenticationKeyID "$API_KEY_ID" \
+    -authenticationKeyIssuerID "$API_ISSUER" 2>&1 | tee "$work/log" || {
     # What Apple answered is in the logs Xcode leaves.
     logs=$(sed -n 's/.*Created bundle at path "\(.*\)".*/\1/p' "$work/log" | head -1)
     [ -z "$logs" ] || grep -rhiE 'error|forbidden|permission|role' "$logs" | cut -c1-400 | sort -u | head -40

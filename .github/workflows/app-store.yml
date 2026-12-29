@@ -36,7 +36,7 @@ env:
 
 jobs:
   setup:
-    # The certificates, profile and app, before a Mac is asked for.
+    # The key and the app, before a Mac is asked for.
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' }}
     environment: release
     runs-on: ubuntu-24.04
@@ -44,13 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: packaging/app-store/check-setup.py
         env:
-          APP_STORE_APP_P12: ${{ secrets.APP_STORE_APP_P12 }}
-          APP_STORE_INSTALLER_P12: ${{ secrets.APP_STORE_INSTALLER_P12 }}
-          APP_STORE_P12_PASSWORD: ${{ secrets.APP_STORE_P12_PASSWORD }}
-          APP_STORE_PROFILE: ${{ secrets.APP_STORE_PROFILE }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
 
   signing:
     # Signs an empty app as prev, to try that alone.
@@ -61,12 +57,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Sign an empty app
         env:
-          API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
         run: |
-          export APPLE_API_KEY_FILE=$RUNNER_TEMP/key.p8
-          printf '%s' "$API_KEY" | base64 --decode >"$APPLE_API_KEY_FILE"
           contents=$RUNNER_TEMP/prev.app/Contents
           mkdir -p "$contents/MacOS"
           echo 'int main(void) { return 0; }' >"$RUNNER_TEMP/empty.c"
@@ -79,8 +73,6 @@ jobs:
           done
           packaging/app-store/export.sh "$RUNNER_TEMP/prev.app" \
             packaging/macos/app-store.entitlements "$RUNNER_TEMP/signed"
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/key.p8"
 
   sandbox:
     if: ${{ inputs.package != 'check the setup' }}
@@ -124,10 +116,9 @@ jobs:
           if-no-files-found: ignore
 
   package:
-    # For both kinds of Mac in one app, with Scramble Tools' Apple
-    # Distribution signature. The certificates, the provisioning profile
-    # and the App Store Connect API key belong to the environment
-    # "release".
+    # For both kinds of Mac in one app, signed with the certificates Apple
+    # keeps for Scramble Tools. The App Store Connect API key belongs to
+    # the environment "release".
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' && inputs.package != 'check the setup' }}
     needs: [setup, sandbox]
     environment: release
@@ -149,61 +140,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: app-store-universal
-      - name: Signing keychain
-        env:
-          APP_P12: ${{ secrets.APP_STORE_APP_P12 }}
-          INSTALLER_P12: ${{ secrets.APP_STORE_INSTALLER_P12 }}
-          P12_PASSWORD: ${{ secrets.APP_STORE_P12_PASSWORD }}
-          PROFILE: ${{ secrets.APP_STORE_PROFILE }}
-        run: |
-          [ -n "$APP_P12" ] && [ -n "$INSTALLER_P12" ] && [ -n "$PROFILE" ] || {
-            echo "The App Store certificates or profile are not set up; see docs/APP-STORE.md" >&2
-            exit 1
-          }
-          keychain=$RUNNER_TEMP/signing.keychain-db
-          password=$(openssl rand -hex 24)
-          echo "::add-mask::$password"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 7200 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          for identity in "$APP_P12" "$INSTALLER_P12"; do
-            printf '%s' "$identity" | base64 --decode >"$RUNNER_TEMP/identity.p12"
-            security import "$RUNNER_TEMP/identity.p12" -k "$keychain" -f pkcs12 -P "$P12_PASSWORD" \
-              -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign
-            rm "$RUNNER_TEMP/identity.p12"
-          done
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          printf '%s' "$PROFILE" | base64 --decode >"$RUNNER_TEMP/prev.provisionprofile"
-          # The two identities, by the names Apple gives them.
-          app=$(security find-identity -v "$keychain" | sed -n 's/.*"\(Apple Distribution: .*\)"/\1/p' | head -1)
-          installer=$(security find-identity -v "$keychain" |
-            sed -n 's/.*"\(\(3rd Party Mac Developer\|Mac\) Installer.*\)"/\1/p' | head -1)
-          if [ -z "$app" ] || [ -z "$installer" ]; then
-            echo "The .p12 files lack an Apple Distribution or a Mac Installer Distribution identity" >&2
-            security find-identity -v "$keychain" >&2
-            exit 1
-          fi
-          {
-            echo "PREV_SIGN_KEYCHAIN=$keychain"
-            echo "PREV_SIGN_KEYCHAIN_PASSWORD=$password"
-            echo "PREV_SIGN_IDENTITY=$app"
-            echo "PREV_INSTALLER_IDENTITY=$installer"
-            echo "PREV_PROVISION_PROFILE=$RUNNER_TEMP/prev.provisionprofile"
-          } >>"$GITHUB_ENV"
       - name: Package
         run: packaging/macos/bundle.sh --app-store --out dist
         env:
           PREV_PRODUCTION: '1'
           # Each upload needs a higher number than the last.
           PREV_BUILD_NUMBER: ${{ github.run_number }}
-      - name: Check the package
+      - name: Sign
         run: |
-          codesign --verify --strict --deep --verbose=2 dist/prev.app
-          codesign -d --entitlements - --xml dist/prev.app | plutil -p -
           for file in dist/prev.app/Contents/MacOS/prev dist/prev.app/Contents/Frameworks/*.dylib; do
             lipo "$file" -verify_arch arm64 x86_64
           done
+          packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
+        env:
+          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
       - uses: actions/upload-artifact@v4
         with:
           name: app-store-package
@@ -211,20 +163,22 @@ jobs:
       - if: inputs.package == 'check with Apple' || inputs.package == 'upload'
         name: App Store Connect
         env:
-          API_KEY: ${{ secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
           UPLOAD: ${{ inputs.package == 'upload' }}
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
-          printf '%s' "$API_KEY" | base64 --decode >~/.appstoreconnect/private_keys/"AuthKey_$API_KEY_ID.p8"
+          key=~/.appstoreconnect/private_keys/AuthKey_$API_KEY_ID.p8
+          case $API_KEY in
+            *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
+            *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
+          esac
           connect=(-f dist/*.pkg -t macos --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER")
           xcrun altool --validate-app "${connect[@]}"
           if [ "$UPLOAD" = true ]; then
             xcrun altool --upload-app "${connect[@]}"
           fi
       - if: always()
-        name: Remove the keys
-        run: |
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
-          rm -rf ~/.appstoreconnect/private_keys "$RUNNER_TEMP/prev.provisionprofile"
+        name: Remove the key
+        run: rm -rf ~/.appstoreconnect/private_keys

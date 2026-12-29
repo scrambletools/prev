@@ -25,10 +25,9 @@
 # --app-store makes the Mac App Store's prev instead (docs/APP-STORE.md):
 # for both kinds of Mac in one app unless --arch names one, in the App
 # Sandbox, and with the languages of text recognition inside. Signed ad
-# hoc it runs in the sandbox too, to try it. PREV_PROVISION_PROFILE, the
-# provisioning profile, goes with an Apple Distribution identity in
-# PREV_SIGN_IDENTITY, and PREV_INSTALLER_IDENTITY signs the package to
-# upload. PREV_BUILD_NUMBER tells apart uploads of one version.
+# hoc it runs in the sandbox too, to try it, and
+# packaging/app-store/export.sh signs it for the store.
+# PREV_BUILD_NUMBER tells apart uploads of one version.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -192,21 +191,10 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-# What the app may do, and who may run it, for the store.
+# What the app may do, for the store.
 entitlements=()
 if $store; then
-    allowed=$(mktemp)
-    cp "$root/packaging/macos/app-store.entitlements" "$allowed"
-    if [ -n "${PREV_PROVISION_PROFILE:-}" ]; then
-        cp "$PREV_PROVISION_PROFILE" "$app/Contents/embedded.provisionprofile"
-        profile=$(mktemp)
-        security cms -D -i "$PREV_PROVISION_PROFILE" -o "$profile"
-        team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$profile")
-        /usr/libexec/PlistBuddy \
-            -c "Add :com.apple.application-identifier string $team.$id" \
-            -c "Add :com.apple.developer.team-identifier string $team" "$allowed"
-    fi
-    entitlements=(--entitlements "$allowed")
+    entitlements=(--entitlements "$root/packaging/macos/app-store.entitlements")
 fi
 
 # Extended attributes would break the signature's seal.
@@ -265,17 +253,6 @@ if [ -n "${PREV_NOTARY_KEY:-}" ]; then
     notarize "$archive" "$app"
 fi
 echo "$app"
-
-if $store && [ -n "${PREV_INSTALLER_IDENTITY:-}" ]; then
-    package="$out/$name-$version-app-store.pkg"
-    package_sign=(--sign "$PREV_INSTALLER_IDENTITY")
-    if [ -n "${PREV_SIGN_KEYCHAIN:-}" ]; then
-        package_sign+=(--keychain "$PREV_SIGN_KEYCHAIN")
-    fi
-    productbuild --component "$app" /Applications "${package_sign[@]}" "$package"
-    pkgutil --check-signature "$package"
-    echo "$package"
-fi
 
 if $dmg; then
     stage=$(mktemp -d)

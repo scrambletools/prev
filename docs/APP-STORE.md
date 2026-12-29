@@ -55,41 +55,22 @@ Once, in Scramble Tools' Apple Developer account:
 1. **App ID.** In [Identifiers](https://developer.apple.com/account/resources/identifiers/list)
    register the explicit App ID `run.prev`, for macOS, with no extra
    capabilities.
-2. **Certificates.** Make a key and a request for a certificate:
-
-   ```sh
-   openssl req -new -newkey rsa:2048 -nodes -keyout store.key -out store.csr \
-     -subj "/CN=Scramble Tools LLC"
-   ```
-
-   In [Certificates](https://developer.apple.com/account/resources/certificates/list)
-   upload `store.csr` twice: for an **Apple Distribution** certificate and
-   for a **Mac Installer Distribution** one. Download both, then put them
-   with the key in one file, choosing a password:
-
-   ```sh
-   openssl x509 -inform der -in distribution.cer -out distribution.pem
-   openssl x509 -inform der -in mac_installer.cer -out installer.pem
-   openssl pkcs12 -export -legacy -inkey store.key -in distribution.pem -out app.p12
-   openssl pkcs12 -export -legacy -inkey store.key -in installer.pem -out installer.p12
-   ```
-
-3. **Provisioning profile.** In [Profiles](https://developer.apple.com/account/resources/profiles/list)
-   make a **Mac App Store Connect** profile for `run.prev` with the Apple
-   Distribution certificate, and download it.
-4. **The app.** In [App Store Connect](https://appstoreconnect.apple.com/apps)
+2. **The app.** In [App Store Connect](https://appstoreconnect.apple.com/apps)
    add a new app: macOS, English (U.S.), bundle ID `run.prev`, SKU `prev`.
-5. **GitHub.** In the repository's environment `release` add the secrets
-   `APP_STORE_APP_P12`, `APP_STORE_INSTALLER_P12` and `APP_STORE_PROFILE`,
-   each file base64 encoded (`base64 -w0 app.p12`), and
-   `APP_STORE_P12_PASSWORD`. The App Store Connect API key is the one
-   notarization uses (`docs/RELEASING.md`); its role must be App Manager
-   or Developer.
+3. **The key.** In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
+   generate a team key with the access **Admin**, which signing with
+   certificates that Apple keeps asks for. In the repository's environment
+   `release` add the secret `APP_STORE_API_KEY`, the text of the key's .p8
+   file, and the variable `APP_STORE_API_KEY_ID`, its ID. The issuer is
+   the one notarization uses (`docs/RELEASING.md`). An Admin key can manage
+   the whole account, so it belongs nowhere else.
+
+There are no certificates or profiles to make: `packaging/app-store/export.sh`
+has Xcode sign with those Apple keeps for the team, which it makes and
+renews itself.
 
 The workflow App Store, run by hand with "check the setup", tells what of
-this is right and what is missing, without changing anything.
-
-Keep `store.key` safe or delete it: the .p12 files hold the same key.
+this is right and signs an empty app to try it, uploading nothing.
 
 ## Releasing
 
