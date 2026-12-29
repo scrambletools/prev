@@ -162,9 +162,17 @@ being certified. Submit a release again with
 `gh workflow run store.yml -f tag=vX.Y.Z -f submit=true`; without
 `submit`, it checks the signatures and shows what it would send.
 
+prev costs $4.99 in the Store and stays free as a direct download. The
+Store cannot charge that for the MSIs this workflow sends: it takes
+payments only for MSIX packages, and for an MSI or EXE app the price is a
+label, with payment left to the app. So make no listing with the steps
+below until it is settled whether prev goes in as an MSIX package. Being
+paid by Microsoft also needs a payout account and a tax form in Partner
+Center.
+
 To set it up, once:
 
-1. Register Scramble Tools LLC as a company at
+1. Register the company that is to own prev in the stores at
    [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com),
    which is free. Microsoft verifies the company, quickest by its D-U-N-S
    number.
