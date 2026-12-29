@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::filetype::{self, FileKind};
 use crate::i18n::Describe;
 use iced::futures::channel::oneshot;
 use prev_image::ImageFormat;
@@ -140,7 +141,7 @@ pub fn save_in_place(
     let original = std::fs::read(path).map_err(|error| read_failed(path, error))?;
     keep_version(path, keep_original)?;
     let encoded = encode::encode(frame, format).map_err(|error| error.describe())?;
-    let bytes = encode::carry_metadata(&original, encoded);
+    let bytes = encode::carry_metadata(&original, encoded, true);
     prev_store::atomic::write(path, &bytes).map_err(|error| save_failed(path, error))
 }
 
@@ -312,6 +313,20 @@ pub fn export_name(path: &Path, choice: &str) -> String {
     format!("{stem}.{}", format_extension(choice))
 }
 
+/// Whether the picture in the file at `path` is `frame`, to the last pixel.
+fn shows(path: &Path, frame: &Frame) -> bool {
+    let Ok(Some(FileKind::Image(format))) = filetype::detect_path(path) else {
+        return false;
+    };
+    prev_image::decode::decode_file(path, format)
+        .ok()
+        .and_then(|decoded| decoded.frames.into_iter().next())
+        .is_some_and(|first| {
+            (first.width, first.height) == (frame.width, frame.height)
+                && first.pixels == frame.pixels
+        })
+}
+
 pub fn export(
     original: &Path,
     frame: &Frame,
@@ -320,7 +335,10 @@ pub fn export(
 ) -> Result<(), String> {
     let encoded = encode::encode(frame, format).map_err(|error| error.describe())?;
     let bytes = match std::fs::read(original) {
-        Ok(original) => encode::carry_metadata(&original, encoded),
+        Ok(bytes) => {
+            let edited = !shows(original, frame);
+            encode::carry_metadata(&bytes, encoded, edited)
+        }
         Err(_) => encoded,
     };
     prev_store::atomic::write(target, &bytes)

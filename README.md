@@ -137,7 +137,9 @@ For a walkthrough of every feature with more screenshots, see
   contrast, saturation, temperature, tint, sepia, sharpness and levels),
   with undo.
   - Edits save automatically, keeping EXIF, color profiles and XMP (in
-    JPEG, PNG, WebP and TIFF); the original is kept for Revert To.
+    JPEG, PNG, WebP and TIFF); the original is kept for Revert To. The
+    preview pictures inside the old file are left out, as they show the
+    photo before the edit.
   - Inspector with the file's details, camera details, Remove Location
     Info, keywords and description.
   - Markup with the PDF tools (draw, shapes, text, notes, signatures),

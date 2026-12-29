@@ -9,6 +9,14 @@ use img_parts::{DynImage, ImageEXIF};
 const DC: &str = "http://purl.org/dc/elements/1.1/";
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const EXIF_NS: &str = "http://ns.adobe.com/exif/1.0/";
+/// Properties that hold a picture: thumbnails, by themselves or in a
+/// document's list of pages, and what phones keep beside an effect.
+const XMP_PICTURES: [(&str, &str); 4] = [
+    ("http://ns.adobe.com/xap/1.0/", "Thumbnails"),
+    ("http://ns.adobe.com/xap/1.0/g/img/", "image"),
+    ("http://ns.google.com/photos/1.0/image/", "Data"),
+    ("http://ns.google.com/photos/1.0/depthmap/", "Data"),
+];
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Details {
@@ -331,12 +339,14 @@ pub fn remove_location(file: Vec<u8>) -> Result<Vec<u8>, MetadataError> {
     } else if out.starts_with(b"II*\0") || out.starts_with(b"MM\0*") {
         // A TIFF file is itself the structure EXIF uses.
         crate::exif_edit::remove_gps(&mut out).map_err(failed)?;
+        crate::exif_edit::edit_xmp(&mut out, without_xmp_location).map_err(failed)?;
+        return Ok(out);
     } else {
         return Err(MetadataError::LocationUnsupported);
     }
     if let Some(packet) = crate::xmp::extract(&out) {
         let text = String::from_utf8_lossy(&packet).into_owned();
-        let cleaned = remove_xmp_properties(&text, EXIF_NS, |name| name.starts_with("GPS"));
+        let cleaned = remove_xmp_properties(&text, is_gps);
         if cleaned != text {
             out = crate::xmp::embed(out, cleaned.as_bytes());
         }
@@ -344,26 +354,74 @@ pub fn remove_location(file: Vec<u8>) -> Result<Vec<u8>, MetadataError> {
     Ok(crate::xmp::normalize_jpeg(out))
 }
 
-/// Deletes properties of namespace `namespace` whose local name matches,
-/// whether written as elements or as attributes, leaving the rest intact.
-fn remove_xmp_properties(text: &str, namespace: &str, matches: impl Fn(&str) -> bool) -> String {
+fn is_gps(namespace: &str, name: &str) -> bool {
+    namespace == EXIF_NS && name.starts_with("GPS")
+}
+
+/// A TIFF's packet without the location. One that names a location but
+/// cannot be read is an error, as the location would stay.
+fn without_xmp_location(packet: &[u8]) -> Result<Vec<u8>, crate::exif_edit::ExifError> {
+    // Some programs end it with zeros, which XML does not have.
+    let end = packet.iter().rposition(|byte| *byte != 0);
+    let packet = &packet[..end.map_or(0, |end| end + 1)];
+    match std::str::from_utf8(packet) {
+        Ok(text) if roxmltree::Document::parse(text).is_ok() => {
+            Ok(remove_xmp_properties(text, is_gps).into_bytes())
+        }
+        _ if packet.windows(3).any(|word| word == b"GPS") => Err(crate::exif_edit::ExifError),
+        _ => Ok(packet.to_vec()),
+    }
+}
+
+/// An XMP packet without the pictures in it, or none if it cannot be read
+/// and may have some.
+pub(crate) fn without_previews(packet: &[u8]) -> Option<Vec<u8>> {
+    let pictures = |namespace: &str, name: &str| XMP_PICTURES.contains(&(namespace, name));
+    match std::str::from_utf8(packet) {
+        Ok(text) if roxmltree::Document::parse(text).is_ok() => {
+            Some(remove_xmp_properties(text, pictures).into_bytes())
+        }
+        _ => {
+            let names = |name: &str| {
+                packet
+                    .windows(name.len())
+                    .any(|bytes| bytes == name.as_bytes())
+            };
+            let suspect = XMP_PICTURES.iter().any(|(namespace, _)| names(namespace));
+            (!suspect).then(|| packet.to_vec())
+        }
+    }
+}
+
+/// Deletes the properties whose namespace and local name match, whether
+/// written as elements or as attributes, leaving the rest intact.
+fn remove_xmp_properties(text: &str, matches: impl Fn(&str, &str) -> bool) -> String {
     let Ok(document) = roxmltree::Document::parse(text) else {
         return text.to_owned();
     };
     let mut cuts: Vec<std::ops::Range<usize>> = Vec::new();
     for node in document.descendants() {
         if node.is_element()
-            && node.tag_name().namespace() == Some(namespace)
-            && matches(node.tag_name().name())
+            && let Some(namespace) = node.tag_name().namespace()
+            && matches(namespace, node.tag_name().name())
         {
             cuts.push(node.range());
         }
         for attribute in node.attributes() {
-            if attribute.namespace() == Some(namespace) && matches(attribute.name()) {
+            if let Some(namespace) = attribute.namespace()
+                && matches(namespace, attribute.name())
+            {
                 cuts.push(attribute.range());
             }
         }
     }
+    // One in another goes with it.
+    let outer = |cut: &std::ops::Range<usize>| {
+        !cuts
+            .iter()
+            .any(|other| other != cut && other.start <= cut.start && cut.end <= other.end)
+    };
+    let cuts: Vec<_> = cuts.iter().filter(|cut| outer(cut)).cloned().collect();
     splice(
         text,
         cuts.into_iter()

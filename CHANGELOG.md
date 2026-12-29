@@ -27,8 +27,7 @@ All notable changes to prev. Versions follow
 - Work by AOE-234 in 2.6.0, which stays under that version's license: the
   two erasers, page colors, pinching to zoom, Open Recent and the Dock's
   list on macOS, the scrolling distance on Retina and scaled Wayland
-  displays, the panning fixes, leaving out an edited photo's old preview,
-  and clearing the location from a TIFF's XMP data.
+  displays, and the panning fixes.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
@@ -36,6 +35,13 @@ All notable changes to prev. Versions follow
 - A PDF is only written over once the new file has been read back and has
   every page the window shows. Otherwise the old file stays as it was, and
   the changes stay in the window. Exports are checked the same way.
+- Saving or exporting an edited photo leaves out the small copies of the
+  whole picture that cameras and photo programs keep inside it, in EXIF,
+  the camera maker's own data, XMP and Photoshop's data, as they would
+  still show what was cropped away or covered. An export without edits
+  keeps them.
+- Remove Location Info clears the location from a TIFF's XMP too, and from
+  every picture in a TIFF with several.
 - Redaction left hidden data in the saved file. These now go too when they
   are under a mark: form fields with their values, notes, the text screen
   readers use, text in repeating patterns and soft masks, and drawings and

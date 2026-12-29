@@ -169,9 +169,12 @@ pub fn encode(frame: &Frame, format: SaveFormat) -> Result<Vec<u8>, EncodeError>
 /// Copies EXIF, the ICC color profile and XMP from `original` into
 /// `encoded`, and resets the EXIF orientation because edits apply to the
 /// upright image. JPEG, PNG, WebP and TIFF; other formats keep none.
-pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
+///
+/// With `edited`, the original's previews stay behind: they show what the
+/// edits took away.
+pub fn carry_metadata(original: &[u8], encoded: Vec<u8>, edited: bool) -> Vec<u8> {
     if crate::tiff_meta::is_tiff(original) && crate::tiff_meta::is_tiff(&encoded) {
-        return crate::tiff_meta::carry(original, &encoded).unwrap_or(encoded);
+        return crate::tiff_meta::carry(original, &encoded, edited).unwrap_or(encoded);
     }
     let Some(source) = DynImage::from_bytes(Bytes::copy_from_slice(original))
         .ok()
@@ -183,13 +186,22 @@ pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
         return encoded;
     };
     target.set_icc_profile(source.icc_profile());
-    target.set_exif(source.exif().map(|exif| {
+    target.set_exif(source.exif().and_then(|exif| {
         let mut exif = exif.to_vec();
+        // In data that cannot be read, a preview could go unseen.
+        if edited && crate::exif_edit::remove_previews(&mut exif).is_err() {
+            return None;
+        }
         crate::exif_edit::reset_orientation(&mut exif);
-        Bytes::from(exif)
+        Some(Bytes::from(exif))
     }));
     let mut out = target.encoder().bytes().to_vec();
-    if let Some(packet) = crate::xmp::extract(original) {
+    let packet = crate::xmp::extract(original);
+    let packet = match edited {
+        true => packet.and_then(|packet| crate::metadata::without_previews(&packet)),
+        false => packet,
+    };
+    if let Some(packet) = packet {
         out = crate::xmp::embed(out, &packet);
     }
     crate::xmp::normalize_jpeg(out)
@@ -288,7 +300,7 @@ mod tests {
     fn metadata_is_carried_and_orientation_reset() {
         let original = original_jpeg();
         let edited = encode(&frame(), SaveFormat::Jpeg { quality: 90 }).unwrap();
-        let saved = carry_metadata(&original, edited);
+        let saved = carry_metadata(&original, edited, true);
 
         let exif = exif::Reader::new()
             .read_from_container(&mut Cursor::new(&saved))
@@ -337,11 +349,69 @@ mod tests {
         assert!(decode(&saved, ImageFormat::Jpeg).is_ok());
     }
 
+    fn holds(file: &[u8], part: &[u8]) -> bool {
+        file.windows(part.len()).any(|window| window == part)
+    }
+
+    #[test]
+    fn previews_stay_behind_only_when_the_picture_changed() {
+        use crate::exif_edit::fixture;
+        let packet = |picture: &str| {
+            format!(
+                "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\
+<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description \
+xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:g=\"http://ns.adobe.com/xap/1.0/g/img/\" \
+xmp:Rating=\"4\">{picture}</rdf:Description></rdf:RDF></x:xmpmeta>"
+            )
+        };
+        let picture = "<xmp:Thumbnails><rdf:Alt><rdf:li g:image=\"b2xkIHBpY3R1cmU=\"/>\
+</rdf:Alt></xmp:Thumbnails>";
+        for format in [
+            SaveFormat::Jpeg { quality: 90 },
+            SaveFormat::Png,
+            SaveFormat::WebP,
+        ] {
+            let encoded = encode(&frame(), format).unwrap();
+            let mut image = DynImage::from_bytes(Bytes::from(encoded.clone()))
+                .unwrap()
+                .unwrap();
+            image.set_exif(Some(Bytes::from(fixture::exif_with_previews())));
+            let original = image.encoder().bytes().to_vec();
+            let original = crate::xmp::embed(original, packet(picture).as_bytes());
+
+            let same = carry_metadata(&original, encoded.clone(), false);
+            for preview in fixture::PREVIEWS {
+                assert!(holds(&same, preview), "{format:?} lost its preview");
+            }
+            assert!(holds(&same, picture.as_bytes()));
+
+            let edited = carry_metadata(&original, encoded, true);
+            for preview in fixture::PREVIEWS {
+                assert!(!holds(&edited, preview), "{format:?} still has a preview");
+            }
+            assert_eq!(
+                crate::xmp::extract(&edited).unwrap(),
+                packet("").as_bytes(),
+                "the rest of the XMP stays"
+            );
+            let exif = exif::Reader::new()
+                .read_from_container(&mut Cursor::new(&edited))
+                .unwrap();
+            assert!(
+                exif.fields()
+                    .all(|field| field.ifd_num == exif::In::PRIMARY)
+            );
+            assert!(exif.get_field(exif::Tag::Make, exif::In::PRIMARY).is_some());
+            let details = crate::metadata::read(&edited);
+            assert!(details.location.is_some(), "only its preview went");
+        }
+    }
+
     #[test]
     fn metadata_free_originals_are_fine() {
         let plain = encode(&frame(), SaveFormat::Png).unwrap();
-        let saved = carry_metadata(&plain, plain.clone());
+        let saved = carry_metadata(&plain, plain.clone(), true);
         assert!(decode(&saved, ImageFormat::Png).is_ok());
-        assert_eq!(carry_metadata(b"garbage", plain.clone()), plain);
+        assert_eq!(carry_metadata(b"garbage", plain.clone(), true), plain);
     }
 }
