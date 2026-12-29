@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BUNDLE = "run.prev"
+TEAM = "8EN7PJ4532"
 failures = 0
 
 
@@ -154,20 +155,15 @@ def connect():
     else:
         exact = [each["attributes"] for each in found["data"] if each["attributes"]["identifier"] == BUNDLE]
         check(f"the App ID {BUNDLE} is registered", bool(exact), exact[0]["platform"] if exact else "")
-    # Of each kind, those Apple's site has made.
-    for what, path, kinds in (
-        ("certificate", "certificates", ("DISTRIBUTION", "MAC_APP_DISTRIBUTION", "MAC_INSTALLER_DISTRIBUTION")),
-        ("profile", "profiles", ("MAC_APP_STORE",)),
-    ):
+        if exact:
+            check(f"it belongs to the team {TEAM}", exact[0]["seedId"] == TEAM, exact[0]["seedId"])
+    for path in ("certificates", "profiles"):
         found, problem = get(f"{path}?limit=200")
         if problem:
             print(f"??   {path} cannot be seen with this key: {problem}")
             continue
-        listed = [each["attributes"] for each in found["data"]]
-        for kind in kinds:
-            made = [each for each in listed if each.get(f"{what}Type", each.get("profileType")) == kind]
-            shown = "; ".join(f"{each['name']}, until {each['expirationDate'][:10]}" for each in made)
-            print(f"{'ok  ' if made else '--  '} {what}s of type {kind}: {shown or 'none'}")
+        kinds = [each["attributes"][path[:-1] + "Type"] for each in found["data"]]
+        print(f"     {path}: " + (", ".join(f"{kinds.count(kind)} {kind}" for kind in sorted(set(kinds))) or "none"))
     found, problem = get(f"apps?filter[bundleId]={BUNDLE}")
     if problem:
         print(f"??   the app cannot be seen with this key: {problem}")

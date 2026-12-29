@@ -52,6 +52,36 @@ jobs:
           APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
 
+  signing:
+    # Signs an empty app as prev, to try that alone.
+    if: ${{ inputs.package == 'check the setup' }}
+    environment: release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign an empty app
+        env:
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+        run: |
+          export APPLE_API_KEY_FILE=$RUNNER_TEMP/key.p8
+          printf '%s' "$API_KEY" | base64 --decode >"$APPLE_API_KEY_FILE"
+          contents=$RUNNER_TEMP/prev.app/Contents
+          mkdir -p "$contents/MacOS"
+          echo 'int main(void) { return 0; }' |
+            clang -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -x c - -o "$contents/MacOS/prev"
+          plutil -create xml1 "$contents/Info.plist"
+          for pair in CFBundleIdentifier=run.prev CFBundleExecutable=prev CFBundleName=prev \
+            CFBundlePackageType=APPL CFBundleShortVersionString=0.0.1 CFBundleVersion=1 \
+            LSMinimumSystemVersion=13.0 LSApplicationCategoryType=public.app-category.productivity; do
+            plutil -insert "${pair%%=*}" -string "${pair#*=}" "$contents/Info.plist"
+          done
+          packaging/app-store/export.sh "$RUNNER_TEMP/prev.app" \
+            packaging/macos/app-store.entitlements "$RUNNER_TEMP/signed"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
+
   sandbox:
     if: ${{ inputs.package != 'check the setup' }}
     # The development build, signed ad hoc, which macOS holds to the same
