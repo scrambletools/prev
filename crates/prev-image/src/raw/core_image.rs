@@ -82,8 +82,11 @@ unsafe fn filter(data: &NSData, hints: &[&str]) -> Option<Retained<CIRAWFilter>>
                 let filter =
                     CIRAWFilter::filterWithImageData_identifierHint(data, hint.as_deref())?;
                 // What has no RAW decoder is a picture of another kind, such
-                // as the camera's preview.
-                if filter.decoderVersion().to_string() == NO_DECODER {
+                // as the camera's preview. Its version is then nil, which
+                // the bindings do not expect.
+                let version: Option<Retained<NSString>> =
+                    objc2::msg_send![&*filter, decoderVersion];
+                if version.is_none_or(|version| version.to_string() == NO_DECODER) {
                     return None;
                 }
                 let size = filter.nativeSize();
@@ -255,12 +258,7 @@ mod tests {
             let mut bytes = std::io::Cursor::new(Vec::new());
             picture.write_to(&mut bytes, format).unwrap();
             let bytes = bytes.into_inner();
-            // SAFETY: the filter is used here only.
-            let version = unsafe {
-                CIRAWFilter::filterWithImageData_identifierHint(&NSData::with_bytes(&bytes), None)
-                    .map(|filter| (filter.decoderVersion(), filter.nativeSize()))
-            };
-            assert!(decode(&bytes).is_err(), "{format:?}: {version:?}");
+            assert!(decode(&bytes).is_err(), "{format:?}");
         }
     }
 
