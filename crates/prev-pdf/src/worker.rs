@@ -446,9 +446,8 @@ impl DocumentHandle {
         self.request(|sender| Request::Edit(page, Box::new(edit), sender))
     }
 
-    /// Saves every edit so far: `write` puts the bytes in place, then the
-    /// document is opened again from its file, so later saves build on
-    /// what is on disk.
+    /// Saves every edit so far through `write`, once the bytes have proved
+    /// to be a file that opens. Later saves build on those bytes.
     pub fn save(&self, write: Writer) -> oneshot::Receiver<Result<()>> {
         self.request(|sender| Request::Save(write, sender))
     }
@@ -503,7 +502,8 @@ impl DocumentHandle {
         self.request(|sender| Request::Extract(pages, sender))
     }
 
-    /// Writes the document, rewritten with `options`, through `write`.
+    /// Writes the document, rewritten with `options`, through `write`,
+    /// which like a save only gets a file that opens.
     pub fn export(&self, options: ExportOptions, write: Writer) -> oneshot::Receiver<Result<()>> {
         self.request(|sender| Request::Export(options, write, sender))
     }
@@ -623,32 +623,41 @@ impl DocumentThread {
         })
     }
 
-    /// An incremental save goes after the file as it was opened, so after
-    /// writing, reopen from that file.
+    /// An incremental save goes after the file as it was opened, so the
+    /// saved file takes the document's place, once it is written.
     fn save(&mut self, write: Writer) -> Result<()> {
         if !self.document.has_changes() {
             return Ok(());
         }
-        let bytes = self.document.save()?;
+        let bytes = Arc::new(self.document.save()?);
+        let mut reopened = self.reopen(&bytes, self.password.as_deref())?;
+        if reopened.page_count()? != self.document.page_count()? {
+            return Err(Error::SavedUnreadable);
+        }
         write(&bytes).map_err(Error::Write)?;
-        let mut reopened = self.open_unlocked(&self.path)?;
         reopened.keep_recognized(self.document.recognized());
         self.document = reopened;
         Ok(())
     }
 
-    /// Opens `path` with the password that unlocked the document.
-    fn open_unlocked(&self, path: &Path) -> Result<Box<dyn Document>> {
-        let mut document = self.engine.open(path)?;
-        if document.needs_password()
-            && !self
-                .password
-                .as_ref()
-                .is_some_and(|password| document.authenticate(password))
-        {
+    /// Opens bytes about to be written, as whoever gets the file would,
+    /// so that a bad file never takes the place of a good one.
+    fn reopen(&self, bytes: &Arc<Vec<u8>>, password: Option<&str>) -> Result<Box<dyn Document>> {
+        let document = self
+            .engine
+            .load(Arc::clone(bytes))
+            .map_err(|_| Error::SavedUnreadable)?;
+        let document = unlock(document, password)?;
+        // Unlocking comes first: the pages cannot be found before it.
+        if document.page_count()? == 0 || !document.is_whole() {
             return Err(Error::SavedUnreadable);
         }
         Ok(document)
+    }
+
+    /// Opens `path` with the password that unlocked the document.
+    fn open_unlocked(&self, path: &Path) -> Result<Box<dyn Document>> {
+        unlock(self.engine.open(path)?, self.password.as_deref())
     }
 
     fn revert(&mut self, version: &Path, write: Writer, restore: Restorer) -> Result<DocumentInfo> {
@@ -744,7 +753,15 @@ impl DocumentThread {
     }
 
     fn export(&mut self, options: &ExportOptions, write: Writer) -> Result<()> {
-        let bytes = self.document.export(options)?;
+        let bytes = Arc::new(self.document.export(options)?);
+        let pages = match &options.pages {
+            Some(pages) => pages.len(),
+            None => self.document.page_count()?,
+        };
+        let exported = self.reopen(&bytes, options.password.as_deref())?;
+        if exported.page_count()? != pages {
+            return Err(Error::SavedUnreadable);
+        }
         write(&bytes).map_err(Error::Engine)
     }
 
@@ -900,6 +917,15 @@ impl DocumentThread {
         });
         self.search = Some(search);
     }
+}
+
+fn unlock(mut document: Box<dyn Document>, password: Option<&str>) -> Result<Box<dyn Document>> {
+    if document.needs_password()
+        && !password.is_some_and(|password| document.authenticate(password))
+    {
+        return Err(Error::SavedUnreadable);
+    }
+    Ok(document)
 }
 
 /// Maps a failed or cancelled future result into the engine error type.

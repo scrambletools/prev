@@ -28,12 +28,14 @@ All notable changes to prev. Versions follow
   two erasers, page colors, pinching to zoom, Open Recent and the Dock's
   list on macOS, the scrolling distance on Retina and scaled Wayland
   displays, the panning fixes, leaving out an edited photo's old preview,
-  clearing the location from a TIFF's XMP data, and checking a saved PDF
-  before it replaces the old file.
+  and clearing the location from a TIFF's XMP data.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
 
+- A PDF is only written over once the new file has been read back and has
+  every page the window shows. Otherwise the old file stays as it was, and
+  the changes stay in the window. Exports are checked the same way.
 - Redaction left hidden data in the saved file. These now go too when they
   are under a mark: form fields with their values, notes, the text screen
   readers use, text in repeating patterns and soft masks, and drawings and

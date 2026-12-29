@@ -3,7 +3,6 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use crate::annotation::{Annotation, Field, Removed, StampContent};
@@ -25,10 +24,7 @@ use crate::{pdf_fields, pdf_pages, redact};
 pub struct PdfiumEngine;
 
 impl Engine for PdfiumEngine {
-    fn open(&self, path: &Path) -> Result<Box<dyn Document>> {
-        // Read whole: another program may write over the file at any time.
-        let bytes = std::fs::read(path).map_err(|error| Error::Open(error.to_string()))?;
-        let bytes: Bytes = Arc::new(bytes);
+    fn load(&self, bytes: Arc<Vec<u8>>) -> Result<Box<dyn Document>> {
         Ok(Box::new(PdfiumDocument {
             pdf: Pdf::open(Arc::clone(&bytes))?,
             bytes,
@@ -348,6 +344,10 @@ impl Document for PdfiumDocument {
 
     fn has_changes(&self) -> bool {
         self.pdf.has_changes()
+    }
+
+    fn is_whole(&self) -> bool {
+        self.pdf.is_whole()
     }
 
     fn save(&mut self) -> Result<Vec<u8>> {

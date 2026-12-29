@@ -324,6 +324,14 @@ impl Pdf {
         !self.0.changed.borrow().is_empty()
     }
 
+    /// Whether the file ends as a PDF does, with its newest table of
+    /// objects, and nothing had to be looked for elsewhere.
+    pub fn is_whole(&self) -> bool {
+        self.0.table.get().is_some()
+            && !self.0.repaired.get()
+            && self.0.bytes.trim_ascii_end().ends_with(b"%%EOF")
+    }
+
     /// Whether the object is not as it is in the file.
     pub fn is_changed(&self, number: i32) -> bool {
         self.0.changed.borrow().contains(&number)

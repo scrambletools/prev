@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use futures::StreamExt;
 use futures::executor::block_on;
-use prev_pdf::engine::{Bitmap, Engine, LinkTarget, PageDisplay};
+use prev_pdf::engine::{Bitmap, Document, Engine, Error, LinkTarget, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Quad, Size};
 use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::text::TextLayout;
@@ -368,4 +368,123 @@ fn removals_undo_after_a_save() {
     );
     save(&handle);
     assert_xref_chain_intact(&std::fs::read(&path).unwrap());
+}
+
+type Harm = fn(Vec<u8>) -> Vec<u8>;
+
+/// PDFium's engine, but what is read back from memory comes out harmed,
+/// as if saving had written it so.
+struct Harming(Harm);
+
+impl Engine for Harming {
+    fn open(&self, path: &std::path::Path) -> prev_pdf::engine::Result<Box<dyn Document>> {
+        PdfiumEngine.open(path)
+    }
+
+    fn load(&self, bytes: Arc<Vec<u8>>) -> prev_pdf::engine::Result<Box<dyn Document>> {
+        PdfiumEngine.load(Arc::new((self.0)(bytes.to_vec())))
+    }
+}
+
+/// Opens `bytes`, adds a square and saves. Returns the document, the
+/// square's id, what saving said and the file as it is afterwards.
+fn edit_and_save(
+    engine: Arc<dyn Engine>,
+    bytes: &[u8],
+    password: Option<&str>,
+) -> (
+    DocumentHandle,
+    String,
+    prev_pdf::engine::Result<()>,
+    Vec<u8>,
+) {
+    use prev_pdf::annotation::{Annotation, Kind, new_id};
+    use prev_pdf::geometry::Rect;
+    use prev_pdf::worker::Edit;
+    let dir = tempfile::tempdir().unwrap();
+    let path = fixture(&dir, bytes);
+    let (handle, opened) = DocumentHandle::open(engine, path.clone());
+    flatten(block_on(opened)).unwrap();
+    if let Some(password) = password {
+        let info = flatten(block_on(handle.authenticate(password.into()))).unwrap();
+        assert!(info.is_some(), "the password opens it");
+    }
+    let square = Annotation::new(new_id(), Kind::Square, Rect::new(10.0, 10.0, 50.0, 50.0));
+    let id = square.id.clone();
+    flatten(block_on(handle.edit(0, Edit::Add(square, None)))).unwrap();
+    let target = path.clone();
+    let saved = flatten(block_on(handle.save(Box::new(move |bytes| {
+        std::fs::write(&target, bytes).map_err(|error| error.to_string())
+    }))));
+    let after = std::fs::read(&path).unwrap();
+    (handle, id, saved, after)
+}
+
+#[test]
+fn a_saved_file_that_does_not_open_replaces_nothing() {
+    let plain = common::navigation_fixture();
+    let locked = common::encrypted(&plain, "secret", "owner");
+    let harms: [(&str, Harm); 6] = [
+        ("empty", |_| Vec::new()),
+        ("not a PDF", |_| b"something else".to_vec()),
+        ("without its last line", |mut bytes| {
+            bytes.truncate(bytes.len() - 5);
+            bytes
+        }),
+        // What is left still holds the whole file from before the change.
+        ("cut in what was appended", |mut bytes| {
+            bytes.truncate(bytes.len() - 200);
+            bytes
+        }),
+        ("cut in half", |mut bytes| {
+            bytes.truncate(bytes.len() / 2);
+            bytes
+        }),
+        ("a page short", |bytes| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut document = PdfiumEngine.open(&fixture(&dir, &bytes)).unwrap();
+            if document.needs_password() {
+                assert!(document.authenticate("secret"));
+            }
+            document.remove_page(1).unwrap();
+            document.save().unwrap()
+        }),
+    ];
+    for (file, password) in [(&plain, None), (&locked, Some("secret"))] {
+        for (name, harm) in harms {
+            let (handle, id, saved, after) = edit_and_save(Arc::new(Harming(harm)), file, password);
+            assert_eq!(saved, Err(Error::SavedUnreadable), "{name}");
+            assert!(after == *file, "{name}: the file changed");
+            // The change is still there, to save again.
+            let markup = flatten(block_on(handle.markup(0))).unwrap();
+            assert!(markup.annotations.iter().any(|found| found.id == id));
+            let dir = tempfile::tempdir().unwrap();
+            let export = dir.path().join("export.pdf");
+            let target = export.clone();
+            let exported = flatten(block_on(handle.export(
+                Default::default(),
+                Box::new(move |bytes| {
+                    std::fs::write(target, bytes).map_err(|error| error.to_string())
+                }),
+            )));
+            assert_eq!(exported.is_err(), !export.exists());
+            let again = flatten(block_on(
+                handle.save(Box::new(|_| panic!("nothing may be written"))),
+            ));
+            assert_eq!(again, Err(Error::SavedUnreadable), "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_locked_file_saves_locked() {
+    let bytes = common::encrypted(&common::navigation_fixture(), "secret", "owner");
+    let (_, id, saved, after) = edit_and_save(engine(), &bytes, Some("secret"));
+    assert_eq!(saved, Ok(()));
+    let mut document = PdfiumEngine.load(Arc::new(after)).unwrap();
+    assert!(document.needs_password());
+    assert!(document.authenticate("secret"));
+    assert_eq!(document.page_count(), Ok(3));
+    let annotations = document.annotations(0).unwrap();
+    assert!(annotations.iter().any(|found| found.id == id));
 }

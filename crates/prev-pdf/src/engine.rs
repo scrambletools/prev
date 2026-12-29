@@ -54,7 +54,14 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
-    fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
+    /// Opens a whole file held in memory.
+    fn load(&self, bytes: Arc<Vec<u8>>) -> Result<Box<dyn Document>>;
+
+    fn open(&self, path: &Path) -> Result<Box<dyn Document>> {
+        // Read whole: another program may write over the file at any time.
+        let bytes = std::fs::read(path).map_err(|error| Error::Open(error.to_string()))?;
+        self.load(Arc::new(bytes))
+    }
 }
 
 /// An open document. Not `Send`: it lives on its document thread.
@@ -114,6 +121,9 @@ pub trait Document {
     fn fields(&self, page: usize) -> Result<Vec<Field>>;
     fn set_field(&mut self, page: usize, id: i32, value: &str) -> Result<()>;
     fn has_changes(&self) -> bool;
+    /// Whether the file was read as it was written, up to its end, rather
+    /// than pieced together from what is left of it.
+    fn is_whole(&self) -> bool;
     /// The document with its changes, appended to the original file when
     /// possible so earlier signatures and revisions stay intact. After
     /// redaction it is always rewritten whole, so nothing removed survives
