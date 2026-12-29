@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Packages a Windows build of prev for the Microsoft Store, as MSIX.
 
-  msix.py --source dist --out packages --arch x64|arm64 [--store]
+  msix.py --source dist --out packages --arch x64|arm64
+  msix.py --check [VERSION PACKAGE...]
 
 The package holds the same files as the installer (see build.ps1) and is
 not signed: the Store signs it. A test signs its own copy, as
-msix-test.ps1 does. --store refuses the placeholders in
-msix/identity.env, for a package that is to be submitted. --layout stops
-once the package's files are laid out, which works on any system.
+msix-test.ps1 does. --layout stops once the package's files are laid out,
+which works on any system. --check, before packages are submitted, refuses
+the placeholders in msix/identity.env, and packages that are not prev's
+for Intel and for ARM, of that version and with that identity.
 
-Needs Pillow for the icons, and makepri and makeappx from the Windows SDK.
+Packaging needs Pillow for the icons, and makepri and makeappx from the
+Windows SDK.
 """
 
 import argparse
@@ -19,9 +22,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree
+import zipfile
 from xml.sax.saxutils import escape
-
-from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -71,6 +74,8 @@ def manifest(names, arch):
 
 def icon(size, canvas=None):
     """prev's icon, from the drawing of that size if there is one, amid a clear canvas."""
+    from PIL import Image
+
     drawn = ICONS / f"{size}x{size}/apps/run.prev.png"
     source = drawn if drawn.exists() else ICONS / "512x512/apps/run.prev.png"
     image = Image.open(source).convert("RGBA")
@@ -115,18 +120,35 @@ def run(*command):
         sys.exit(f"{done.stdout}{done.stderr}\n{pathlib.Path(command[0]).name} failed")
 
 
+def check(names, placeholder, number, packages):
+    """Stops unless the packages may be submitted as `number`."""
+    if placeholder:
+        sys.exit("packaging/windows/msix/identity.env has no identity from Partner Center yet")
+    wanted = {(names["NAME"], names["PUBLISHER"], f"{number}.0", arch) for arch in ("x64", "arm64")}
+    found = []
+    for package in packages:
+        with zipfile.ZipFile(package) as archive:
+            root = xml.etree.ElementTree.fromstring(archive.read(MANIFEST))
+        identity = root.find("{*}Identity")
+        found.append(tuple(identity.get(key) for key in ("Name", "Publisher", "Version", "ProcessorArchitecture")))
+    if packages and sorted(found) != sorted(wanted):
+        sys.exit(f"the packages are {found}, not {sorted(wanted)}")
+
+
 def main():
+    names = identity()
+    placeholder = names.pop("PLACEHOLDER") != "no"
+    if sys.argv[1:2] == ["--check"]:
+        if len(sys.argv) == 3:
+            sys.exit("--check VERSION needs packages")
+        return check(names, placeholder, "".join(sys.argv[2:3]), sys.argv[3:])
+
     options = argparse.ArgumentParser()
     options.add_argument("--source", type=pathlib.Path, required=True)
     options.add_argument("--out", type=pathlib.Path, required=True)
     options.add_argument("--arch", choices=("x64", "arm64"), required=True)
-    options.add_argument("--store", action="store_true")
     options.add_argument("--layout", action="store_true")
     options = options.parse_args()
-
-    names = identity()
-    if names.pop("PLACEHOLDER") != "no" and options.store:
-        sys.exit("packaging/windows/msix/identity.env has no identity from Partner Center yet")
 
     options.out.mkdir(parents=True, exist_ok=True)
     package = options.out.resolve() / f"prev-{version()}-{options.arch}.msix"

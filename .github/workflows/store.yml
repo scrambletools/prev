@@ -1,19 +1,20 @@
 name: Microsoft Store
 run-name: ${{ (github.event_name == 'release' || inputs.submit) && 'Send' || 'Check' }} ${{ github.event.release.tag_name || inputs.tag }}
 
-# Sends a published release to the Microsoft Store: its MSIs, at their
-# addresses on the release, as an update to the listing, which was made by
-# hand. It checks the release, waits for that version to be approved, and
-# submits it. It runs once the repository variable MSSTORE_PRODUCT_ID is
-# set; see docs/RELEASING.md. Running it by hand checks a release and shows
-# what would be sent, or submits it too, such as after a failure.
+# Sends a published release to the Microsoft Store: the MSIX packages the
+# release workflow built for its tag, as an update to the listing, which
+# was made by hand. It checks them, waits for that version to be approved,
+# and submits them. It runs on releases once the repository variable
+# MSSTORE_PRODUCT_ID is set; see docs/RELEASING.md. Running it by hand
+# checks a release and shows what would be sent, or submits it too, such
+# as after a failure.
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release to use, such as v2.6.0
+        description: Release to use, such as v3.1.0
         required: true
       submit:
         description: Submit the release to the Store
@@ -25,77 +26,75 @@ permissions:
 
 env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
-  SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
-  PRODUCT: ${{ vars.MSSTORE_PRODUCT_ID }}
-  SELLER: ${{ vars.MSSTORE_SELLER_ID }}
 
 jobs:
   prepare:
     if: github.event_name != 'release' || (!github.event.release.prerelease && vars.MSSTORE_PRODUCT_ID != '')
-    # Windows checks the signatures.
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     # Azure trusts this environment, so signing in takes no secret.
     environment: release
     permissions:
+      actions: read
       contents: read
       id-token: write
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
     steps:
       - uses: actions/checkout@v4
-      # The Store takes an installer only if it and every program and DLL
-      # in it are signed.
-      - name: Check the installers' signatures
+      # An update sent without a price tier would make prev free.
+      - name: Check the setup
         run: |
-          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "$env:TAG is not a release's tag" }
-          gh release download $env:TAG --pattern '*.msi' --dir msi
-          if ($LASTEXITCODE) { throw "No MSIs in $env:TAG" }
-          $unsigned = @()
-          foreach ($msi in Get-ChildItem msi\*.msi) {
-            7z x $msi.FullName "-omsi\$($msi.BaseName)" -y | Out-Null
-            if ($LASTEXITCODE) { throw "Could not unpack $($msi.Name)" }
-            # Unpacked files have the installer's ids for names.
-            $programs = Get-ChildItem "msi\$($msi.BaseName)" -Recurse -File | Where-Object {
-              $bytes = Get-Content $_.FullName -AsByteStream -TotalCount 2
-              $bytes.Count -eq 2 -and $bytes[0] -eq 0x4D -and $bytes[1] -eq 0x5A
-            } | ForEach-Object {
-              $copy = "$($_.FullName).signed.dll"
-              Move-Item $_.FullName $copy
-              Get-Item $copy
-            }
-            if (!$programs) { throw "No programs in $($msi.Name)" }
-            foreach ($file in @($msi) + @($programs)) {
-              $signature = Get-AuthenticodeSignature $file.FullName
-              $name = if ($file.VersionInfo.OriginalFilename) { $file.VersionInfo.OriginalFilename } else { $file.Name }
-              Write-Host "$($msi.Name): ${name}: $($signature.Status) $($signature.SignerCertificate.Subject)"
-              if ($signature.Status -ne 'Valid') { $unsigned += "$name in $($msi.Name)" }
-            }
-          }
-          if ($unsigned) {
-            $message = "The Store would refuse this release, as these are not signed: $($unsigned -join ', ')"
-            if ($env:SUBMIT -eq 'true') { throw $message }
-            Write-Host "::warning::$message"
-          }
+          failed=0
+          if [ "$SUBMIT" = true ] && [ -z "$PRODUCT" ]; then
+            echo "::error::MSSTORE_PRODUCT_ID is not set; see docs/RELEASING.md"
+            failed=1
+          fi
+          if [[ ! $PRICE =~ ^Tier[0-9]+$ ]]; then
+            echo "::error::MSSTORE_PRICE is not set to a price tier, such as Tier1012; see docs/RELEASING.md"
+            failed=1
+          fi
+          python3 packaging/windows/msix.py --check || failed=1
+          exit $failed
+        env:
+          PRICE: ${{ vars.MSSTORE_PRICE }}
+          PRODUCT: ${{ vars.MSSTORE_PRODUCT_ID }}
+          SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
+      - id: packages
+        name: Get the release's packages
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release's tag"
+            exit 1
+          fi
+          # The run that built the tag, whose artifacts GitHub keeps 90 days.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=$TAG&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run" ]; then
+            echo "::error::No release run built $TAG"
+            exit 1
+          fi
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'msix-*' --dir built
+          mkdir packages
+          mv built/*/*.msix packages/
+          python3 packaging/windows/msix.py --check "${TAG#v}" packages/*.msix
+          {
+            echo "packages<<END"
+            ls packages/*.msix
+            echo "END"
+          } >>"$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: env.PRODUCT == '' || env.SELLER == ''
-        name: Check the setup
-        run: |
-          $message = 'MSSTORE_PRODUCT_ID and MSSTORE_SELLER_ID are not both set; see docs/RELEASING.md'
-          if ($env:SUBMIT -eq 'true') { throw $message }
-          Write-Host "::warning::$message"
-      - &login
-        if: env.PRODUCT != '' && env.SELLER != ''
-        uses: azure/login@v2
+      - uses: actions/upload-artifact@v4
         with:
+          name: store
+          path: packages
+      - name: Show what would be sent
+        uses: scrambletools/scramble-ui/.github/actions/microsoft-store-msix@0631e175fd1c0cb09eb8438e0c3a44a16156f139
+        with:
+          app: ${{ vars.MSSTORE_PRODUCT_ID }}
+          packages: ${{ steps.packages.outputs.packages }}
+          price: ${{ vars.MSSTORE_PRICE }}
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-      - if: env.PRODUCT != '' && env.SELLER != ''
-        name: Show what would be sent
-        shell: bash
-        run: |
-          STORE_TOKEN=$(az account get-access-token --scope https://api.store.microsoft.com/.default --query accessToken --output tsv)
-          export STORE_TOKEN
-          python packaging/windows/store.py "${TAG#v}" "$PRODUCT" "$SELLER"
 
   approve:
     if: github.event_name == 'release' || inputs.submit
@@ -108,17 +107,25 @@ jobs:
       store: the Microsoft Store
 
   submit:
-    needs: approve
+    needs: [prepare, approve]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - *login
-      - name: Submit the release
-        run: |
-          STORE_TOKEN=$(az account get-access-token --scope https://api.store.microsoft.com/.default --query accessToken --output tsv)
-          export STORE_TOKEN
-          python3 packaging/windows/store.py "${TAG#v}" "$PRODUCT" "$SELLER" --submit
+      # The very packages that were checked and approved.
+      - uses: actions/download-artifact@v4
+        with:
+          name: store
+          path: packages
+      # Once certified, the version waits for Publish now in Partner Center.
+      - uses: scrambletools/scramble-ui/.github/actions/microsoft-store-msix@0631e175fd1c0cb09eb8438e0c3a44a16156f139
+        with:
+          app: ${{ vars.MSSTORE_PRODUCT_ID }}
+          packages: ${{ needs.prepare.outputs.packages }}
+          price: ${{ vars.MSSTORE_PRICE }}
+          release: MANUAL
+          submit: true
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}

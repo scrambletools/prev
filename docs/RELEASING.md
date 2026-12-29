@@ -93,8 +93,9 @@ Builds without it are development builds.
 No version goes public in a store until prev's owner approves that version
 for that store. Everything before that runs by itself.
 
-- **winget and the Microsoft Store** publish what they are sent once their
-  own checks pass, so the stop is before sending it. GitHub asks for a
+- **winget** publishes what it is sent once its own checks pass, so the
+  stop is before sending it, and the same for the **Microsoft Store**,
+  which after its checks also waits for Publish now in Partner Center. GitHub asks for a
   review of the environment `store-approval`, by email and on the run's
   page: Review deployments, `store-approval`, Approve and deploy. The run
   goes no further when it is rejected or left for 30 days.
@@ -173,17 +174,30 @@ prev:
 `packaging/windows/msix/identity.env` alone says who prev is to the
 Store. Its values are placeholders until the name is reserved. Copy them
 from **Product identity** in Partner Center, and set `PLACEHOLDER=no`:
-`msix.py --store`, for a package that is to be submitted, refuses
-placeholders.
+nothing is sent to the Store with placeholders.
 
 ### Sending it
 
-Nothing sends the package yet. `.github/workflows/store.yml` was made for
-a listing of the MSIs, which the Store cannot charge for, and does nothing
-on a release while `MSSTORE_PRODUCT_ID` is unset; leave it unset. Whatever
-replaces it has to wait until the version is
-[approved](#approving-a-store-release), and to stop when it has no price
-tier: an update sent without one makes prev free.
+Publishing a release runs `.github/workflows/store.yml`, which takes the
+packages the release workflow built for the tag and, once the version is
+[approved](#approving-a-store-release), submits them, through the shared
+step `microsoft-store-msix` in scramble-ui. Microsoft certifies each
+update, which can take some days, and then holds it until **Publish now**
+is chosen in [Partner Center](https://partner.microsoft.com/dashboard).
+The next release cannot be sent before that. The description, screenshots
+and everything else stay as they are there, where they are changed by hand.
+
+The workflow does nothing on a release until `MSSTORE_PRODUCT_ID` is set.
+It stops before anyone is asked to approve if `identity.env` has
+placeholders, if a package has another identity or version, or if
+`MSSTORE_PRICE` is no price tier: an update sent without one would make
+prev free. The shared step also stops if the listing is free or has
+another tier. So far it has run only against a stand-in for the Store.
+
+Submit a release again with
+`gh workflow run store.yml -f tag=vX.Y.Z -f submit=true`, within the 90
+days GitHub keeps its packages; without `submit`, it checks them and shows
+what it would send.
 
 To set the listing up, once:
 
@@ -204,6 +218,11 @@ To set the listing up, once:
    Microsoft Entra applications, add the app that signs it
    (`AZURE_CLIENT_ID`) with the role Manager. GitHub signs in as that app
    without a secret, as it does for signing.
+5. Set the repository variables `MSSTORE_PRODUCT_ID`, the Store ID under
+   Product identity, and `MSSTORE_PRICE`, the tier for $4.99, such as
+   `Tier1012`. That is the form, not the tier: which one is $4.99 is still
+   to be found out, from the price tiers Partner Center lists. Then run the
+   workflow without `submit` to try it.
 
 ## Mac App Store
 
