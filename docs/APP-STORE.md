@@ -86,6 +86,9 @@ Once, in Scramble Tools' Apple Developer account:
    notarization uses (`docs/RELEASING.md`); its role must be App Manager
    or Developer.
 
+The workflow App Store, run by hand with "check the setup", tells what of
+this is right and what is missing, without changing anything.
+
 Keep `store.key` safe or delete it: the .p12 files hold the same key.
 
 ## Releasing

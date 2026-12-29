@@ -21,7 +21,7 @@ on:
       package:
         description: What to do with the signed package
         type: choice
-        options: [none, build, check with Apple, upload]
+        options: [none, check the setup, build, check with Apple, upload]
         default: none
       screenshots:
         description: Take the store's screenshots
@@ -35,7 +35,25 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  setup:
+    # The certificates, profile and app, before a Mac is asked for.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' }}
+    environment: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/app-store/check-setup.py
+        env:
+          APP_STORE_APP_P12: ${{ secrets.APP_STORE_APP_P12 }}
+          APP_STORE_INSTALLER_P12: ${{ secrets.APP_STORE_INSTALLER_P12 }}
+          APP_STORE_P12_PASSWORD: ${{ secrets.APP_STORE_P12_PASSWORD }}
+          APP_STORE_PROFILE: ${{ secrets.APP_STORE_PROFILE }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+
   sandbox:
+    if: ${{ inputs.package != 'check the setup' }}
     # The development build, signed ad hoc, which macOS holds to the same
     # sandbox.
     runs-on: macos-15
@@ -80,8 +98,8 @@ jobs:
     # Distribution signature. The certificates, the provisioning profile
     # and the App Store Connect API key belong to the environment
     # "release".
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' }}
-    needs: sandbox
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' && inputs.package != 'check the setup' }}
+    needs: [setup, sandbox]
     environment: release
     runs-on: macos-15
     steps:
