@@ -89,10 +89,6 @@ jobs:
       - name: Camera RAW
         run: |
           scripts/fetch-raw-samples.sh "$RUNNER_TEMP/raw"
-          # What macOS's own tools make of the Fujifilm file.
-          sw_vers -productVersion
-          sips -s format jpeg "$RUNNER_TEMP/raw/Fujifilm-X-T4.RAF" --out "$RUNNER_TEMP/fujifilm.jpg" || true
-          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/raw/Fujifilm-X-T4.RAF" "$RUNNER_TEMP/fujifilm.jpg" || true
           cargo test --release -p prev-image --test raw_samples ${{ matrix.arch == 'x86_64' && '--target x86_64-apple-darwin' || '' }} -- --nocapture
         env:
           PREV_RAW_SAMPLES: ${{ runner.temp }}/raw

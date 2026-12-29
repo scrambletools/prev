@@ -18,7 +18,7 @@ All notable changes to prev. Versions follow
 - prev needs macOS 13 or later.
 - On macOS, HEIC, AVIF and camera RAW are read by macOS itself. RAW files
   open from the cameras Apple supports, which leaves out some that opened
-  before.
+  before, and some compressed Fujifilm files.
 
 ### Removed
 

@@ -18,7 +18,13 @@ formats itself.
 
 - RAW opens from the cameras Apple supports, and which those are depends
   on the macOS version. Older and rarer cameras that rawler knows, and
-  Apple does not, no longer open on a Mac.
+  Apple does not, no longer open on a Mac. Neither do Fujifilm's
+  compressed RAW files on macOS 15, whose own tools cannot open them
+  either.
+- Core Image does not recognize most RAW files from their contents alone,
+  so prev tells it the type, from the first bytes or the camera's make. A
+  file it has no RAW decoder for is an error; it would otherwise show the
+  thumbnail in the file.
 - RAW still takes on the look of the camera's own JPEG, but Apple's
   sharpening and noise reduction now come first, so photos differ slightly
   from those on Linux and Windows. Without a preview in the file, Apple's

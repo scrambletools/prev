@@ -18,7 +18,7 @@ use crate::tone::srgb_decode;
 
 pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
     let unsupported =
-        || DecodeError::Invalid("macOS does not support this camera's RAW files".into());
+        || DecodeError::Invalid("macOS does not support this kind of RAW file".into());
     // Frees the sensor data as soon as it is developed, as prev decodes on
     // threads that have no pool of their own.
     let (raw, preview) = objc2::rc::autoreleasepool(|_| {

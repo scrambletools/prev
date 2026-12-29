@@ -330,7 +330,8 @@ Every package has every feature. Some depend on where prev runs:
   - Command, as well as Shift, moves pages dragged out, as in Finder.
   - HEIC, AVIF and camera RAW are read by macOS itself. RAW files open
     from [the cameras Apple supports](https://support.apple.com/127493),
-    and newer macOS versions add cameras.
+    and newer macOS versions add cameras. On macOS 15, Fujifilm's
+    compressed RAW files do not open.
   - Printing uses the system print panel, with pages drawn as prev shows
     them.
 - **Holding Shift or Ctrl** during a drop from another app is seen only
