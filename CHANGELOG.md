@@ -42,6 +42,13 @@ All notable changes to prev. Versions follow
   highlight or shape only partly under a mark stays, without its note.
   Files redacted with an earlier version may still hold such data: redact
   the original again.
+- A color chosen while typing in a text box did nothing unless text was
+  selected, and one chosen from the toolbar was lost when the typing
+  ended, as were the font, size and alignment. Now it colors the selected
+  text, or the whole box when none is selected.
+- Selecting text in a text box with the mouse stopped as soon as the
+  pointer left the line, and a drag begun just beside the text closed the
+  box.
 
 ## [2.6.0] - 2026-12-27
 

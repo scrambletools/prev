@@ -17,6 +17,7 @@ use super::{Bar, Message, PdfWindow, Sidebar, State};
 use crate::dialog;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
+use crate::pdf::drag_select::drag_select;
 use crate::pdf::layout;
 use crate::pdf::markup::{Shape, Tool};
 use crate::pdf::signature;
@@ -260,7 +261,7 @@ fn text_run_bar<'a>() -> Element<'a, Message> {
             change(RunChange::Color(Some(*color))),
         ));
     }
-    container(bar)
+    let bar = container(bar)
         .height(TEXT_RUN_BAR_HEIGHT)
         .padding([0, 4])
         .align_y(Center)
@@ -272,7 +273,12 @@ fn text_run_bar<'a>() -> Element<'a, Message> {
                 shadow: crate::ui::elevation::shadow(&scheme, 2),
                 ..Default::default()
             }
-        })
+        });
+    // A press between its buttons is not one on the page, which would end
+    // the typing.
+    iced::widget::mouse_area(bar)
+        .on_press(Message::KeepTyping)
+        .interaction(iced::mouse::Interaction::Idle)
         .into()
 }
 
@@ -320,6 +326,7 @@ impl PdfWindow {
                 }
                 self.viewer_update(PdfMessage::Editing(message))
             }
+            Message::KeepTyping => iced::widget::operation::focus(self.text_editor_id.clone()),
             Message::NotesLoaded(notes) => {
                 self.notes = notes;
                 Task::none()
@@ -1098,13 +1105,19 @@ impl PdfWindow {
                 };
                 let inset = 2.0 * border * scale;
                 let drop = (BASELINE - face.ascent) * size;
-                let field = container(
+                let field = container(drag_select(
                     editor
                         .font(font)
                         .size(size)
                         .line_height(iced::widget::text::LineHeight::Relative(LINE_HEIGHT))
                         .padding(EDITOR_PAD)
                         .height(Length::Shrink)
+                        // As tall as the box, so a press anywhere in it
+                        // is in the text.
+                        .min_height(
+                            (annotation.rect.height() * scale - 2.0 * inset - drop).max(0.0)
+                                + EDITOR_PAD,
+                        )
                         .style(move |theme: &Theme, _status| {
                             let scheme = Scheme::of(theme);
                             iced::widget::text_editor::Style {
@@ -1119,7 +1132,7 @@ impl PdfWindow {
                                 selection: crate::ui::faded(scheme.primary, 0.3),
                             }
                         }),
-                )
+                ))
                 .width((annotation.rect.width() * scale - 2.0 * inset).max(0.0) + 2.0 * EDITOR_PAD);
                 editor_shift = (inset - EDITOR_PAD, inset - EDITOR_PAD + drop);
                 column![text_run_bar(), field].spacing(4).into()
@@ -1462,20 +1475,22 @@ fn note_card<'a>(
             ]
             .spacing(6)
             .align_y(Center),
-            editor
-                .height(140)
-                .size(14)
-                .placeholder(crate::fl!("markup-note-placeholder"))
-                .style(move |theme: &Theme, _status| {
-                    let scheme = Scheme::of(theme);
-                    iced::widget::text_editor::Style {
-                        background: Color::TRANSPARENT.into(),
-                        border: iced::Border::default(),
-                        placeholder: Color::from_rgb(0.5, 0.5, 0.4),
-                        value: Color::from_rgb(0.1, 0.1, 0.1),
-                        selection: crate::ui::faded(scheme.primary, 0.3),
-                    }
-                }),
+            drag_select(
+                editor
+                    .height(140)
+                    .size(14)
+                    .placeholder(crate::fl!("markup-note-placeholder"))
+                    .style(move |theme: &Theme, _status| {
+                        let scheme = Scheme::of(theme);
+                        iced::widget::text_editor::Style {
+                            background: Color::TRANSPARENT.into(),
+                            border: iced::Border::default(),
+                            placeholder: Color::from_rgb(0.5, 0.5, 0.4),
+                            value: Color::from_rgb(0.1, 0.1, 0.1),
+                            selection: crate::ui::faded(scheme.primary, 0.3),
+                        }
+                    })
+            ),
         ]
         .spacing(4),
     )

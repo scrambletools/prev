@@ -9,10 +9,12 @@ use iced::advanced::image::Allocation;
 use iced::widget::image::Handle as ImageHandle;
 use iced::widget::text_editor;
 use prev_pdf::annotation::{
-    Align, Annotation, Field, FieldKind, Font, Kind, Rgb, StampContent, Style, TextMarkup, new_id,
+    Align, Annotation, Field, FieldKind, Font, Kind, Rgb, StampContent, Style, TextMarkup, TextRun,
+    new_id,
 };
 use prev_pdf::engine::{Bitmap, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
+use prev_pdf::rich::RunChange;
 use prev_pdf::worker::{Edit, Edited, PageMarkup, Ticket};
 
 use super::{PdfMessage, PdfViewer, Request};
@@ -44,9 +46,27 @@ pub struct TextEdit {
     pub content: text_editor::Content,
     /// The text's styled runs, kept in step with the editor's text; empty
     /// while the box is in its own style throughout.
-    pub runs: Vec<prev_pdf::annotation::TextRun>,
+    pub runs: Vec<TextRun>,
     /// Created just now, so an empty result removes it.
     pub fresh: bool,
+}
+
+impl TextEdit {
+    fn restyle(&mut self, range: std::ops::Range<usize>, change: RunChange) {
+        self.runs = prev_pdf::rich::restyle(&self.runs, &self.content.text(), range, change);
+    }
+}
+
+/// `runs` in the box's color throughout.
+fn without_colors(mut runs: Vec<TextRun>) -> Vec<TextRun> {
+    for run in &mut runs {
+        run.color = None;
+    }
+    if prev_pdf::rich::is_styled(&runs) {
+        runs
+    } else {
+        Vec::new()
+    }
 }
 
 /// A text form field being filled in.
@@ -353,8 +373,8 @@ pub enum EditMessage {
     Redo,
     TextAction(text_editor::Action),
     /// Bold, italic or a color for the selected text of the box being
-    /// typed in.
-    TextRun(prev_pdf::rich::RunChange),
+    /// typed in, or for all of it when none is selected.
+    TextRun(RunChange),
     CommitText,
     FieldInput(String),
     CommitField,
@@ -1586,6 +1606,31 @@ impl PdfViewer {
         true
     }
 
+    /// Changes the style of the box being typed in, on the page as well as
+    /// in the editor, which would otherwise put the old one back when the
+    /// typing ends.
+    fn style_typed(&mut self, change: StyleChange) -> Task<PdfMessage> {
+        let Some(edit) = self.edit.text.as_mut() else {
+            return Task::none();
+        };
+        let page = edit.page;
+        let before = edit.annotation.clone();
+        let mut after = before.clone();
+        change.apply(&mut after.style);
+        if matches!(change, StyleChange::TextColor(_)) {
+            after.runs = without_colors(after.runs);
+            edit.runs = without_colors(std::mem::take(&mut edit.runs));
+        }
+        // Room for the text as typed so far, which the page has not got yet.
+        let typed = Annotation {
+            contents: edit.content.text(),
+            ..after.clone()
+        };
+        after.rect = fit_text(&typed);
+        edit.annotation = after.clone();
+        self.change(page, before, after, None, None)
+    }
+
     fn commit_text(&mut self) -> Task<PdfMessage> {
         let Some(edit) = self.edit.text.take() else {
             return Task::none();
@@ -2036,6 +2081,17 @@ impl PdfViewer {
                 } else {
                     change.apply(&mut self.edit.style);
                 }
+                if let Some(edit) = self.edit.text.as_mut()
+                    && edit.annotation.kind == Kind::FreeText
+                {
+                    if let StyleChange::TextColor(color) = change
+                        && let Some(range) = crate::pdf::rich_editor::selection(&edit.content)
+                    {
+                        edit.restyle(range, RunChange::Color(Some(color)));
+                        return Task::none();
+                    }
+                    return self.style_typed(change);
+                }
                 let Some((page, before)) = self
                     .selected_annotation()
                     .map(|(page, annotation)| (page, annotation.clone()))
@@ -2047,6 +2103,9 @@ impl PdfViewer {
                 }
                 let mut after = before.clone();
                 change.apply(&mut after.style);
+                if matches!(change, StyleChange::TextColor(_)) {
+                    after.runs = without_colors(after.runs);
+                }
                 if after.kind == Kind::FreeText {
                     after.rect = fit_text(&after);
                 }
@@ -2115,11 +2174,19 @@ impl PdfViewer {
                 Task::none()
             }
             EditMessage::TextRun(change) => {
-                if let Some(edit) = self.edit.text.as_mut()
-                    && let Some(range) = crate::pdf::rich_editor::selection(&edit.content)
-                {
-                    edit.runs =
-                        prev_pdf::rich::restyle(&edit.runs, &edit.content.text(), range, change);
+                let Some(edit) = self.edit.text.as_mut() else {
+                    return Task::none();
+                };
+                match (crate::pdf::rich_editor::selection(&edit.content), change) {
+                    (Some(range), _) => edit.restyle(range, change),
+                    // The box's own color, which text yet to be typed has too.
+                    (None, RunChange::Color(Some(color))) => {
+                        return self.editing(EditMessage::Style(StyleChange::TextColor(color)));
+                    }
+                    (None, _) => {
+                        let all = 0..edit.content.text().len();
+                        edit.restyle(all, change);
+                    }
                 }
                 Task::none()
             }
@@ -2347,4 +2414,109 @@ pub fn fit_text(annotation: &Annotation) -> Rect {
         annotation.rect.x0 + width,
         annotation.rect.y0 + height,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::test_support::{blank_pdf, open, settle};
+    use super::*;
+
+    const BLUE: Rgb = Rgb::new(0.0, 0.0, 1.0);
+
+    fn send(viewer: &mut PdfViewer, message: EditMessage) {
+        let task = viewer.update(PdfMessage::Editing(message));
+        settle(viewer, vec![task]);
+    }
+
+    fn act(viewer: &mut PdfViewer, action: text_editor::Action) {
+        send(viewer, EditMessage::TextAction(action));
+    }
+
+    /// Runs `test` on a page with a text box being typed in.
+    fn typing(text: &str, test: impl FnOnce(&mut PdfViewer)) {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("blank.pdf");
+        std::fs::write(&path, blank_pdf()).unwrap();
+        let mut viewer = open(&path);
+        let rect = Rect::new(100.0, 100.0, 300.0, 125.0);
+        let annotation = Annotation::new(new_id(), Kind::FreeText, rect);
+        let task = viewer.add(0, annotation, None, true);
+        settle(&mut viewer, vec![task]);
+        assert!(viewer.edit.text.is_some());
+        let pasted = text_editor::Edit::Paste(Arc::new(text.to_owned()));
+        act(&mut viewer, text_editor::Action::Edit(pasted));
+        test(&mut viewer);
+    }
+
+    /// Ends the typing and gives the box as the document has it.
+    fn typed(viewer: &mut PdfViewer) -> Annotation {
+        send(viewer, EditMessage::CommitText);
+        viewer.markup[&0].annotations[0].clone()
+    }
+
+    #[test]
+    fn a_color_without_a_selection_is_the_whole_boxs() {
+        for message in [
+            EditMessage::TextRun(RunChange::Color(Some(BLUE))),
+            EditMessage::Style(StyleChange::TextColor(BLUE)),
+        ] {
+            typing("hello world", |viewer| {
+                send(viewer, message);
+                let edit = viewer.edit.text.as_ref().expect("still typing");
+                assert_eq!(edit.annotation.style.text_color, BLUE);
+                let annotation = typed(viewer);
+                assert_eq!(annotation.style.text_color, BLUE);
+                assert_eq!(annotation.contents, "hello world");
+            });
+        }
+    }
+
+    #[test]
+    fn a_color_goes_to_the_selected_text() {
+        for message in [
+            EditMessage::TextRun(RunChange::Color(Some(BLUE))),
+            EditMessage::Style(StyleChange::TextColor(BLUE)),
+        ] {
+            typing("hello world", |viewer| {
+                act(viewer, text_editor::Action::SelectWord);
+                send(viewer, message);
+                let annotation = typed(viewer);
+                assert_ne!(annotation.style.text_color, BLUE);
+                let blue: Vec<&str> = annotation
+                    .runs
+                    .iter()
+                    .filter(|run| run.color == Some(BLUE))
+                    .map(|run| run.text.as_str())
+                    .collect();
+                assert_eq!(blue, ["world"]);
+            });
+        }
+    }
+
+    #[test]
+    fn a_style_chosen_while_typing_stays() {
+        typing("hello world", |viewer| {
+            send(viewer, EditMessage::Style(StyleChange::FontSize(24.0)));
+            send(viewer, EditMessage::Style(StyleChange::Color(Some(RED))));
+            let annotation = typed(viewer);
+            assert_eq!(annotation.style.font_size, 24.0);
+            assert_eq!(annotation.style.color, Some(RED));
+            assert_eq!(annotation.contents, "hello world");
+        });
+    }
+
+    #[test]
+    fn a_boxs_color_replaces_those_in_its_text() {
+        typing("hello world", |viewer| {
+            act(viewer, text_editor::Action::SelectWord);
+            send(viewer, EditMessage::TextRun(RunChange::Color(Some(RED))));
+            assert!(!typed(viewer).runs.is_empty());
+            // Selected, not typed in.
+            assert!(viewer.edit.text.is_none());
+            send(viewer, EditMessage::Style(StyleChange::TextColor(BLUE)));
+            let annotation = &viewer.markup[&0].annotations[0];
+            assert_eq!(annotation.style.text_color, BLUE);
+            assert!(annotation.runs.is_empty());
+        });
+    }
 }

@@ -129,6 +129,8 @@ pub enum Message {
     Overflow(Option<Bar>),
     Menu(Option<Menu>),
     Edit(EditMessage),
+    /// Goes on with the text being typed, after a press beside its buttons.
+    KeepTyping,
     NotesLoaded(Vec<(usize, Vec<prev_pdf::annotation::Annotation>)>),
     ShowAnnotation(usize, String),
     SignaturesLoaded(Vec<LoadedSignature>),
@@ -716,13 +718,18 @@ impl PdfWindow {
             self.pages_focus = false;
         }
         let new_search = matches!(message, PdfMessage::SearchChanged(_));
+        let styles = matches!(
+            message,
+            PdfMessage::Editing(EditMessage::Style(_) | EditMessage::TextRun(_))
+        );
         let match_before = viewer.search.current;
         let page_before = viewer.current;
         let text_before = viewer.edit.text.is_some();
         let field_before = viewer.edit.field.as_ref().map(|field| field.field.id);
         let task = viewer.update(message).map(Message::Viewer);
         let mut focus = Vec::new();
-        if !text_before && viewer.edit.text.is_some() {
+        // Pressing a style's button took the focus from the text being typed.
+        if (!text_before || styles) && viewer.edit.text.is_some() {
             focus.push(operation::focus(self.text_editor_id.clone()));
         }
         let field_after = viewer.edit.field.as_ref().map(|field| field.field.id);
@@ -1049,6 +1056,7 @@ impl PdfWindow {
             Message::ToggleMarkupBar
             | Message::Menu(_)
             | Message::Edit(_)
+            | Message::KeepTyping
             | Message::NotesLoaded(_)
             | Message::ShowAnnotation(..)
             | Message::SignaturesLoaded(_)
