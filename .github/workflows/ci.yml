@@ -58,13 +58,14 @@ jobs:
       - run: appstreamcli validate --no-net --override=cid-desktopapp-is-not-rdns=info data/*.metainfo.xml
 
   macos:
-    # Apple Silicon, and Intel Macs cross-compiled there, their tests and
-    # the app run under Rosetta.
+    # Apple Silicon and Intel Macs, each on its own kind, so that one is
+    # tested when GitHub has none of the other free. The release builds the
+    # Intel app on Apple Silicon.
     strategy:
       fail-fast: false
       matrix:
         arch: [arm64, x86_64]
-    runs-on: macos-15
+    runs-on: ${{ matrix.arch == 'x86_64' && 'macos-15-intel' || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -76,9 +77,6 @@ jobs:
           key: ${{ matrix.arch }}
       - name: PDFium
         run: scripts/fetch-pdfium.sh ${{ matrix.arch == 'x86_64' && 'mac-x64' || 'mac-arm64' }}
-      - if: matrix.arch == 'x86_64'
-        name: Rosetta, to run the Intel build
-        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
       - if: matrix.arch == 'arm64'
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Languages for the text recognition tests
