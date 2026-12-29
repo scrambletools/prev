@@ -34,6 +34,11 @@ jobs:
         env:
           PREV_TESSDATA: ${{ runner.temp }}/tessdata
           PREV_TESSDATA_REQUIRED: 1
+      # Kept between runs, as the site they come from may drop one.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/raw
+          key: raw-samples-${{ runner.os }}-${{ hashFiles('crates/prev-image/tests/data/raw-samples.sha256') }}
       # Photos of several makes, developed by rawler; the macOS job has
       # macOS develop the same ones.
       - name: Camera RAW
@@ -85,6 +90,11 @@ jobs:
         env:
           PREV_TESSDATA: ${{ runner.temp }}/tessdata
           PREV_TESSDATA_REQUIRED: 1
+      # Kept between runs, as the site they come from may drop one.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/raw
+          key: raw-samples-${{ runner.os }}-${{ hashFiles('crates/prev-image/tests/data/raw-samples.sha256') }}
       # Photos of several makes, developed by macOS itself.
       - name: Camera RAW
         run: |

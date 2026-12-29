@@ -13,5 +13,5 @@ cd "$target"
 while read -r _ name; do
     [[ -f $name ]] || curl -fsSL --retry 3 -o "$name" "$base/$name"
 done < "$list"
-shasum -a 256 *
+
 shasum -a 256 --check "$list"
