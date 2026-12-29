@@ -203,10 +203,12 @@ impl PointerHandler for WinitState {
                         )
                     } else {
                         // NOTE: Wayland sign convention is the inverse of winit.
-                        MouseScrollDelta::PixelDelta(
-                            LogicalPosition::new(-horizontal.absolute, -vertical.absolute)
-                                .to_physical(scale_factor),
-                        )
+                        // prev: in the surface's own units, as the compositor has them
+                        // and iced scrolls by them.
+                        MouseScrollDelta::PixelDelta(PhysicalPosition::new(
+                            -horizontal.absolute,
+                            -vertical.absolute,
+                        ))
                     };
 
                     self.events_sink.push_window_event(

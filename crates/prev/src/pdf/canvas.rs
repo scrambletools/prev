@@ -18,6 +18,7 @@ use super::layout::{Area, visible_tiles};
 use super::markup::{self, Handle, Tool};
 use super::overlay::{self, Mapping};
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
+use crate::pinch;
 use prev_pdf::annotation::{FieldKind, Kind};
 
 const LINE_SCROLL_ZOOM: f32 = 1.1;
@@ -47,10 +48,10 @@ impl<'a, Message> PageCanvas<'a, Message> {
 #[derive(Default)]
 struct State {
     pressed: bool,
-    /// Where a pan last had the pointer, in window coordinates; set by the
-    /// first move, as the cursor the press comes with is offset by the
-    /// scroll position. Whether a pan is under way is the viewer's.
-    pan_from: Option<iced::Point>,
+    /// A pan was begun here. The viewer knows too, and still does when this
+    /// state is made anew, but only once it has its message: a quick click
+    /// is over by then.
+    grabbed: bool,
     last_click: Option<Click>,
     modifiers: Modifiers,
     reported_view: Option<Area>,
@@ -66,15 +67,31 @@ fn visible_area(bounds: Rectangle, viewport: &Rectangle) -> Area {
     }
 }
 
+/// A position as a widget in a scrollable gets it, from the corner of what
+/// the scrollable shows: scrolling does not change it, only the pointer.
+pub fn in_view(position: iced::Point, viewport: &Rectangle) -> (f32, f32) {
+    (position.x - viewport.x, position.y - viewport.y)
+}
+
 /// Pixels of scrolling that make one zoom step. macOS reports most mice,
 /// not only touchpads, as moving by pixels, a few at a time, so a notch
 /// there is only a handful of them.
 const PIXELS_PER_ZOOM_STEP: f32 = if cfg!(target_os = "macos") { 3.0 } else { 40.0 };
 
+/// How much a wheel event zooms by, if it does: a pinch, and the wheel with
+/// the command key held.
+pub fn wheel_zoom(delta: &ScrollDelta, modifiers: Modifiers) -> Option<f32> {
+    pinch::zoom(delta).or_else(|| {
+        modifiers
+            .command()
+            .then(|| LINE_SCROLL_ZOOM.powf(wheel_steps(delta)))
+    })
+}
+
 /// How many zoom steps a wheel event makes. A mouse wheel moves by whole
 /// lines, and a slow notch reported as a fraction of one still counts for
 /// a step; touchpads, and on macOS most mice, move by pixels.
-pub fn wheel_steps(delta: &ScrollDelta) -> f32 {
+fn wheel_steps(delta: &ScrollDelta) -> f32 {
     match *delta {
         ScrollDelta::Lines { y, .. } if y != 0.0 => y.signum() * y.abs().max(1.0),
         ScrollDelta::Lines { .. } => 0.0,
@@ -198,6 +215,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         }
 
         let to_document = |point: iced::Point| (point.x - bounds.x, point.y - bounds.y);
+        let panning = state.grabbed || self.viewer.panning();
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
                 // Always sent: this widget's state is new whenever the
@@ -218,27 +236,30 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
                 if self.viewer.command() =>
             {
-                if cursor.position_over(*viewport).is_some() {
-                    state.pan_from = None;
-                    shell.publish((self.on_message)(PdfMessage::Panning(true)));
+                if let Some(position) = cursor.position_over(*viewport) {
+                    state.grabbed = true;
+                    shell.publish((self.on_message)(PdfMessage::Grab {
+                        pointer: in_view(position, viewport),
+                        view: (view.x, view.y),
+                    }));
                     shell.capture_event();
                 }
             }
-            Event::Mouse(mouse::Event::CursorMoved { position }) if self.viewer.panning() => {
-                if let Some(from) = state.pan_from.replace(*position) {
-                    // The content moves under the pointer, so scroll against it.
-                    let (dx, dy) = (from.x - position.x, from.y - position.y);
-                    if dx != 0.0 || dy != 0.0 {
-                        shell.publish((self.on_message)(PdfMessage::Pan { dx, dy }));
-                    }
-                    shell.capture_event();
+            Event::Mouse(mouse::Event::CursorMoved { .. }) if panning => {
+                if let Some(position) = cursor.land().position() {
+                    let pointer = in_view(position, viewport);
+                    shell.publish((self.on_message)(PdfMessage::Pan(pointer)));
                 }
+                shell.capture_event();
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                if self.viewer.panning() =>
-            {
-                state.pan_from = None;
-                shell.publish((self.on_message)(PdfMessage::Panning(false)));
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if panning => {
+                state.grabbed = false;
+                shell.publish((self.on_message)(PdfMessage::LetGo));
+                shell.capture_event();
+            }
+            // Two fingers resting on a touchpad would pull the page away
+            // from the pointer.
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) if panning => {
                 shell.capture_event();
             }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
@@ -278,14 +299,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let (x, y) = cursor.land().position().map_or((0.0, 0.0), to_document);
                 shell.publish((self.on_message)(PdfMessage::Release { x, y }));
             }
-            Event::Mouse(mouse::Event::WheelScrolled { delta }) if state.modifiers.command() => {
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
                 let Some(position) = cursor.position_over(*viewport) else {
                     return;
                 };
-                let lines = wheel_steps(delta);
-                if lines != 0.0 {
-                    let factor = LINE_SCROLL_ZOOM.powf(lines);
-                    let anchor = (position.x - viewport.x, position.y - viewport.y);
+                let Some(factor) = wheel_zoom(delta, state.modifiers) else {
+                    return;
+                };
+                if factor != 1.0 {
+                    let anchor = in_view(position, viewport);
                     shell.publish((self.on_message)(PdfMessage::Zoom(Zoom::By {
                         factor,
                         anchor,
@@ -703,4 +725,170 @@ fn snapped_page(
         iced::Point::new(x, y),
         Size::new(width / device_scale, height / device_scale),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::keyboard::Modifiers;
+    use iced::widget::{Id, scrollable};
+    use iced::{Fill, Point, Task};
+
+    use super::super::viewer::{Request, test_support};
+    use super::*;
+    use crate::stage::{Play, Stage, wheel};
+
+    /// A document in a scrollable, as a window has it.
+    struct Page {
+        viewer: PdfViewer,
+        id: Id,
+    }
+
+    impl Play for Page {
+        type Message = PdfMessage;
+
+        fn view(&self) -> Element<'_, PdfMessage> {
+            scrollable(PageCanvas::new(&self.viewer, |message| message))
+                .id(self.id.clone())
+                .direction(scrollable::Direction::Both {
+                    vertical: scrollable::Scrollbar::hidden(),
+                    horizontal: scrollable::Scrollbar::hidden(),
+                })
+                .width(Fill)
+                .height(Fill)
+                .into()
+        }
+
+        fn update(&mut self, message: PdfMessage) -> Task<PdfMessage> {
+            let task = self.viewer.update(message);
+            let scrolls = self.viewer.take_requests().into_iter().map(|request| {
+                let Request::ScrollTo { x, y } = request else {
+                    return Task::none();
+                };
+                let to = scrollable::AbsoluteOffset {
+                    x: Some(x),
+                    y: Some(y),
+                };
+                iced::widget::operation::scroll_to(self.id.clone(), to)
+            });
+            Task::batch(std::iter::once(task).chain(scrolls))
+        }
+    }
+
+    /// Two letter pages at three times their size, scrolled into the
+    /// first, with the pointer over it.
+    fn stage(dir: &tempfile::TempDir) -> Stage<Page> {
+        let path = dir.path().join("pages.pdf");
+        std::fs::write(&path, test_support::blank_pdf()).unwrap();
+        let page = Page {
+            viewer: test_support::open(&path),
+            id: Id::unique(),
+        };
+        let mut stage = Stage::new(page, Size::new(600.0, 400.0));
+        let zoom = stage.play.update(PdfMessage::Zoom(Zoom::To(3.0)));
+        stage.run(vec![zoom]);
+        let scroll = stage.play.update(PdfMessage::ScrollBy {
+            dx: 200.0,
+            dy: 300.0,
+        });
+        stage.run(vec![scroll]);
+        stage.point_at(300.0, 200.0);
+        stage
+    }
+
+    /// The place of the document under `x`, `y` of the window.
+    fn under(stage: &Stage<Page>, x: f32, y: f32) -> Point {
+        let viewer = &stage.play.viewer;
+        let (_, point) = viewer
+            .layout
+            .hit(viewer.view.x + x, viewer.view.y + y)
+            .expect("over a page");
+        Point::new(point.x, point.y)
+    }
+
+    fn corner(stage: &Stage<Page>) -> (f32, f32) {
+        (stage.play.viewer.view.x, stage.play.viewer.view.y)
+    }
+
+    #[test]
+    fn a_dragged_page_stays_under_the_pointer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        let grabbed = under(&stage, 300.0, 200.0);
+        stage.hold(Modifiers::COMMAND);
+        stage.press();
+        // The first move is as long as any other. The last ones come
+        // together, as on a busy computer.
+        for (x, y) in [(280.0, 150.0), (281.0, 150.0), (350.0, 220.0)] {
+            stage.point_at(x, y);
+            assert_eq!(under(&stage, x, y), grabbed);
+        }
+        let moves = vec![stage.to(340.0, 210.0), stage.to(320.0, 180.0)];
+        stage.send(moves);
+        assert_eq!(under(&stage, 320.0, 180.0), grabbed);
+        // Resting fingers neither scroll nor zoom.
+        let before = corner(&stage);
+        stage.send(vec![wheel(0.0, -30.0)]);
+        assert_eq!(corner(&stage), before);
+        // The key let go first does not end the drag; the button does.
+        stage.hold(Modifiers::empty());
+        stage.point_at(310.0, 170.0);
+        assert_eq!(under(&stage, 310.0, 170.0), grabbed);
+        stage.release();
+        let after = corner(&stage);
+        stage.point_at(200.0, 100.0);
+        assert_eq!(corner(&stage), after);
+        assert!(!stage.play.viewer.panning());
+    }
+
+    #[test]
+    fn a_page_dragged_past_its_edge_comes_back_with_the_pointer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        let grabbed = under(&stage, 300.0, 200.0);
+        stage.hold(Modifiers::COMMAND);
+        stage.press();
+        // Farther than there is to scroll, and out of the window.
+        stage.point_at(5000.0, 5000.0);
+        assert_eq!(corner(&stage), (0.0, 0.0));
+        stage.point_at(290.0, 190.0);
+        assert_eq!(under(&stage, 290.0, 190.0), grabbed);
+    }
+
+    #[test]
+    fn a_quick_click_leaves_no_drag_behind() {
+        use iced::mouse::{Button, Event as Mouse};
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        stage.hold(Modifiers::COMMAND);
+        // Both before the window has answered either.
+        stage.send(vec![
+            Event::Mouse(Mouse::ButtonPressed(Button::Left)),
+            Event::Mouse(Mouse::ButtonReleased(Button::Left)),
+        ]);
+        let before = corner(&stage);
+        stage.point_at(200.0, 100.0);
+        assert_eq!(corner(&stage), before);
+        assert!(!stage.play.viewer.panning());
+    }
+
+    #[test]
+    fn a_pinch_zooms_around_the_pointer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        let zoom = stage.play.viewer.layout.zoom;
+        let pointed = under(&stage, 300.0, 200.0);
+        stage.send(vec![wheel(0.0, 1.5_f32.ln() * 1e-30)]);
+        let zoomed = stage.play.viewer.layout.zoom;
+        assert!((zoomed / zoom - 1.5).abs() < 0.001);
+        let still = under(&stage, 300.0, 200.0);
+        assert!((still.x - pointed.x).abs() < 0.5 && (still.y - pointed.y).abs() < 0.5);
+        // It stops where the other ways to zoom do.
+        for _ in 0..20 {
+            stage.send(vec![wheel(0.0, 2.0_f32.ln() * 1e-30)]);
+        }
+        let most = stage.play.viewer.layout.zoom;
+        let zoom_in = stage.play.update(PdfMessage::Zoom(Zoom::In));
+        stage.run(vec![zoom_in]);
+        assert_eq!(stage.play.viewer.layout.zoom, most);
+    }
 }

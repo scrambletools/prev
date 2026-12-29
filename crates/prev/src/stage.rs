@@ -1,0 +1,158 @@
+//! A window without a screen, for tests that point, press and scroll as a
+//! person would.
+
+use iced::advanced::renderer::Headless;
+use iced::advanced::widget::operation::Outcome;
+use iced::futures::{StreamExt, executor::block_on, stream};
+use iced::mouse::{self, Button, Cursor, ScrollDelta};
+use iced::{Element, Event, Pixels, Point, Size, Task, keyboard, window};
+use iced_runtime::Action;
+use iced_runtime::user_interface::{Cache, UserInterface};
+
+/// What a test shows on a [`Stage`]: a window's own `view` and `update`.
+pub trait Play {
+    type Message: Send + 'static;
+
+    fn view(&self) -> Element<'_, Self::Message>;
+    fn update(&mut self, message: Self::Message) -> Task<Self::Message>;
+}
+
+pub struct Stage<P: Play> {
+    pub play: P,
+    size: Size,
+    cache: Cache,
+    renderer: iced::Renderer,
+    pointer: Point,
+}
+
+pub fn wheel(x: f32, y: f32) -> Event {
+    Event::Mouse(mouse::Event::WheelScrolled {
+        delta: ScrollDelta::Pixels { x, y },
+    })
+}
+
+impl<P: Play> Stage<P> {
+    pub fn new(play: P, size: Size) -> Self {
+        let renderer =
+            <iced::Renderer as Headless>::new(iced::Font::DEFAULT, Pixels(16.0), Some("tiny-skia"));
+        let mut stage = Self {
+            play,
+            size,
+            cache: Cache::default(),
+            renderer: block_on(renderer).expect("a renderer"),
+            pointer: Point::new(-1.0, -1.0),
+        };
+        stage.redraw();
+        stage
+    }
+
+    /// Gives the window events that reach it together, before it has
+    /// answered any of them, and then lets it draw itself.
+    pub fn send(&mut self, events: Vec<Event>) {
+        self.deliver(events);
+        self.redraw();
+    }
+
+    pub fn point_at(&mut self, x: f32, y: f32) {
+        let event = self.to(x, y);
+        self.send(vec![event]);
+    }
+
+    /// The pointer moving there, for `send`.
+    pub fn to(&mut self, x: f32, y: f32) -> Event {
+        self.pointer = Point::new(x, y);
+        Event::Mouse(mouse::Event::CursorMoved {
+            position: self.pointer,
+        })
+    }
+
+    pub fn press(&mut self) {
+        self.send(vec![Event::Mouse(mouse::Event::ButtonPressed(
+            Button::Left,
+        ))]);
+    }
+
+    pub fn release(&mut self) {
+        self.send(vec![Event::Mouse(mouse::Event::ButtonReleased(
+            Button::Left,
+        ))]);
+    }
+
+    pub fn hold(&mut self, modifiers: keyboard::Modifiers) {
+        self.send(vec![Event::Keyboard(keyboard::Event::ModifiersChanged(
+            modifiers,
+        ))]);
+    }
+
+    /// Two draws: the first tells the window what it now shows.
+    fn redraw(&mut self) {
+        for _ in 0..2 {
+            let now = std::time::Instant::now();
+            self.deliver(vec![Event::Window(window::Event::RedrawRequested(now))]);
+        }
+    }
+
+    fn deliver(&mut self, events: Vec<Event>) {
+        // Each event goes with the pointer as it was then.
+        let mut messages = Vec::new();
+        let mut pointer = Cursor::Available(self.pointer);
+        let mut interface = UserInterface::build(
+            self.play.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        for event in events {
+            if let Event::Mouse(mouse::Event::CursorMoved { position }) = event {
+                pointer = Cursor::Available(position);
+            }
+            let _ = interface.update(
+                &[event],
+                pointer,
+                &mut self.renderer,
+                &mut iced::advanced::clipboard::Null,
+                &mut messages,
+            );
+        }
+        self.cache = interface.into_cache();
+        let tasks = messages
+            .into_iter()
+            .map(|message| self.play.update(message))
+            .collect();
+        self.run(tasks);
+    }
+
+    /// Runs tasks, and those their answers lead to, until none are left.
+    pub fn run(&mut self, tasks: Vec<Task<P::Message>>) {
+        let mut running = stream::SelectAll::new();
+        running.extend(
+            tasks
+                .into_iter()
+                .filter_map(iced_runtime::task::into_stream),
+        );
+        while let Some(action) = block_on(running.next()) {
+            match action {
+                Action::Output(message) => {
+                    running.extend(iced_runtime::task::into_stream(self.play.update(message)));
+                }
+                Action::Widget(mut operation) => {
+                    let mut interface = UserInterface::build(
+                        self.play.view(),
+                        self.size,
+                        std::mem::take(&mut self.cache),
+                        &mut self.renderer,
+                    );
+                    loop {
+                        interface.operate(&self.renderer, operation.as_mut());
+                        match operation.finish() {
+                            Outcome::Chain(next) => operation = next,
+                            _ => break,
+                        }
+                    }
+                    self.cache = interface.into_cache();
+                }
+                _ => {}
+            }
+        }
+    }
+}

@@ -13,6 +13,7 @@ use prev_pdf::text::{Selection, Snippet, TextLayout};
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ticket};
 
 use super::layout::{self, Area, Fit, Layout, ViewMode};
+use crate::grab::Grab;
 
 pub use pages::Pick;
 use prev_pdf::worker::{Edited, PageMarkup, PageMatches, Restructured};
@@ -22,7 +23,7 @@ pub mod pages;
 mod reading;
 pub mod recognizing;
 #[cfg(test)]
-mod test_support;
+pub(super) mod test_support;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
 pub use trail::Way;
@@ -112,11 +113,16 @@ pub enum PdfMessage {
     TextReady(usize, Option<Arc<TextLayout>>),
     LinksReady(usize, Vec<Link>),
     Zoom(Zoom),
-    /// Scroll the view by this much, for a drag that pans.
-    Pan {
-        dx: f32,
-        dy: f32,
+    /// A drag that pans took hold: the pointer, from the view's corner,
+    /// and that corner in document space.
+    Grab {
+        pointer: (f32, f32),
+        view: (f32, f32),
     },
+    /// Its pointer moved.
+    Pan((f32, f32)),
+    /// Its button was let go.
+    LetGo,
     SetMode(ViewMode),
     GoTo {
         page: usize,
@@ -165,8 +171,6 @@ pub enum PdfMessage {
     Shift(bool),
     /// The command key (Ctrl, ⌘ on macOS) is held, so a drag pans.
     Command(bool),
-    /// A pan by dragging started or ended.
-    Panning(bool),
     MarkupReady(usize, Option<PageMarkup>),
     Edited(editing::Sent, Result<Edited, String>),
     Editing(editing::EditMessage),
@@ -316,7 +320,8 @@ pub struct PdfViewer {
     /// Kept here rather than in the canvas, whose state is made anew when
     /// the layout around it changes, as a redraw can.
     command: bool,
-    panning: bool,
+    /// The drag that pans, while there is one.
+    grab: Option<Grab>,
     /// Bumped whenever page numbers change.
     epoch: u64,
     /// Pages chosen in the sidebar, for page edits.
@@ -393,7 +398,7 @@ impl PdfViewer {
             edit: Editing::default(),
             shift: false,
             command: false,
-            panning: false,
+            grab: None,
             epoch: 0,
             selected_pages: std::collections::BTreeSet::new(),
             pointed: None,
@@ -423,7 +428,7 @@ impl PdfViewer {
     }
 
     pub fn panning(&self) -> bool {
-        self.panning
+        self.grab.is_some()
     }
 
     pub fn page_count(&self) -> usize {
@@ -661,8 +666,23 @@ impl PdfViewer {
                 Task::none()
             }
             PdfMessage::Zoom(zoom) => self.zoom(zoom),
-            // The window scrolls the view for it.
-            PdfMessage::Pan { .. } => Task::none(),
+            PdfMessage::Grab { pointer, view } => {
+                self.grab = Some(Grab::new(pointer, view));
+                Task::none()
+            }
+            PdfMessage::Pan(pointer) => {
+                let Some(mut grab) = self.grab else {
+                    return Task::none();
+                };
+                let (x, y) = grab.drag(pointer);
+                self.scroll_to(x, y);
+                self.grab = Some(grab);
+                self.schedule()
+            }
+            PdfMessage::LetGo => {
+                self.grab = None;
+                Task::none()
+            }
             PdfMessage::SetMode(mode) => {
                 self.mode = mode;
                 self.keep_position(|viewer| viewer.relayout());
@@ -721,10 +741,6 @@ impl PdfViewer {
             }
             PdfMessage::Command(command) => {
                 self.command = command;
-                Task::none()
-            }
-            PdfMessage::Panning(panning) => {
-                self.panning = panning;
                 Task::none()
             }
             PdfMessage::MarkupReady(page, markup) => {
@@ -887,6 +903,9 @@ impl PdfViewer {
         );
         self.view.x = x;
         self.view.y = y;
+        if let Some(grab) = &mut self.grab {
+            grab.moved((x, y));
+        }
         self.requests.push(Request::ScrollTo { x, y });
     }
 

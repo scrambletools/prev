@@ -74,6 +74,8 @@ keeps to itself:
   `application:openURLs:`, not as arguments, and winit owns the
   delegate;
 - drags over a window on macOS, of which winit takes only file names;
+- two fingers pinching on a Mac's trackpad, which winit does report, but
+  in an event iced drops;
 - a size a window takes at once on Wayland, which winit returns but does
   not report as `Resized`;
 - a size the compositor gives a window on Wayland, which winit draws only
@@ -117,6 +119,17 @@ keeps to itself:
   `src/platform/drag_drop.rs` (new) when prev has set one, and return
   its drag operation; without a hook they behave as before. prev reads
   the drag's pasteboard with its own bindings (`crates/prev/src/dnd_macos.rs`).
+- `src/platform_impl/macos/view.rs` and `src/platform/pinch.rs` (new):
+  each step of a pinch is also sent as a `MouseWheel` event that moves by
+  next to nothing, which iced hands to the widget under the pointer. A
+  widget that scrolls stays where it is, and prev's canvases read the
+  zoom from it (`crates/prev/src/pinch.rs`).
+- `src/platform_impl/macos/view.rs` and
+  `src/platform_impl/linux/wayland/seat/pointer/mod.rs`: scrolling with
+  two fingers is reported in logical units, as the system has it. winit
+  multiplied it by the display's scale and iced does not divide by it
+  again, so on a Retina or scaled display a page moved further than the
+  fingers did.
 - `src/platform/mod.rs`: the new modules.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts prev, which puts

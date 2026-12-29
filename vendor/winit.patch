@@ -1,5 +1,5 @@
---- a/Cargo.toml	2026-12-29 05:39:16.721907633 +0000
-+++ b/Cargo.toml	2026-12-29 05:39:16.751659590 +0000
+--- a/Cargo.toml	2026-12-29 06:08:25.558304073 +0000
++++ b/Cargo.toml	2026-12-29 06:08:25.565471005 +0000
 @@ -77,6 +77,8 @@
      "wayland-dlopen",
      "wayland-csd-adwaita",
@@ -19,7 +19,7 @@
  
 diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 --- a/src/platform/drag_drop.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/drag_drop.rs	2026-12-29 05:39:16.737085986 +0000
++++ b/src/platform/drag_drop.rs	2026-12-29 06:08:25.560745685 +0000
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -60,7 +60,7 @@ diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 +}
 diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 --- a/src/platform/keyboard_layout.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/keyboard_layout.rs	2026-12-29 05:39:16.737205531 +0000
++++ b/src/platform/keyboard_layout.rs	2026-12-29 06:08:25.560774305 +0000
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -83,9 +83,9 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-29 05:39:16.723278654 +0000
-+++ b/src/platform/mod.rs	2026-12-29 05:39:16.737284401 +0000
-@@ -11,6 +11,12 @@
+--- a/src/platform/mod.rs	2026-12-29 06:08:25.555402900 +0000
++++ b/src/platform/mod.rs	2026-12-29 06:08:25.560810434 +0000
+@@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
  #[cfg(any(x11_platform, wayland_platform, docsrs))]
@@ -94,13 +94,15 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
 +pub mod drag_drop;
 +#[cfg(any(macos_platform, docsrs))]
 +pub mod open_files;
++#[cfg(any(macos_platform, docsrs))]
++pub mod pinch;
 +#[cfg(any(x11_platform, wayland_platform, docsrs))]
  pub mod startup_notify;
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/open_files.rs	2026-12-29 05:39:16.737375268 +0000
++++ b/src/platform/open_files.rs	2026-12-29 06:08:25.560833728 +0000
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -137,9 +139,45 @@ diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 +        None => PENDING.lock().unwrap_or_else(|e| e.into_inner()).extend(paths),
 +    }
 +}
+diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
+--- a/src/platform/pinch.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform/pinch.rs	2026-12-29 06:08:25.560703100 +0000
+@@ -0,0 +1,32 @@
++//! prev: two fingers pinching on a Mac's trackpad, told in a way that
++//! passes through iced.
++//!
++//! winit has `WindowEvent::PinchGesture`, but iced drops it. It does hand
++//! on every `MouseWheel`, to the widget under the pointer. So each step of
++//! a pinch is also sent as a wheel event that moves by next to nothing:
++//! far less than any wheel or touchpad reports, and nothing to a widget
++//! that scrolls. One that zooms finds in it how much the pinch zooms by.
++
++use std::sync::Mutex;
++
++/// A zoom by `factor` is a scroll of its natural logarithm times this, so
++/// that steps handled together add up to the right zoom.
++pub const SCALE: f64 = 1e-30;
++
++/// The least a pinch can leave of the zoom it began at.
++const LEAST: f64 = 0.05;
++
++/// The zoom of the pinch under way, of the one it began at.
++static ZOOM: Mutex<f64> = Mutex::new(1.0);
++
++/// The scroll for a step of a pinch. AppKit's magnifications are to be
++/// added up, and their sum is what a pinch adds to a zoom of 1.
++pub fn step(begins: bool, magnification: f64) -> f64 {
++    let mut zoom = ZOOM.lock().unwrap_or_else(|e| e.into_inner());
++    if begins {
++        *zoom = 1.0;
++    }
++    let before = *zoom;
++    *zoom = (before + magnification).max(LEAST);
++    (*zoom / before).ln() * SCALE
++}
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 05:39:16.724203882 +0000
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 05:39:16.740007198 +0000
+--- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.555935196 +0000
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.561363757 +0000
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -229,8 +267,8 @@ diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linu
  
      /// Reload the modifiers.
 diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 05:39:16.724319277 +0000
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 05:39:16.740347638 +0000
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 06:08:25.556036617 +0000
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 06:08:25.561461982 +0000
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -281,9 +319,29 @@ diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_imp
                      return None;
                  }
  
+diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-29 06:08:25.556186270 +0000
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-29 06:08:25.561598724 +0000
+@@ -203,10 +203,12 @@
+                         )
+                     } else {
+                         // NOTE: Wayland sign convention is the inverse of winit.
+-                        MouseScrollDelta::PixelDelta(
+-                            LogicalPosition::new(-horizontal.absolute, -vertical.absolute)
+-                                .to_physical(scale_factor),
+-                        )
++                        // prev: in the surface's own units, as the compositor has them
++                        // and iced scrolls by them.
++                        MouseScrollDelta::PixelDelta(PhysicalPosition::new(
++                            -horizontal.absolute,
++                            -vertical.absolute,
++                        ))
+                     };
+ 
+                     self.events_sink.push_window_event(
 diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 05:39:16.724971389 +0000
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 05:39:16.742580242 +0000
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 06:08:25.556406303 +0000
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 06:08:25.561783931 +0000
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -330,8 +388,8 @@ diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/li
  
  impl TryFrom<&str> for Theme {
 diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-29 05:39:16.726063274 +0000
-+++ b/src/platform_impl/macos/app_state.rs	2026-12-29 05:39:16.745765943 +0000
+--- a/src/platform_impl/macos/app_state.rs	2026-12-29 06:08:25.557022759 +0000
++++ b/src/platform_impl/macos/app_state.rs	2026-12-29 06:08:25.562938202 +0000
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -375,8 +433,8 @@ diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_s
              // overriding of the default menu even if it's created
              menu::initialize(&app);
 diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
---- a/src/platform_impl/macos/cursor.rs	2026-12-29 05:39:16.726078621 +0000
-+++ b/src/platform_impl/macos/cursor.rs	2026-12-29 05:39:16.745853471 +0000
+--- a/src/platform_impl/macos/cursor.rs	2026-12-29 06:08:25.557044097 +0000
++++ b/src/platform_impl/macos/cursor.rs	2026-12-29 06:08:25.562952745 +0000
 @@ -6,6 +6,7 @@
  use objc2::runtime::Sel;
  use objc2::{msg_send, msg_send_id, sel, ClassType};
@@ -507,8 +565,8 @@ diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.r
      unsafe { load_webkit_cursor(ns_string!("cell")) }
  }
 diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
---- a/src/platform_impl/macos/ffi.rs	2026-12-29 05:39:16.726155730 +0000
-+++ b/src/platform_impl/macos/ffi.rs	2026-12-29 05:39:16.746607461 +0000
+--- a/src/platform_impl/macos/ffi.rs	2026-12-29 06:08:25.557103643 +0000
++++ b/src/platform_impl/macos/ffi.rs	2026-12-29 06:08:25.563008379 +0000
 @@ -10,7 +10,9 @@
  use core_foundation::uuid::CFUUIDRef;
  use core_graphics::base::CGError;
@@ -530,9 +588,25 @@ diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
          connection_id: *mut AnyObject,
          window_id: NSInteger,
 diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-29 05:39:16.726268119 +0000
-+++ b/src/platform_impl/macos/view.rs	2026-12-29 05:39:16.747110014 +0000
-@@ -524,6 +524,29 @@
+--- a/src/platform_impl/macos/view.rs	2026-12-29 06:08:25.557174920 +0000
++++ b/src/platform_impl/macos/view.rs	2026-12-29 06:08:25.563087088 +0000
+@@ -24,13 +24,14 @@
+ };
+ use super::window::WinitWindow;
+ use super::DEVICE_ID;
+-use crate::dpi::{LogicalPosition, LogicalSize};
++use crate::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
+ use crate::event::{
+     DeviceEvent, ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, TouchPhase,
+     WindowEvent,
+ };
+ use crate::keyboard::{Key, KeyCode, KeyLocation, ModifiersState, NamedKey};
+ use crate::platform::macos::OptionAsAlt;
++use crate::platform::pinch;
+ 
+ #[derive(Debug)]
+ struct CursorState {
+@@ -524,6 +525,29 @@
              self.update_modifiers(event, true);
          }
  
@@ -562,7 +636,44 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          #[method(insertTab:)]
          fn insert_tab(&self, _sender: Option<&AnyObject>) {
              trace_scope!("insertTab:");
-@@ -784,6 +807,50 @@
+@@ -668,8 +692,8 @@
+             let delta = {
+                 let (x, y) = unsafe { (event.scrollingDeltaX(), event.scrollingDeltaY()) };
+                 if unsafe { event.hasPreciseScrollingDeltas() } {
+-                    let delta = LogicalPosition::new(x, y).to_physical(self.scale_factor());
+-                    MouseScrollDelta::PixelDelta(delta)
++                    // prev: in points, as AppKit has them and iced scrolls by them.
++                    MouseScrollDelta::PixelDelta(PhysicalPosition::new(x, y))
+                 } else {
+                     MouseScrollDelta::LineDelta(x as f32, y as f32)
+                 }
+@@ -715,11 +739,20 @@
+                 _ => return,
+             };
+ 
+-            self.queue_event(WindowEvent::PinchGesture {
+-                device_id: DEVICE_ID,
+-                delta: unsafe { event.magnification() },
+-                phase,
+-            });
++            let delta = unsafe { event.magnification() };
++            self.queue_event(WindowEvent::PinchGesture { device_id: DEVICE_ID, delta, phase });
++
++            // prev: iced drops the event above; see `platform::pinch`.
++            if phase != TouchPhase::Cancelled {
++                let step = pinch::step(phase == TouchPhase::Started, delta);
++                if step != 0.0 {
++                    self.queue_event(WindowEvent::MouseWheel {
++                        device_id: DEVICE_ID,
++                        delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, step)),
++                        phase: TouchPhase::Moved,
++                    });
++                }
++            }
+         }
+ 
+         #[method(smartMagnifyWithEvent:)]
+@@ -784,6 +817,50 @@
  );
  
  impl WinitView {
@@ -613,7 +724,7 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
      pub(super) fn new(
          app_delegate: &ApplicationDelegate,
          window: &WinitWindow,
-@@ -859,6 +926,10 @@
+@@ -859,6 +936,10 @@
          self.ivars().cursor_state.borrow().cursor.clone()
      }
  
@@ -625,8 +736,8 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          let mut cursor_state = self.ivars().cursor_state.borrow_mut();
          cursor_state.cursor = icon;
 diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-29 05:39:16.726323419 +0000
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-12-29 05:39:16.747286409 +0000
+--- a/src/platform_impl/macos/window_delegate.rs	2026-12-29 06:08:25.557244983 +0000
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-29 06:08:25.563133512 +0000
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -799,8 +910,8 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
  
      #[inline]
 diff -ruN a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-29 05:39:16.728146784 +0000
-+++ b/src/window.rs	2026-12-29 05:39:16.751583369 +0000
+--- a/src/window.rs	2026-12-29 06:08:25.558264413 +0000
++++ b/src/window.rs	2026-12-29 06:08:25.565431434 +0000
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]

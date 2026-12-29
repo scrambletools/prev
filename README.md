@@ -34,7 +34,8 @@ For a walkthrough of every feature with more screenshots, see
 
 - **PDF viewing**
   - Continuous, single page and two page layouts.
-  - Zoom, fit to page or width, actual size, Ctrl+scroll zoom.
+  - Zoom, fit to page or width, actual size, Ctrl+scroll zoom, and
+    pinching on a Mac's trackpad.
   - Sharp at any zoom: pages render in tiles on background threads.
   - Password protected documents.
 - **Sidebar:** page thumbnails, table of contents and bookmarks, resizable
@@ -128,7 +129,8 @@ For a walkthrough of every feature with more screenshots, see
   tone curves to the preview the camera stores in the file.
   - Images opened together share one window with a thumbnail sidebar;
     drop more image files on the window to add them.
-  - Zoom, fit, actual size, Ctrl+scroll zoom and drag to pan.
+  - Zoom, fit, actual size, Ctrl+scroll zoom, pinching on a Mac's
+    trackpad, and drag to pan.
   - Printing through the system print dialog, with edits and markup; an
     animation prints the frame shown.
   - HEIC and AVIF open through libheif, the system's on Linux and built in

@@ -29,6 +29,7 @@ use super::canvas::{CanvasEvent, ImageCanvas, Selection};
 use super::editor::{self, Editor, spawn};
 use super::view::{self, Fit, Placement, ZOOM_STEP};
 use crate::dialog;
+use crate::grab::Grab;
 use crate::i18n::Describe;
 use crate::pdf::viewer::editing::EditMessage;
 use crate::pdf::viewer::{PdfMessage, Zoom};
@@ -439,6 +440,8 @@ pub struct ImageWindow {
     view: (f32, f32, f32, f32),
     device_scale: f32,
     canvas_id: Id,
+    /// The drag that pans, while there is one.
+    grab: Option<Grab>,
     sidebar_id: Id,
     frame: usize,
     next_frame: Option<Instant>,
@@ -623,6 +626,7 @@ impl ImageWindow {
             view: (0.0, 0.0, 900.0, 700.0),
             device_scale: 1.0,
             canvas_id: Id::unique(),
+            grab: None,
             sidebar_id: Id::unique(),
             frame: 0,
             next_frame: None,
@@ -1306,6 +1310,17 @@ impl ImageWindow {
         }
     }
 
+    /// The zoom and the part of the content in view, for tests.
+    #[cfg(test)]
+    pub fn zoomed(&self) -> f32 {
+        self.zoom()
+    }
+
+    #[cfg(test)]
+    pub fn visible(&self) -> (f32, f32, f32, f32) {
+        self.view
+    }
+
     fn zoom(&self) -> f32 {
         self.placement().map_or(1.0, |placement| placement.zoom)
     }
@@ -1317,6 +1332,7 @@ impl ImageWindow {
         self.current = index;
         self.fit = Fit::Fit;
         self.selection = None;
+        self.grab = None;
         let frames = self.restart_animation();
         // Sidebar entries share one height, so scrolling proportionally keeps
         // the current one fully in view.
@@ -1393,10 +1409,23 @@ impl ImageWindow {
             CanvasEvent::ZoomBy { factor, anchor } => {
                 self.zoom_to(self.zoom() * factor, Some(anchor))
             }
-            CanvasEvent::Pan { dx, dy } => operation::scroll_by(
-                self.canvas_id.clone(),
-                scrollable::AbsoluteOffset { x: dx, y: dy },
-            ),
+            CanvasEvent::Grab { pointer, view } => {
+                self.grab = Some(Grab::new(pointer, view));
+                Task::none()
+            }
+            CanvasEvent::Pan(pointer) => {
+                let (Some(mut grab), Some(placement)) = (self.grab, self.placement()) else {
+                    return Task::none();
+                };
+                let (x, y) = grab.drag(pointer);
+                let scroll = self.scroll_to(&placement, x, y);
+                self.grab = Some(grab);
+                scroll
+            }
+            CanvasEvent::LetGo => {
+                self.grab = None;
+                Task::none()
+            }
             CanvasEvent::Selection(selection) => {
                 self.selection = selection;
                 Task::none()
@@ -1447,14 +1476,25 @@ impl ImageWindow {
             return Task::none();
         };
         let (x, y) = view::fraction_to_content(&after, fraction);
-        let offset = scrollable::AbsoluteOffset {
-            x: Some((x - anchor.0).clamp(0.0, (after.content.0 - self.view.2).max(0.0))),
-            y: Some((y - anchor.1).clamp(0.0, (after.content.1 - self.view.3).max(0.0))),
-        };
-        Task::batch([
-            operation::scroll_to(self.canvas_id.clone(), offset),
-            self.schedule(),
-        ])
+        let scroll = self.scroll_to(&after, x - anchor.0, y - anchor.1);
+        Task::batch([scroll, self.schedule()])
+    }
+
+    /// Puts the view's corner at `x`, `y` of the content, or as near as the
+    /// content's edges allow.
+    fn scroll_to(&mut self, placement: &Placement, x: f32, y: f32) -> Task<Message> {
+        let x = x.clamp(0.0, (placement.content.0 - self.view.2).max(0.0));
+        let y = y.clamp(0.0, (placement.content.1 - self.view.3).max(0.0));
+        if let Some(grab) = &mut self.grab {
+            grab.moved((x, y));
+        }
+        operation::scroll_to(
+            self.canvas_id.clone(),
+            scrollable::AbsoluteOffset {
+                x: Some(x),
+                y: Some(y),
+            },
+        )
     }
 
     /// The zoom and the point of the image in the middle of the view, as
@@ -1488,14 +1528,8 @@ impl ImageWindow {
         let y = (y - self.view.3 / 2.0).clamp(0.0, (placement.content.1 - self.view.3).max(0.0));
         self.view.0 = x;
         self.view.1 = y;
-        let offset = scrollable::AbsoluteOffset {
-            x: Some(x),
-            y: Some(y),
-        };
-        Task::batch([
-            operation::scroll_to(self.canvas_id.clone(), offset),
-            self.schedule(),
-        ])
+        let scroll = self.scroll_to(&placement, x, y);
+        Task::batch([scroll, self.schedule()])
     }
 
     /// Makes the downscaled copy or SVG render the current view needs.
@@ -2231,6 +2265,7 @@ impl ImageWindow {
                         self.selecting && self.editable(),
                         self.selection.filter(|_| self.editable()),
                     )
+                    .grabbed(self.grab.is_some())
                     .device_scale(self.device_scale),
                 )
                 .id(self.canvas_id.clone())

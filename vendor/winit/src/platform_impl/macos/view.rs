@@ -24,13 +24,14 @@ use super::event::{
 };
 use super::window::WinitWindow;
 use super::DEVICE_ID;
-use crate::dpi::{LogicalPosition, LogicalSize};
+use crate::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
 use crate::event::{
     DeviceEvent, ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, TouchPhase,
     WindowEvent,
 };
 use crate::keyboard::{Key, KeyCode, KeyLocation, ModifiersState, NamedKey};
 use crate::platform::macos::OptionAsAlt;
+use crate::platform::pinch;
 
 #[derive(Debug)]
 struct CursorState {
@@ -691,8 +692,8 @@ declare_class!(
             let delta = {
                 let (x, y) = unsafe { (event.scrollingDeltaX(), event.scrollingDeltaY()) };
                 if unsafe { event.hasPreciseScrollingDeltas() } {
-                    let delta = LogicalPosition::new(x, y).to_physical(self.scale_factor());
-                    MouseScrollDelta::PixelDelta(delta)
+                    // prev: in points, as AppKit has them and iced scrolls by them.
+                    MouseScrollDelta::PixelDelta(PhysicalPosition::new(x, y))
                 } else {
                     MouseScrollDelta::LineDelta(x as f32, y as f32)
                 }
@@ -738,11 +739,20 @@ declare_class!(
                 _ => return,
             };
 
-            self.queue_event(WindowEvent::PinchGesture {
-                device_id: DEVICE_ID,
-                delta: unsafe { event.magnification() },
-                phase,
-            });
+            let delta = unsafe { event.magnification() };
+            self.queue_event(WindowEvent::PinchGesture { device_id: DEVICE_ID, delta, phase });
+
+            // prev: iced drops the event above; see `platform::pinch`.
+            if phase != TouchPhase::Cancelled {
+                let step = pinch::step(phase == TouchPhase::Started, delta);
+                if step != 0.0 {
+                    self.queue_event(WindowEvent::MouseWheel {
+                        device_id: DEVICE_ID,
+                        delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, step)),
+                        phase: TouchPhase::Moved,
+                    });
+                }
+            }
         }
 
         #[method(smartMagnifyWithEvent:)]

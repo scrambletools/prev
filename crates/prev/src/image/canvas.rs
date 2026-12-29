@@ -17,10 +17,10 @@ use iced::{Background, Color, Element, Event, Length, Rectangle, Size, Theme, Ve
 use prev_pdf::geometry::{Point, Rect};
 
 use super::view::Placement;
+use crate::pdf::canvas::{handle_interaction, in_view, wheel_zoom};
 use crate::pdf::markup;
-use crate::pdf::{canvas::handle_interaction, overlay};
+use crate::pdf::overlay;
 
-const LINE_SCROLL_ZOOM: f32 = 1.1;
 /// Zoom at or above which pixels are shown sharp instead of smoothed.
 const PIXEL_ZOOM: f32 = 3.0;
 
@@ -40,10 +40,16 @@ pub enum CanvasEvent {
         factor: f32,
         anchor: (f32, f32),
     },
-    Pan {
-        dx: f32,
-        dy: f32,
+    /// A drag that pans took hold: the pointer, from the view's corner,
+    /// and that corner in the content.
+    Grab {
+        pointer: (f32, f32),
+        view: (f32, f32),
     },
+    /// Its pointer moved.
+    Pan((f32, f32)),
+    /// Its button was let go.
+    LetGo,
     Tick(Instant),
     /// A selection being drawn; `None` when a new drag starts.
     Selection(Option<Selection>),
@@ -57,6 +63,9 @@ pub struct ImageCanvas<'a, Message> {
     /// Dragging draws a selection instead of panning.
     selecting: bool,
     selection: Option<Selection>,
+    /// The window has a drag that pans under way, which this widget's own
+    /// state may have been made anew since.
+    grabbed: bool,
     /// Screen pixels per logical pixel.
     device_scale: f32,
     on_event: Box<dyn Fn(CanvasEvent) -> Message + 'a>,
@@ -75,6 +84,7 @@ impl<'a, Message> ImageCanvas<'a, Message> {
             next_frame,
             selecting: false,
             selection: None,
+            grabbed: false,
             device_scale: 1.0,
             on_event: Box::new(on_event),
         }
@@ -83,6 +93,11 @@ impl<'a, Message> ImageCanvas<'a, Message> {
     pub fn selection(mut self, selecting: bool, selection: Option<Selection>) -> Self {
         self.selecting = selecting;
         self.selection = selection;
+        self
+    }
+
+    pub fn grabbed(mut self, grabbed: bool) -> Self {
+        self.grabbed = grabbed;
         self
     }
 
@@ -135,7 +150,8 @@ impl<'a, Message> ImageCanvas<'a, Message> {
 
 #[derive(Default)]
 struct State {
-    drag_from: Option<iced::Point>,
+    /// A drag that pans is under way.
+    grabbed: bool,
     /// Image pixel where a selection drag started.
     select_from: Option<(f32, f32)>,
     /// A handle of the selection being dragged: the selection as the drag
@@ -214,6 +230,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
             }
         }
 
+        let grabbed = state.grabbed || self.grabbed;
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
                 state.modifiers = *modifiers
@@ -229,7 +246,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
                         state.select_from = Some(self.to_image(bounds, position));
                         shell.publish((self.on_event)(CanvasEvent::Selection(None)));
                     } else {
-                        state.drag_from = Some(position);
+                        state.grabbed = true;
+                        shell.publish((self.on_event)(CanvasEvent::Grab {
+                            pointer: in_view(position, viewport),
+                            view: (view.0, view.1),
+                        }));
                     }
                     shell.capture_event();
                 }
@@ -259,28 +280,33 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
                     shell.publish((self.on_event)(CanvasEvent::Selection(Some((
                         x0, y0, x1, y1,
                     )))));
-                } else if let Some(from) = state.drag_from {
-                    // The content moves under the cursor, so pan against it.
-                    let (dx, dy) = (from.x - position.x, from.y - position.y);
-                    state.drag_from = Some(*position);
-                    if dx != 0.0 || dy != 0.0 {
-                        shell.publish((self.on_event)(CanvasEvent::Pan { dx, dy }));
-                    }
+                } else if grabbed && let Some(position) = cursor.land().position() {
+                    let pointer = in_view(position, viewport);
+                    shell.publish((self.on_event)(CanvasEvent::Pan(pointer)));
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                state.drag_from = None;
+                if grabbed {
+                    state.grabbed = false;
+                    shell.publish((self.on_event)(CanvasEvent::LetGo));
+                }
                 state.select_from = None;
                 state.resize = None;
             }
-            Event::Mouse(mouse::Event::WheelScrolled { delta }) if state.modifiers.command() => {
+            // Two fingers resting on a touchpad would pull the picture away
+            // from the pointer.
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) if grabbed => {
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
                 let Some(position) = cursor.position_over(*viewport) else {
                     return;
                 };
-                let lines = crate::pdf::canvas::wheel_steps(delta);
-                if lines != 0.0 {
-                    let anchor = (position.x - viewport.x, position.y - viewport.y);
-                    let factor = LINE_SCROLL_ZOOM.powf(lines);
+                let Some(factor) = wheel_zoom(delta, state.modifiers) else {
+                    return;
+                };
+                if factor != 1.0 {
+                    let anchor = in_view(position, viewport);
                     shell.publish((self.on_event)(CanvasEvent::ZoomBy { factor, anchor }));
                 }
                 shell.capture_event();
@@ -311,7 +337,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
         let (content_width, content_height) = self.placement.content;
         let scrolls =
             content_width > viewport.width + 0.5 || content_height > viewport.height + 0.5;
-        if state.drag_from.is_some() || cursor.is_over(*viewport) && scrolls {
+        if state.grabbed || self.grabbed || cursor.is_over(*viewport) && scrolls {
             mouse::Interaction::Idle
         } else {
             mouse::Interaction::None
@@ -398,5 +424,96 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
 impl<'a, Message: 'a> From<ImageCanvas<'a, Message>> for Element<'a, Message> {
     fn from(canvas: ImageCanvas<'a, Message>) -> Self {
         Element::new(canvas)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::Event;
+    use iced::mouse::{Button, Event as Mouse};
+    use prev_image::ImageFormat;
+
+    use super::super::window::{ImageWindow, Message, Source};
+    use super::*;
+    use crate::stage::{Play, Stage, wheel};
+
+    impl Play for ImageWindow {
+        type Message = Message;
+
+        fn view(&self) -> Element<'_, Message> {
+            ImageWindow::view(self)
+        }
+
+        fn update(&mut self, message: Message) -> iced::Task<Message> {
+            ImageWindow::update(self, message)
+        }
+    }
+
+    /// A picture larger than its window, at twice its size.
+    fn stage(dir: &tempfile::TempDir) -> Stage<ImageWindow> {
+        let path = dir.path().join("picture.png");
+        image::RgbImage::new(1000, 800).save(&path).unwrap();
+        let (window, loading) = ImageWindow::open(vec![(path, Source::Raster(ImageFormat::Png))]);
+        let mut stage = Stage::new(window, Size::new(700.0, 500.0));
+        stage.run(vec![loading]);
+        let zoom = stage.play.update(Message::Canvas(CanvasEvent::ZoomBy {
+            factor: 2.0 / stage.play.zoomed(),
+            anchor: (300.0, 200.0),
+        }));
+        stage.run(vec![zoom]);
+        stage.point_at(300.0, 250.0);
+        stage
+    }
+
+    fn corner(stage: &Stage<ImageWindow>) -> (f32, f32) {
+        let (x, y, ..) = stage.play.visible();
+        (x, y)
+    }
+
+    #[test]
+    fn a_dragged_picture_follows_the_pointer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        let (x, y) = corner(&stage);
+        assert!(x > 50.0 && y > 50.0, "room to drag: {x}, {y}");
+        stage.press();
+        stage.point_at(280.0, 210.0);
+        assert_eq!(corner(&stage), (x + 20.0, y + 40.0));
+        stage.send(vec![wheel(0.0, -30.0)]);
+        let moves = vec![stage.to(320.0, 220.0), stage.to(310.0, 240.0)];
+        stage.send(moves);
+        assert_eq!(corner(&stage), (x - 10.0, y + 10.0));
+        // Past the edge and back again.
+        stage.point_at(9000.0, 9000.0);
+        assert_eq!(corner(&stage), (0.0, 0.0));
+        stage.point_at(300.0, 250.0);
+        assert_eq!(corner(&stage), (x, y));
+        stage.release();
+        stage.point_at(200.0, 150.0);
+        assert_eq!(corner(&stage), (x, y));
+        // A click over before the window has answered it.
+        stage.send(vec![
+            Event::Mouse(Mouse::ButtonPressed(Button::Left)),
+            Event::Mouse(Mouse::ButtonReleased(Button::Left)),
+        ]);
+        stage.point_at(300.0, 250.0);
+        assert_eq!(corner(&stage), (x, y));
+    }
+
+    #[test]
+    fn a_pinch_zooms_the_picture_and_not_the_toolbar() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = stage(&dir);
+        let pinch = wheel(0.0, 1.5_f32.ln() * 1e-30);
+        stage.send(vec![pinch.clone()]);
+        assert!((stage.play.zoomed() - 3.0).abs() < 0.01);
+        stage.point_at(300.0, 10.0);
+        stage.send(vec![pinch.clone()]);
+        assert!((stage.play.zoomed() - 3.0).abs() < 0.01);
+        stage.point_at(300.0, 250.0);
+        for _ in 0..20 {
+            stage.send(vec![pinch.clone()]);
+        }
+        assert_eq!(stage.play.zoomed(), super::super::view::MAX_ZOOM);
     }
 }

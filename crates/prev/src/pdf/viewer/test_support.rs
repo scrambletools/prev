@@ -16,7 +16,7 @@ use super::{PdfMessage, PdfViewer};
 use crate::pdf::markup;
 
 /// Two blank letter pages.
-pub(super) fn blank_pdf() -> Vec<u8> {
+pub(in crate::pdf) fn blank_pdf() -> Vec<u8> {
     let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>";
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -35,7 +35,7 @@ pub(super) fn blank_pdf() -> Vec<u8> {
     pdf.into_bytes()
 }
 
-pub(super) fn open(path: &Path) -> PdfViewer {
+pub(in crate::pdf) fn open(path: &Path) -> PdfViewer {
     let (handle, opened) = DocumentHandle::open(Arc::new(PdfiumEngine), path.to_owned());
     let Ok(Ok(Opened::Ready(info))) = block_on(opened) else {
         panic!("not opened");

@@ -5,6 +5,10 @@ All notable changes to prev. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- Pinch on a Mac's trackpad to zoom a PDF or an image around the pointer.
+
 ### Changed
 
 - prev is licensed under the MIT License. It was the GNU Affero General
@@ -25,9 +29,7 @@ All notable changes to prev. Versions follow
 ### Removed
 
 - Work by AOE-234 in 2.6.0, which stays under that version's license: the
-  two erasers, page colors, pinching to zoom, Open Recent and the Dock's
-  list on macOS, the scrolling distance on Retina and scaled Wayland
-  displays, and the panning fixes.
+  two erasers, page colors, and Open Recent and the Dock's list on macOS.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
@@ -42,6 +44,12 @@ All notable changes to prev. Versions follow
   keeps them.
 - Remove Location Info clears the location from a TIFF's XMP too, and from
   every picture in a TIFF with several.
+- Dragging a zoomed page or image to look around keeps it under the
+  pointer, even when the page is changed or resized meanwhile. The wheel is
+  left alone during the drag, a click without moving changes nothing, and
+  the drag ends with the mouse button, whichever key is let go first.
+- Scrolling with two fingers moves the page as far as the fingers on Retina
+  displays and scaled Wayland desktops. It went up to twice as far.
 - Redaction left hidden data in the saved file. These now go too when they
   are under a mark: form fields with their values, notes, the text screen
   readers use, text in repeating patterns and soft masks, and drawings and
