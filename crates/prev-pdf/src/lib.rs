@@ -27,5 +27,6 @@ mod redact;
 pub mod rich;
 mod tesseract;
 pub mod text;
+mod tidy;
 mod typeset;
 pub mod worker;

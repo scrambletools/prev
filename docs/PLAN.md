@@ -166,6 +166,10 @@ engine, and `prev-pdf` calls its C interface (`tesseract.rs`).
   any more even if another page's resources name them. Marked content is
   tagged before and compared after, so `/ActualText` and `/Alt` go, in the
   content and the structure tree, only where something was removed.
+- The width of a removed letter tells which it was. Text that lost letters
+  is therefore placed anew, and `tidy.rs` drops what draws nothing any more,
+  such as positions, clips and letter spacing. Tests redact two files that
+  differ only in the removed words and compare every byte that is left.
 - Not redacted: bookmarks, document information, attached files, and the
   part of a vector drawing under a mark that does not cover all of it.
 - Annotations go through an engine-neutral model; each carries an `/NM`

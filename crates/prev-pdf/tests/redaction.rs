@@ -537,3 +537,258 @@ fn soft_masks_lose_what_is_under_a_mark() {
     saved.assert_gone(&["QMASK"]);
     saved.assert_kept(&["KMASK"]);
 }
+
+// What the file still says about the letters that were removed. The tests
+// redact two files that differ only in the words under the mark, and must
+// not be able to tell which was which.
+
+/// How wide text of size 14 is in Helvetica.
+fn width(words: &str) -> f64 {
+    let each = |letter: char| match letter {
+        'i' | 'l' | 'j' => 222.0,
+        ' ' | 't' | 'f' | ':' => 278.0,
+        'r' => 333.0,
+        'c' | 'k' | 's' | 'v' | 'x' | 'y' | 'z' => 500.0,
+        'w' | 'N' => 722.0,
+        'm' => 833.0,
+        'K' => 667.0,
+        _ => 556.0,
+    };
+    words.chars().map(each).sum::<f64>() * 0.014
+}
+
+/// Everything in the file, in a form to compare.
+fn everything(saved: &Saved) -> String {
+    let mut all = String::new();
+    for (id, object) in &saved.document.objects {
+        all += &format!("{id:?}: ");
+        match object {
+            Object::Stream(stream) => {
+                let mut dict = stream.dict.clone();
+                dict.remove(b"Length");
+                let data = stream.get_plain_content().unwrap();
+                all += &format!("{dict:?}\n{}\n", String::from_utf8_lossy(&data));
+            }
+            other => all += &format!("{other:?}\n"),
+        }
+    }
+    all
+}
+
+/// The ways programs lay out a line of text, each word or letter by itself.
+const LAYOUTS: [&str; 12] = [
+    "whole",
+    "kerned",
+    "placed",
+    "moved",
+    "lines",
+    "nested",
+    "forms",
+    "clipped",
+    "spaced",
+    "stretched",
+    "tagged",
+    "words",
+];
+
+/// `line` from (72, 600) in Helvetica of size 14, and the forms it needs.
+fn laid_out(line: &str, layout: &str) -> (String, Vec<Vec<u8>>) {
+    let mut out = String::new();
+    let mut forms = Vec::new();
+    let mut x = 72.0;
+    let pieces: Vec<String> = match layout {
+        "words" | "forms" | "clipped" | "stretched" => {
+            line.split_inclusive(' ').map(str::to_owned).collect()
+        }
+        _ => line.chars().map(String::from).collect(),
+    };
+    match layout {
+        "whole" => return (format!("BT /F 14 Tf 72 600 Td ({line}) Tj ET"), forms),
+        "kerned" => {
+            let letters: String = pieces.iter().map(|piece| format!("({piece}) 9 ")).collect();
+            return (format!("BT /F 14 Tf 72 600 Td [{letters}] TJ ET"), forms);
+        }
+        "placed" | "moved" | "lines" | "spaced" | "tagged" => out += "BT /F 14 Tf 72 600 Td\n",
+        _ => {}
+    }
+    let mut before = 0.0;
+    for piece in &pieces {
+        let wide = width(piece);
+        out += &match layout {
+            "placed" => format!("1 0 0 1 {x} 600 Tm ({piece}) Tj\n"),
+            "moved" => format!("{before} 0 Td ({piece}) Tj\n"),
+            // Each on a line of its own that is no lower.
+            "lines" => format!("{before} 0 TD 0 TL ({piece}) '\n"),
+            "spaced" => format!("{} Tc ({piece}) Tj\n", wide / 100.0),
+            "tagged" => format!("/Span <</W {wide}>> BDC {wide} w ({piece}) Tj EMC\n"),
+            "nested" => format!("q 1 0 0 1 {x} 600 cm BT /F 14 Tf 0 0 Td ({piece}) Tj ET Q\n"),
+            "clipped" => format!(
+                "q {x} 595 {wide} 20 re W n BT /F 14 Tf 1 0 0 1 {x} 600 Tm ({piece}) Tj ET Q\n"
+            ),
+            // As over a scan, where each word is made to fit the picture.
+            "stretched" => format!(
+                "BT 3 Tr /F 14 Tf {} Tz 1 0 0 1 {x} 600 Tm ({piece}) Tj ET\n",
+                100.0 + wide / 100.0
+            ),
+            "words" => format!("BT /F 14 Tf 1 0 0 1 {x} 600 Tm ({piece}) Tj ET\n"),
+            "forms" => {
+                let number = 10 + forms.len();
+                forms.push(stream_object(
+                    &format!(
+                        "/Type /XObject /Subtype /Form /BBox [0 -5 {wide} 15] \
+/Resources << /Font << /F 8 0 R >> >>"
+                    ),
+                    format!("BT /F 14 Tf ({piece}) Tj ET").as_bytes(),
+                ));
+                format!("q 1 0 0 1 {x} 600 cm /W{number} Do Q\n")
+            }
+            other => panic!("no layout {other}"),
+        };
+        x += wide;
+        before = wide;
+    }
+    if out.starts_with("BT /F 14 Tf 72 600 Td\n") {
+        out += "ET";
+    }
+    (out, forms)
+}
+
+/// Redacts `secret` between `before` and `after`, marked as wide as it is.
+fn redact_line(before: &str, secret: &str, after: &str, layout: &str) -> Saved {
+    let (line, forms) = laid_out(&format!("{before}{secret}{after}"), layout);
+    let names: String = (10..10 + forms.len())
+        .map(|number| format!("/W{number} {number} 0 R "))
+        .collect();
+    let pdf = fixture(
+        &format!("q {line} Q\n{STAYS}"),
+        &format!("/XObject << {names} >>"),
+        "",
+        "",
+        NOTHING,
+        forms,
+    );
+    let from = 72.0 + width(before);
+    let to = from + width(secret);
+    redact(&pdf, &[[from as f32, 596.0, to as f32, 612.0]])
+}
+
+#[test]
+fn a_gap_does_not_tell_the_letters_that_were_in_it() {
+    for layout in LAYOUTS {
+        // The same letters in another order, so only the whole is as wide.
+        let one = redact_line("Kept text ", "secret willow", " and more", layout);
+        let other = redact_line("Kept text ", "willow secret", " and more", layout);
+        assert!(!one.text[0].contains("willow"), "{layout}");
+        for words in ["Kept text", "and more", "This stays"] {
+            assert!(one.text[0].contains(words), "{layout}: {:?}", one.text[0]);
+        }
+        assert_eq!(everything(&one), everything(&other), "{layout}");
+        // None of its letters' widths, in order or not, are in the content.
+        let content = everything(&one);
+        for letter in ["s", "e", "c", "r", "w", "secret", "willow", "secret "] {
+            let end = 72.0 + width("Kept text ") + width(letter);
+            let end = format!("{end:.2}");
+            assert!(!content.contains(&end), "{layout}: {letter} ends at {end}");
+        }
+    }
+}
+
+#[test]
+fn the_end_of_a_line_does_not_tell_how_long_it_was() {
+    for layout in LAYOUTS {
+        // Not as wide as each other, with a space left after each.
+        let one = redact_line("Name: ", "anna milner", " ", layout);
+        let other = redact_line("Name: ", "greta moss", " ", layout);
+        assert!((width("anna milner") - width("greta moss")).abs() > 1.0);
+        assert!(one.text[0].contains("Name:"), "{layout}");
+        assert_eq!(everything(&one), everything(&other), "{layout}");
+    }
+}
+
+#[test]
+fn text_beside_a_mark_stays_where_it_was() {
+    let place = |saved: &[u8]| {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.pdf");
+        std::fs::write(&path, saved).unwrap();
+        let opened = PdfiumEngine.open(&path).unwrap();
+        let text = opened.display(0).unwrap().text().unwrap();
+        let chars = text.lines.iter().flat_map(|line| &line.chars);
+        let places: Vec<(char, f32, f32)> = chars
+            .filter(|char| char.character == 'd' || char.character == 'm' || char.character == 'x')
+            .map(|char| (char.character, char.quad.bounds().x0, char.quad.bounds().y1))
+            .collect();
+        places
+    };
+    for layout in LAYOUTS {
+        let (line, forms) = laid_out("Kept text secret willow and more", layout);
+        let names: String = (10..10 + forms.len())
+            .map(|number| format!("/W{number} {number} 0 R "))
+            .collect();
+        let resources = format!("/XObject << {names} >>");
+        let pdf = fixture(&line, &resources, "", "", NOTHING, forms);
+        let saved = redact_line("Kept text ", "secret willow", " and more", layout);
+        let (before, after) = (place(&pdf), place(&saved.readable[0]));
+        assert_eq!(before.len(), 3, "{layout}");
+        assert_eq!(after.len(), 3, "{layout}");
+        for (before, after) in before.iter().zip(&after) {
+            assert_eq!(before.0, after.0, "{layout}");
+            let (x, y) = (before.1 - after.1, before.2 - after.2);
+            assert!(
+                x.abs() < 0.01 && y.abs() < 0.01,
+                "{layout}: {before:?} {after:?}"
+            );
+        }
+    }
+}
+
+/// Where the black boxes of the first page begin and end.
+fn black(saved: &Saved) -> Vec<(f64, f64)> {
+    let contents = saved.entry(saved.page(0), "Contents").as_array().unwrap();
+    let last = contents.last().unwrap().as_reference().unwrap();
+    let last = saved.document.get_object(last).unwrap();
+    let data = last.as_stream().unwrap().get_plain_content().unwrap();
+    let boxes = String::from_utf8(data).unwrap();
+    let boxes = boxes.lines().filter_map(|line| line.strip_suffix(" re f"));
+    boxes
+        .map(|line| {
+            let values: Vec<f64> = line
+                .split(' ')
+                .map(|value| value.parse().unwrap())
+                .collect();
+            (values[0], values[0] + values[2])
+        })
+        .collect()
+}
+
+#[test]
+fn black_boxes_grow_only_where_they_would_tell_something() {
+    let text = |lines: &[(f64, f64, &str)]| -> String {
+        let line =
+            |(x, y, words): &(f64, f64, &str)| format!("BT /F 14 Tf {x} {y} Td ({words}) Tj ET\n");
+        lines.iter().map(line).collect()
+    };
+    let redact = |content: &str, x0: f64, x1: f64| {
+        let pdf = fixture(content, "", "", "", NOTHING, Vec::new());
+        black(&redact(&pdf, &[[x0 as f32, 596.0, x1 as f32, 612.0]]))[0]
+    };
+    let end = 101.0 + width("secret");
+    let near = |one: (f64, f64), other: (f64, f64)| {
+        (one.0 - other.0).abs() < 0.01 && (one.1 - other.1).abs() < 0.01
+    };
+    // Alone, both sides go to the next step of half its height.
+    let alone = text(&[(101.0, 600.0, "secret")]);
+    let found = redact(&alone, 101.0, end);
+    assert!(near(found, (96.0, 144.0)), "{found:?}");
+    // Drawn by hand, with room around the word.
+    let found = redact(&alone, 90.0, 170.0);
+    assert!(near(found, (90.0, 170.0)), "{found:?}");
+    // Below another line, it begins where that does.
+    let below = text(&[(101.0, 600.0, "secret"), (101.0, 620.0, "a line")]);
+    let found = redact(&below, 101.0, end);
+    assert!(near(found, (101.0, 144.0)), "{found:?}");
+    // Between other words.
+    let between = text(&[(101.0 - width("a "), 600.0, "a secret word")]);
+    let found = redact(&between, 101.0, end);
+    assert!(near(found, (101.0, end)), "{found:?}");
+}

@@ -17,7 +17,7 @@ use std::fmt::Write;
 
 use crate::content::{Edits, Entry, Operand, Operation, Operations};
 use crate::engine::Result;
-use crate::erase::{What, erase, shown};
+use crate::erase::{Erased, Letter, What, erase, shown};
 use crate::object::{Object, Pdf};
 use crate::pdf_annotations::annots;
 use crate::pdf_pages::draw_over;
@@ -170,6 +170,21 @@ impl Area {
             && both.y0 <= both.y1
             && (both.x0 < both.x1 || self.x0 == self.x1)
             && (both.y0 < both.y1 || self.y0 == self.y1)
+    }
+
+    /// The area that has both in it.
+    fn around_both(self, other: Area) -> Self {
+        Area {
+            x0: self.x0.min(other.x0),
+            y0: self.y0.min(other.y0),
+            x1: self.x1.max(other.x1),
+            y1: self.y1.max(other.y1),
+        }
+    }
+
+    /// Whether anything is between its lower and upper edge.
+    fn is_high(self) -> bool {
+        self.y0 < self.y1
     }
 
     pub fn covers(self, other: Area) -> bool {
@@ -1078,7 +1093,7 @@ impl Preparer<'_> {
         self.inside.pop();
         let (content, resources) = prepared?.changed.unwrap_or((content, resources));
         let erased = erase(self.pdf, &content, &resources, marks, what)?;
-        let (content, resources) = erased.unwrap_or((content, resources));
+        let (content, resources) = erased.changed.unwrap_or((content, resources));
         Ok(self.copy_stream(object, content, resources))
     }
 }
@@ -1167,7 +1182,8 @@ fn redact_page(pdf: &Pdf, page: &Object, marks: &Marks) -> Result<Outcome> {
     let marked = preparer.marked;
     let (content, resources) = prepared.changed.unwrap_or((content, resources));
     let erased = erase(pdf, &content, &resources, &marks.areas, ALL)?;
-    let (mut content, resources) = erased.unwrap_or((content, resources));
+    let boxes = black_boxes(&marks.areas, &erased);
+    let (mut content, resources) = erased.changed.unwrap_or((content, resources));
     let mut finisher = Finisher {
         marked: &marked,
         found: HashSet::new(),
@@ -1188,12 +1204,80 @@ fn redact_page(pdf: &Pdf, page: &Object, marks: &Marks) -> Result<Outcome> {
     }
     page.put("Contents", pdf.add_stream(content, None));
     page.put("Resources", resources);
-    let mut boxes = String::from("0 g\n");
-    for Area { x0, y0, x1, y1 } in &marks.areas {
-        let _ = writeln!(boxes, "{x0} {y0} {} {} re f", x1 - x0, y1 - y0);
+    let mut drawn = String::from("0 g\n");
+    for Area { x0, y0, x1, y1 } in &boxes {
+        let _ = writeln!(drawn, "{x0} {y0} {} {} re f", x1 - x0, y1 - y0);
     }
-    draw_over(page, &pdf.dict(), &boxes);
+    draw_over(page, &pdf.dict(), &drawn);
     Ok(outcome)
+}
+
+/// The boxes to draw for the marks. One made from selected text is just as
+/// wide as the words, which can tell what they were, so where nothing is
+/// beside it that shows as much, it grows a little, to the next of a few
+/// places its edge can be. Edges well past the words stay as they are.
+fn black_boxes(marks: &[Area], erased: &Erased) -> Vec<Area> {
+    let turned = |area: Area| Area {
+        x0: area.y0,
+        y0: area.x0,
+        x1: area.y1,
+        y1: area.x1,
+    };
+    let mut boxes = marks.to_vec();
+    for upright in [false, true] {
+        let along = |area: Area| if upright { turned(area) } else { area };
+        let on_page = |letters: &[Letter]| -> Vec<Area> {
+            let letters = letters.iter().filter(|letter| letter.upright == upright);
+            letters.map(|letter| along(letter.area)).collect()
+        };
+        let (kept, removed) = (on_page(&erased.kept), on_page(&erased.removed));
+        for mark in &mut boxes {
+            let own = along(*mark);
+            let step = ((own.y1 - own.y0) / 2.0).clamp(4.0, 12.0);
+            let under = removed.iter().filter(|letter| own.touches(**letter));
+            let words = under.fold(None, |all: Option<Area>, letter| {
+                Some(all.map_or(*letter, |all| all.around_both(*letter)))
+            });
+            let Some(words) = words else { continue };
+            // Whether text is close to an area, on its line.
+            let beside = |area: Area| {
+                let near = Area {
+                    x0: area.x0 - step,
+                    x1: area.x1 + step,
+                    ..area
+                };
+                let side = |from: f64, to: f64| {
+                    kept.iter().chain(&removed).any(|letter| {
+                        letter.and(near).is_high() && letter.x1 > from && letter.x0 < to
+                    })
+                };
+                (side(near.x0, area.x0 - 0.01), side(area.x1 + 0.01, near.x1))
+            };
+            // Lines that begin or end where this one does tell as much.
+            let lines = |starts: bool| {
+                let edge = |area: &Area| if starts { area.x0 } else { area.x1 };
+                kept.iter()
+                    .chain(&removed)
+                    .filter(|letter| !letter.and(own).is_high())
+                    .filter(|letter| (edge(letter) - edge(&words)).abs() < 0.5)
+                    .filter(|letter| match starts {
+                        true => !beside(**letter).0,
+                        false => !beside(**letter).1,
+                    })
+                    .count()
+            };
+            let mut wider = own;
+            let (before, after) = beside(own.around_both(words));
+            if (own.x1 - words.x1).abs() < step / 2.0 && !after && lines(false) < 2 {
+                wider.x1 = (own.x1 / step).ceil() * step;
+            }
+            if (own.x0 - words.x0).abs() < step / 2.0 && !before && lines(true) < 1 {
+                wider.x0 = (own.x0 / step).floor() * step;
+            }
+            *mark = along(wider);
+        }
+    }
+    boxes
 }
 
 /// Reads the redacted content: compares the marked content with what it
@@ -1417,8 +1501,9 @@ fn silence_structure(pdf: &Pdf, pages: &HashMap<i32, Outcome>, removed: &HashSet
                 false => vec![attributes],
             };
             for attributes in attributes {
-                // A table's summary and a form field's description.
-                for key in ["Summary", "Desc"] {
+                // A table's summary, a form field's description, and the
+                // size of what was there.
+                for key in ["Summary", "Desc", "BBox", "Width", "Height"] {
                     attributes.delete(key);
                 }
             }

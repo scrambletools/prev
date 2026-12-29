@@ -1,7 +1,14 @@
 //! Takes what is under redaction marks out of a page's content: letters,
 //! pixels of images and drawings that are covered whole.
+//!
+//! How wide a removed letter was tells which one it was, so nothing that
+//! says where one began or ended may stay either. Text that lost letters is
+//! placed anew, each piece by itself, and `tidy` drops what only led up to
+//! what is gone. The room between the letters left on either side of a mark
+//! can still be seen, as on paper.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use crate::appearance::add_image;
 use crate::content::{Edits, Operand, Operation, Operations};
@@ -9,6 +16,7 @@ use crate::engine::{Bitmap, Error, Result};
 use crate::measure;
 use crate::object::{Object, Pdf, packed};
 use crate::redact::{Area, Matrix, Resources, resource};
+use crate::tidy::{matrix, precise, tidy};
 
 /// Forms nested deeper than this cannot be drawn either.
 const DEPTH: usize = 24;
@@ -161,6 +169,8 @@ struct Font {
     low: f64,
     high: f64,
     vertical: bool,
+    /// The codes that show nothing.
+    blank: HashSet<Vec<u8>>,
 }
 
 impl Font {
@@ -174,13 +184,33 @@ impl Font {
             low: -0.2,
             high: 0.75,
             vertical: false,
+            blank: HashSet::new(),
         };
         match kind.as_deref() {
             Some(b"Type0") => font.read_composite(),
             Some(b"Type3") => font.read_drawn(),
             _ => font.read_widths(0.001),
         }
+        font.read_blanks();
         font
+    }
+
+    /// Finds the font's spaces.
+    fn read_blanks(&mut self) {
+        let letters = self
+            .object
+            .get("ToUnicode")
+            .and_then(|map| map.stream().ok())
+            .map(|map| read_letters(&map))
+            .unwrap_or_default();
+        if self.codes == Codes::One && !letters.contains_key(&b" "[..]) {
+            self.blank.insert(b" ".to_vec());
+        }
+        let blank = letters.into_iter().filter(|(_, text)| {
+            let mut units = text.as_chunks::<2>().0.iter();
+            !text.is_empty() && units.all(|unit| matches!(unit, [0, 0x20 | 0xa0]))
+        });
+        self.blank.extend(blank.map(|(code, _)| code));
     }
 
     /// The widths a simple font gives; without any, PDFium knows them.
@@ -351,6 +381,85 @@ impl Font {
     }
 }
 
+/// The letters a `/ToUnicode` map gives codes, in UTF-16.
+pub(crate) fn read_letters(map: &[u8]) -> HashMap<Vec<u8>, Vec<u8>> {
+    // More than any font has.
+    const MOST: usize = 1 << 17;
+    let mut letters = HashMap::new();
+    let number = |code: &[u8]| {
+        let known = code.len() <= 4;
+        known.then(|| {
+            code.iter()
+                .fold(0_u32, |all, byte| all << 8 | u32::from(*byte))
+        })
+    };
+    for operation in Operations::new(map) {
+        match (operation.operator.as_slice(), &operation.operands[..]) {
+            (b"endbfchar", pairs) => {
+                for pair in pairs.as_chunks::<2>().0 {
+                    if let [Operand::Text(code), Operand::Text(text)] = pair {
+                        letters.insert(code.clone(), text.clone());
+                    }
+                }
+            }
+            (b"endbfrange", ranges) => {
+                for range in ranges.as_chunks::<3>().0 {
+                    let [Operand::Text(low), Operand::Text(high), to] = range else {
+                        continue;
+                    };
+                    let (Some(first), Some(last)) = (number(low), number(high)) else {
+                        continue;
+                    };
+                    for (offset, code) in (first..=last).enumerate() {
+                        if letters.len() > MOST {
+                            return letters;
+                        }
+                        let text = match to {
+                            Operand::Text(text) => {
+                                let mut text = text.clone();
+                                let mut carry = offset;
+                                for byte in text.iter_mut().rev() {
+                                    carry += usize::from(*byte);
+                                    *byte = carry as u8;
+                                    carry >>= 8;
+                                }
+                                text
+                            }
+                            Operand::Array(texts) => match texts.get(offset) {
+                                Some(Operand::Text(text)) => text.clone(),
+                                _ => break,
+                            },
+                            _ => break,
+                        };
+                        let code = code.to_be_bytes()[4 - low.len()..].to_vec();
+                        letters.insert(code, text);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    letters
+}
+
+/// A letter on the page.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Letter {
+    pub area: Area,
+    /// Whether its line goes up or down the page.
+    pub upright: bool,
+}
+
+/// What erasing did.
+#[derive(Default)]
+pub(crate) struct Erased {
+    /// The new content and resources, when something was taken out.
+    pub changed: Option<(Vec<u8>, Object)>,
+    /// The letters taken out, and those left that are not spaces.
+    pub removed: Vec<Letter>,
+    pub kept: Vec<Letter>,
+}
+
 /// The part of the graphics state that says where things are.
 #[derive(Clone)]
 struct State {
@@ -372,24 +481,61 @@ struct Eraser<'a> {
     fonts: Vec<Font>,
     /// The forms being read, against loops.
     inside: Vec<i32>,
+    removed: Vec<Letter>,
+    kept: Vec<Letter>,
+    /// Where the last letter taken out ended, until another one is kept.
+    after: Option<(f64, f64)>,
+}
+
+/// Text in the middle of being shown.
+struct Shown {
+    /// What shows the letters that are left, and where they start; `None`
+    /// when none are.
+    left: Option<(String, Matrix)>,
+    /// Whether any were taken out.
+    removed: bool,
+    /// Whether what comes next must be placed anew.
+    moved: bool,
+}
+
+/// Changes to a text object, made only when it loses letters.
+#[derive(Default)]
+struct Placing {
+    edits: Vec<(Range<usize>, Vec<u8>)>,
+    removed: bool,
+    /// Whether the next text is not where the last one ended.
+    moved: bool,
+}
+
+impl Placing {
+    fn finish(&mut self, edits: &mut Edits) {
+        let done = std::mem::take(self);
+        if done.removed {
+            for (range, with) in done.edits {
+                edits.replace(range, with);
+            }
+        }
+    }
 }
 
 /// Takes what is under `marks`, which are in the content's coordinates, out
-/// of `content`. `None` when nothing is. What it draws instead goes into a
-/// copy of `resources`.
+/// of `content`. What it draws instead goes into a copy of `resources`.
 pub(crate) fn erase(
     pdf: &Pdf,
     content: &[u8],
     resources: &Object,
     marks: &[Area],
     what: What,
-) -> Result<Option<(Vec<u8>, Object)>> {
+) -> Result<Erased> {
     let mut eraser = Eraser {
         pdf,
         marks,
         what,
         fonts: Vec::new(),
         inside: Vec::new(),
+        removed: Vec::new(),
+        kept: Vec::new(),
+        after: None,
     };
     let state = State {
         matrix: Matrix::IDENTITY,
@@ -401,7 +547,12 @@ pub(crate) fn erase(
         leading: 0.0,
         rise: 0.0,
     };
-    eraser.rewrite(content, resources, state)
+    let changed = eraser.rewrite(content, resources, state)?;
+    Ok(Erased {
+        changed: changed.map(|(content, resources, _)| (content, resources)),
+        removed: eraser.removed,
+        kept: eraser.kept,
+    })
 }
 
 /// Whether a mark takes in enough of a letter to remove it. A sliver does
@@ -470,12 +621,13 @@ impl Eraser<'_> {
         })
     }
 
+    /// The new content and resources, and whether anything is still drawn.
     fn rewrite(
         &mut self,
         content: &[u8],
         resources: &Object,
         mut state: State,
-    ) -> Result<Option<(Vec<u8>, Object)>> {
+    ) -> Result<Option<(Vec<u8>, Object, bool)>> {
         let mut edits = Edits::default();
         let mut own: Option<Resources> = None;
         // The drawings that go, or that others stand in for.
@@ -487,6 +639,7 @@ impl Eraser<'_> {
         let mut path_start = None;
         let mut path: Vec<(f64, f64)> = Vec::new();
         let mut clips = false;
+        let mut placing = Placing::default();
         // Each font and image is looked up once by its name.
         let mut fonts: HashMap<Vec<u8>, usize> = HashMap::new();
 
@@ -509,7 +662,11 @@ impl Eraser<'_> {
                         state.matrix = Matrix(matrix).then(state.matrix);
                     }
                 }
-                b"BT" => (line, at) = (Matrix::IDENTITY, Matrix::IDENTITY),
+                b"BT" | b"ET" => {
+                    placing.finish(&mut edits);
+                    placing.moved = true;
+                    (line, at) = (Matrix::IDENTITY, Matrix::IDENTITY);
+                }
                 b"Tf" => {
                     state.size = number(1);
                     if let Some(Operand::Name(name)) = operation.operands.first() {
@@ -547,9 +704,13 @@ impl Eraser<'_> {
                 b"TL" => state.leading = number(0),
                 b"Ts" => state.rise = number(0),
                 b"Td" | b"TD" => {
+                    let mut instead = Vec::new();
                     if operator == b"TD" {
                         state.leading = -number(1);
+                        instead = format!(" {} TL", precise(state.leading)).into_bytes();
                     }
+                    placing.edits.push((operation.range.clone(), instead));
+                    placing.moved = true;
                     line = Matrix([1.0, 0.0, 0.0, 1.0, number(0), number(1)]).then(line);
                     at = line;
                 }
@@ -557,9 +718,13 @@ impl Eraser<'_> {
                     if let Some(matrix) = operation.numbers() {
                         line = Matrix(matrix);
                         at = line;
+                        placing.edits.push((operation.range.clone(), Vec::new()));
+                        placing.moved = true;
                     }
                 }
                 b"T*" => {
+                    placing.edits.push((operation.range.clone(), Vec::new()));
+                    placing.moved = true;
                     line = Matrix([1.0, 0.0, 0.0, 1.0, 0.0, -state.leading]).then(line);
                     at = line;
                 }
@@ -572,21 +737,38 @@ impl Eraser<'_> {
                         line = Matrix([1.0, 0.0, 0.0, 1.0, 0.0, -state.leading]).then(line);
                         at = line;
                     }
-                    if let Some(kept) = self.show(&operation, &state, &mut at) {
-                        let mut out = String::new();
-                        if operator == b"\"" {
-                            out += &format!(
-                                "{} Tw {} Tc ",
-                                written(state.word_gap),
-                                written(state.letter_gap)
-                            );
-                        }
-                        if begins_line {
-                            out.push_str("T* ");
-                        }
-                        out.push_str(&kept);
-                        replacement = Some(out);
+                    let start = at;
+                    let shown = self.show(&operation, &state, &mut at);
+                    // The operator before can end right where this one starts.
+                    let mut out = String::from(" ");
+                    if operator == b"\"" {
+                        out += &format!(
+                            "{} Tw {} Tc ",
+                            precise(state.word_gap),
+                            precise(state.letter_gap)
+                        );
                     }
+                    placing.removed |= shown.removed;
+                    placing.moved |= begins_line;
+                    let mut out = out.into_bytes();
+                    if let Some((left, from)) = &shown.left {
+                        // The first letters can be gone, and the rest start later.
+                        let from = if shown.removed { *from } else { start };
+                        if placing.moved || from != start {
+                            out.extend(format!("{} Tm ", matrix(from)).bytes());
+                        }
+                        match (shown.removed, operation.ranges.last()) {
+                            (false, Some(text)) => {
+                                out.extend_from_slice(&content[text.clone()]);
+                                let array =
+                                    matches!(operation.operands.last(), Some(Operand::Array(_)));
+                                out.extend_from_slice(if array { b" TJ" } else { b" Tj" });
+                            }
+                            _ => out.extend(left.bytes()),
+                        }
+                    }
+                    placing.moved = shown.moved || shown.left.is_none();
+                    placing.edits.push((operation.range.clone(), out));
                 }
                 b"m" | b"l" | b"c" | b"v" | b"y" | b"re" | b"h" | b"W" | b"W*" => {
                     path_start.get_or_insert(operation.range.start);
@@ -662,10 +844,11 @@ impl Eraser<'_> {
                 edits.replace(operation.range, replacement.into_bytes());
             }
         }
+        placing.finish(&mut edits);
         if edits.is_empty() {
             return Ok(None);
         }
-        let content = edits.apply(content);
+        let (content, draws) = tidy(&edits.apply(content));
         if !replaced.is_empty() {
             // Its category has to be its own before anything goes from it.
             let own = own.get_or_insert_with(|| Resources::new(resources));
@@ -673,19 +856,20 @@ impl Eraser<'_> {
             own.drop_unused(&replaced, &content);
         }
         let resources = own.map_or_else(|| resources.clone(), |own| own.dict);
-        Ok(Some((content, resources)))
+        Ok(Some((content, resources, draws)))
     }
 
-    /// The operator that shows the text without the letters under a mark, or
-    /// `None` when there are none. Gaps keep the rest in place.
-    fn show(&mut self, operation: &Operation, state: &State, at: &mut Matrix) -> Option<String> {
+    /// The text without the letters under a mark. Gaps keep the rest in
+    /// place.
+    fn show(&mut self, operation: &Operation, state: &State, at: &mut Matrix) -> Shown {
         let whole;
-        let items = match operation.operands.last()? {
-            Operand::Array(items) => &items[..],
-            other => {
+        let items = match operation.operands.last() {
+            Some(Operand::Array(items)) => &items[..],
+            Some(other) => {
                 whole = [other.clone()];
                 &whole[..]
             }
+            None => &[],
         };
         let texts: Vec<&[u8]> = items
             .iter()
@@ -694,11 +878,20 @@ impl Eraser<'_> {
                 _ => None,
             })
             .collect();
-        let font = self.fonts.get_mut(state.font?)?;
-        font.learn(&texts);
-        let font = &self.fonts[state.font?];
+        let Some(place) = state.font else {
+            // Nothing can draw it.
+            return Shown {
+                left: Some((String::new(), *at)),
+                removed: false,
+                moved: false,
+            };
+        };
+        self.fonts[place].learn(&texts);
+        let font = &self.fonts[place];
         let mut kept = String::from("[");
         let mut run: Vec<u8> = Vec::new();
+        // Where the first letter left is.
+        let mut from = None;
         // What is skipped since the last letter kept, as `TJ` counts it.
         let mut gap = 0.0;
         let mut removed = false;
@@ -729,19 +922,49 @@ impl Eraser<'_> {
                         if code == b" " {
                             step += state.word_gap;
                         }
-                        if is_hit(self.marks, place.area(font.room(advance))) {
+                        let next = shift(step).then(*at);
+                        let origin = place.point((0.0, 0.0));
+                        let end = next.then(state.matrix).point((0.0, state.rise));
+                        let blank = font.blank.contains(code);
+                        // A space after a removed word says where it ended.
+                        let follows = blank
+                            && self.after.is_some_and(|(x, y)| {
+                                let [a, b, c, d, ..] = place.0;
+                                let near = 0.35 * a.hypot(b).max(c.hypot(d));
+                                (x - origin.0).hypot(y - origin.1) <= near
+                            });
+                        let letter = Letter {
+                            area: place.area(font.room(advance)),
+                            upright: {
+                                let (x, y) = (end.0 - origin.0, end.1 - origin.1);
+                                y.abs() > x.abs()
+                            },
+                        };
+                        if follows || is_hit(self.marks, letter.area) {
                             removed = true;
+                            self.after = Some(end);
+                            if !follows {
+                                self.removed.push(letter);
+                            }
                             if state.size != 0.0 {
                                 gap -= step / state.size * 1000.0;
                             }
                         } else {
+                            if from.is_none() {
+                                from = Some(*at);
+                                gap = 0.0;
+                            }
                             if gap != 0.0 {
                                 kept += &shown(&std::mem::take(&mut run));
                                 kept += &written(std::mem::take(&mut gap));
                             }
                             run.extend_from_slice(code);
+                            if !blank {
+                                self.after = None;
+                                self.kept.push(letter);
+                            }
                         }
-                        *at = shift(step).then(*at);
+                        *at = next;
                     }
                 }
                 Operand::Number(by) => {
@@ -752,11 +975,12 @@ impl Eraser<'_> {
             }
         }
         kept += &shown(&run);
-        if gap != 0.0 {
-            kept += &written(gap);
-        }
         kept.push_str("] TJ");
-        removed.then_some(kept)
+        Shown {
+            left: from.map(|from| (kept, from)),
+            removed,
+            moved: removed && gap != 0.0,
+        }
     }
 
     fn form(&mut self, form: &Object, around: &Object, state: &State) -> Result<Option<Instead>> {
@@ -778,7 +1002,11 @@ impl Eraser<'_> {
         self.inside.push(number);
         let rewritten = self.rewrite(&form.stream()?, &resources, state);
         self.inside.pop();
-        Ok(rewritten?.map(|(content, resources)| {
+        Ok(rewritten?.map(|(content, resources, draws)| {
+            // Its bounds can be those of the word that was in it.
+            if !draws {
+                return Instead::Nothing;
+            }
             let copy = self.pdf.add_stream(content, Some(form));
             copy.put("Resources", resources);
             Instead::Image(copy)
