@@ -66,7 +66,6 @@ overrides:
     suggests:
       - cups
       - xdg-desktop-portal-gtk
-  # As in packaging/arch/prev/PKGBUILD.
   archlinux:
     depends:
       - fontconfig

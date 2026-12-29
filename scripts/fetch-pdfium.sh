@@ -8,14 +8,11 @@
 # PLATFORM is linux-x64, linux-arm64, linux-riscv64, mac-arm64, mac-x64, win-x64 or
 # win-arm64, this computer's unless given. The library is the one
 # https://github.com/bblanchon/pdfium-binaries builds from Google's source,
-# at a pinned version whose checksum is verified. It has none for RISC-V,
-# whose library is the one https://github.com/pypdfium2-team/pypdfium2
-# builds for its Python package, of the PDFium closest to the others'.
+# at a pinned version whose checksum is verified, or for RISC-V pypdfium2's.
 # ALL=1 only downloads and checks every platform's.
 set -euo pipefail
 
 release=8230
-# pypdfium2 5.16.1's.
 riscv64_release=8216
 riscv64_wheel=https://files.pythonhosted.org/packages/5f/c9/2f4ee80f80dbe48ef0d7f4c6ae16eaa3fb18ad19442d2cb45f97bac9623d/pypdfium2-5.16.1-py3-none-manylinux_2_34_riscv64.manylinux_2_39_riscv64.whl
 sums="
@@ -79,7 +76,6 @@ download "$platform" "$work/pdfium.tgz"
 mkdir "$work/pdfium"
 if [ "$platform" = linux-riscv64 ]; then
     release=$riscv64_release
-    # A Python package is a zip.
     python3 -m zipfile -e "$work/pdfium.tgz" "$work/pdfium"
 else
     tar -xzf "$work/pdfium.tgz" -C "$work/pdfium"

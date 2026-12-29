@@ -68,9 +68,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The install test failed" }
 
   windows-arm:
-    # GitHub's Windows 11 on ARM has no Windows containers, so prev is
-    # installed on the runner itself, which has the Visual C++ runtime:
-    # what prev loads is checked as it is built.
+    # Windows 11 on ARM runners have no Windows containers.
     if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'windows' }}
     runs-on: windows-11-arm
     steps:
@@ -125,16 +123,13 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04, kind: flatpak, image: 'ubuntu:24.04' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: deb, image: 'ubuntu:24.04' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: deb, image: 'debian:12' }
-          # What Raspberry Pi OS is made from.
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: deb, image: 'debian:13' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: rpm, image: 'fedora:latest' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: appimage, image: 'ubuntu:24.04' }
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: flatpak, image: 'ubuntu:24.04' }
-          # Arch's port to ARM and Fedora's to RISC-V have only unofficial
-          # containers, which must not hold up a release.
+          # Optional: unofficial images must not hold up a release.
           - { arch: aarch64, runner: ubuntu-24.04-arm, kind: arch, image: 'menci/archlinuxarm:latest', optional: true }
           - { arch: riscv64, runner: ubuntu-24.04, kind: rpm, image: 'fedorariscv/base:latest', platform: linux/riscv64, optional: true }
-          # GitHub has no RISC-V runners, so these are emulated.
           - { arch: riscv64, runner: ubuntu-24.04, kind: deb, image: 'ubuntu:24.04', platform: linux/riscv64 }
           - { arch: riscv64, runner: ubuntu-24.04, kind: deb, image: 'debian:13', platform: linux/riscv64 }
           - { arch: riscv64, runner: ubuntu-24.04, kind: tarball, image: 'debian:13', platform: linux/riscv64 }

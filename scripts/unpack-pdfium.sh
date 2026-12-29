@@ -25,7 +25,6 @@ if [ -d "$from/licenses" ]; then
     licenses=$from/licenses
     set -- "$licenses"/*
 else
-    # pypdfium2's folders beside these are for other systems and V8.
     licenses=$(echo "$from"/pypdfium2-*.dist-info/licenses/BUILD_LICENSES)
     set -- "$licenses"/*.* "$licenses"/{SHARED,all_except_musl,pbin_and_sbuild}/*
 fi

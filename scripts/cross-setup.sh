@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Sets up an x86_64 Ubuntu (the release uses 22.04, as GitHub's runners
-# do) to cross-compile prev for another Linux architecture:
-#
-#   scripts/cross-setup.sh riscv64
-#
-# Installs the GCC cross compiler and the target's libraries through
-# Debian multiarch from Ubuntu's ports archive, and QEMU to run the
-# result. In GitHub Actions it also sets the variables cargo and cc need;
-# elsewhere it prints them.
+# Sets Ubuntu up to cross-compile prev: scripts/cross-setup.sh riscv64|aarch64
 set -euo pipefail
 
 arch=${1:?usage: cross-setup.sh ARCH}
@@ -20,8 +12,6 @@ debarch=${triple%%-*}
 [ "$debarch" = aarch64 ] && debarch=arm64
 codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
 
-# The main archive has only x86 packages; pin the existing sources to the
-# host's architecture and take the target's from the ports archive.
 host=$(dpkg --print-architecture)
 sudo sed -i -E "s/^deb (http|https|mirror)/deb [arch=$host] \1/" \
   /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
@@ -32,7 +22,6 @@ deb [arch=$debarch] http://ports.ubuntu.com/ubuntu-ports $codename-security main
 SOURCES
 sudo dpkg --add-architecture "$debarch"
 sudo apt-get update
-# Runtime libraries both architectures install need one version, the newest both archives have, as ports and the main archive get updates on different days.
 base=$(apt-cache depends "libgcc-s1:$debarch" | sed -n 's/.*Depends: \(gcc-[0-9]*-base\).*/\1/p')
 pins=
 for package in $base libgcc-s1 libstdc++6; do

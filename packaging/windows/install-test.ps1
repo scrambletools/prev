@@ -6,8 +6,7 @@
 #   install-test.ps1 -Packages C:\packages [-Arch arm64] [-HasRuntime]
 #       [-SystemDlls C:\packages\system-dlls.txt]
 #
-# HasRuntime allows a Windows that has the Visual C++ runtime, for ARM64,
-# which has no such container.
+# HasRuntime allows a Windows that has the Visual C++ runtime.
 # SystemDlls lists the Windows DLLs prev loads (check-dlls.py
 # --system-list), to name the one missing should prev not start.
 param(
