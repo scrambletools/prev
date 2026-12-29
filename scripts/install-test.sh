@@ -4,7 +4,7 @@
 # starts, that its files are in place and that it uninstalls. Run as root
 # by .github/workflows/install-test.yml:
 #
-#   scripts/install-test.sh deb|rpm|appimage|tarball|flatpak DIR
+#   scripts/install-test.sh deb|rpm|arch|appimage|tarball|flatpak DIR
 #
 # The .deb and .rpm are installed with what they depend on and nothing
 # they only recommend, as on a minimal system; the AppImage and tarball
@@ -73,6 +73,16 @@ rpm)
     loads
     starts prev
     dnf remove -y -q prev
+    test ! -e /usr/bin/prev
+    ;;
+arch)
+    pacman -Syu --noconfirm --noprogressbar >/dev/null
+    pacman -U --noconfirm --noprogressbar "$(one "prev-*-$arch.pkg.tar.zst")"
+    installed
+    linked /usr/bin/prev
+    loads
+    starts prev
+    pacman -R --noconfirm prev
     test ! -e /usr/bin/prev
     ;;
 appimage)

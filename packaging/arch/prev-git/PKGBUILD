@@ -3,11 +3,12 @@ pkgname=prev-git
 pkgver=1.0.0.r0.gdc1a8df
 pkgrel=1
 pkgdesc='View, mark up and sign PDFs and images (latest development)'
-arch=('x86_64' 'aarch64')
+arch=('x86_64' 'aarch64' 'riscv64')
 url='https://github.com/scrambletools/prev'
 license=('MIT')
-# The PDFium of scripts/fetch-pdfium.sh.
+# The PDFium of scripts/fetch-pdfium.sh, pypdfium2's on RISC-V.
 _pdfium=8230
+_pypdfium2=5.16.1
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
          'vulkan-icd-loader' 'wayland')
 makedepends=('cargo' 'git' 'pkgconf')
@@ -26,12 +27,15 @@ conflicts=('prev')
 options=('!lto')
 install=prev.install
 source=("$pkgname::git+$url.git")
-noextract=("pdfium-$_pdfium-x64.tgz" "pdfium-$_pdfium-arm64.tgz")
+noextract=("pdfium-$_pdfium-x64.tgz" "pdfium-$_pdfium-arm64.tgz"
+           "pypdfium2-$_pypdfium2-riscv64.whl")
 source_x86_64=("pdfium-$_pdfium-x64.tgz::https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/$_pdfium/pdfium-linux-x64.tgz")
 source_aarch64=("pdfium-$_pdfium-arm64.tgz::https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/$_pdfium/pdfium-linux-arm64.tgz")
+source_riscv64=("pypdfium2-$_pypdfium2-riscv64.whl::https://files.pythonhosted.org/packages/5f/c9/2f4ee80f80dbe48ef0d7f4c6ae16eaa3fb18ad19442d2cb45f97bac9623d/pypdfium2-$_pypdfium2-py3-none-manylinux_2_34_riscv64.manylinux_2_39_riscv64.whl")
 sha256sums=('SKIP')
 sha256sums_x86_64=('c6574db9540041abed514ec5ab51a764a281b9c36bee764b81397ac39ead63a8')
 sha256sums_aarch64=('2aa7b6864f8640a3d529ccbb9658c57c43a95eb311e0e6eafcf663dd44ae5842')
+sha256sums_riscv64=('7d5f4fdbff60a55440aa54273821d757a042bb16b00755d7b7e7cec24534df25')
 
 pkgver() {
     cd "$pkgname"
@@ -42,7 +46,11 @@ pkgver() {
 
 prepare() {
     mkdir -p pdfium
-    bsdtar -xf "pdfium-$_pdfium-"*.tgz -C pdfium
+    if [ "$CARCH" = riscv64 ]; then
+        bsdtar -xf "pypdfium2-$_pypdfium2-riscv64.whl" -C pdfium
+    else
+        bsdtar -xf "pdfium-$_pdfium-"*.tgz -C pdfium
+    fi
     cd "$pkgname"
     export RUSTUP_TOOLCHAIN=stable
     scripts/unpack-pdfium.sh "$srcdir/pdfium" pdfium
