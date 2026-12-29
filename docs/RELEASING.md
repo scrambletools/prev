@@ -155,7 +155,9 @@ To set it up, once:
 
 Publishing a release runs `.github/workflows/app-store.yml`, which builds
 the store's prev at the release's tag, uploads it and submits it for
-review, beside the disk images on the release. It does nothing on a release
+review, beside the disk images on the release. The version goes public only
+when the owner approves it by pressing **Release This Version** in App
+Store Connect, once Apple's review is done. The workflow does nothing on a release
 until the repository variable `APP_STORE_UPDATES` is `true`, which waits
 for the first version to be in the store. The release needs its `<release>`
 in the metainfo, whose summary is the store's What's New.

@@ -2,7 +2,7 @@
 # apart builds it and tries it in the App Sandbox. Publishing a release
 # builds that version for both kinds of Mac, signs it, uploads it and
 # submits it for review, once the repository variable APP_STORE_UPDATES is
-# "true". Run by hand, the workflow does as much of that as is chosen; a
+# "true"; it goes public only when released by hand in App Store Connect. Run by hand, the workflow does as much of that as is chosen; a
 # Mac signed in to Scramble Tools' Apple account can sign and upload what
 # it builds too (packaging/app-store/export.sh).
 name: App Store

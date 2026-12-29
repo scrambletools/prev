@@ -95,15 +95,22 @@ versions after 2.6.0, which are under the MIT License.
    workflow's "sign" and "upload" do the same there. After an upload the
    build can be tried with TestFlight. Neither way submits it.
 2. In App Store Connect choose the build for the version, answer what is
-   asked, and submit it for review.
+   asked, choose **Manually release this version**, and submit it for
+   review.
 
 ## Updates
 
 Once the first version is in the store, set the repository variable
 `APP_STORE_UPDATES` to `true`. From then on publishing a release also
 builds that version for the store, uploads it and submits it for review,
-and Apple puts it out once it is approved. Until then a release sends
+and Apple's mail says when it is approved. Until then a release sends
 nothing to Apple.
+
+**No version goes public by itself.** Apple holds an approved one as
+"Pending Developer Release" until Scramble Tools' owner has approved that
+version and presses **Release This Version** on its page in App Store
+Connect. Nothing here presses it, and `submit.py` refuses to submit a
+version that Apple would release by itself.
 
 - What's New is the release's summary in `data/run.prev.metainfo.xml`,
   without the sentences that name other systems. See it with

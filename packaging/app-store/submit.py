@@ -7,7 +7,9 @@
 It waits until Apple has processed the build, makes the version in App
 Store Connect with the release's summary from the AppStream metadata as
 What's New, answers the question on encryption as for the version people
-have now, and submits it for review. Once approved it goes out by itself.
+have now, and submits it for review. It never puts a version out: Apple
+holds an approved one until somebody presses Release This Version in App
+Store Connect.
 The first version is submitted by hand, as only that settles the answers
 an update keeps. Everything is safe to do again after a failure.
 
@@ -112,7 +114,7 @@ def submit(version, build):
     ready = processed(app, version, build)
     declare(ready, released)
 
-    attributes = {"versionString": version, "releaseType": "AFTER_APPROVAL"}
+    attributes = {"versionString": version, "releaseType": "MANUAL"}
     this = this or other
     if this:
         body = {"type": "appStoreVersions", "id": this["id"], "attributes": attributes}
@@ -125,6 +127,9 @@ def submit(version, build):
         }
         this = call("POST", "appStoreVersions", {"data": body})["data"]
     one = this["id"]
+    # People get a version only once it is released by hand.
+    if get(f"appStoreVersions/{one}")["data"]["attributes"].get("releaseType") != "MANUAL":
+        raise SystemExit("App Store Connect would release this version by itself, so it was not submitted")
     for each in get(f"appStoreVersions/{one}/appStoreVersionLocalizations")["data"]:
         body = {"type": "appStoreVersionLocalizations", "id": each["id"], "attributes": {"whatsNew": news}}
         call("PATCH", f"appStoreVersionLocalizations/{each['id']}", {"data": body})
