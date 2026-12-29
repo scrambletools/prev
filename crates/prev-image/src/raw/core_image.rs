@@ -6,10 +6,11 @@
 use std::ptr::NonNull;
 
 use image::RgbImage;
+use objc2::rc::Retained;
 use objc2_core_foundation::CGRect;
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
 use objc2_core_image::{CIContext, CIImage, CIRAWFilter, kCIFormatRGBA16};
-use objc2_foundation::NSData;
+use objc2_foundation::{NSData, NSString};
 
 use super::{camera_look, sample};
 use crate::decode::{DecodeError, Decoded, Frame};
@@ -25,8 +26,7 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
         // SAFETY: the filter is configured by the file alone, and used on
         // this thread only.
         unsafe {
-            let filter = CIRAWFilter::filterWithImageData_identifierHint(&data, None)
-                .ok_or_else(unsupported)?;
+            let filter = filter(&data, &hints(bytes)).ok_or_else(unsupported)?;
             // Developed, and turned as the camera was held.
             let output = filter.outputImage().ok_or_else(unsupported)?;
             let context = CIContext::context();
@@ -63,6 +63,122 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
             delay: std::time::Duration::ZERO,
         }],
     })
+}
+
+/// The filter for the RAW in `data`. Many are TIFF files, which Core Image
+/// takes for ordinary ones and shows the thumbnail of, unless told what
+/// they are: of the types they may be, the right one gives the full size.
+///
+/// # Safety
+///
+/// The filter must stay on this thread.
+unsafe fn filter(data: &NSData, hints: &[&str]) -> Option<Retained<CIRAWFilter>> {
+    let hints = hints.iter().map(|hint| Some(NSString::from_str(hint)));
+    let (filter, area) = hints
+        .chain([None])
+        .filter_map(|hint| {
+            // SAFETY: plain calls on a filter of this thread's own.
+            unsafe {
+                let filter =
+                    CIRAWFilter::filterWithImageData_identifierHint(data, hint.as_deref())?;
+                // What has no RAW decoder is a picture of another kind, such
+                // as the camera's preview.
+                if filter.decoderVersion().to_string() == NO_DECODER {
+                    return None;
+                }
+                let size = filter.nativeSize();
+                Some((filter, size.width * size.height))
+            }
+        })
+        .max_by(|(_, a), (_, b)| a.total_cmp(b))?;
+    (area > THUMBNAIL_AREA).then_some(filter)
+}
+
+/// The value of `CIRAWDecoderVersionNone`, which macOS 13 may lack.
+const NO_DECODER: &str = "None";
+
+/// Nothing this small is a camera's full picture.
+const THUMBNAIL_AREA: f64 = 320.0 * 240.0;
+
+/// The types the file may have, as Image I/O names them, by its first bytes
+/// or the camera's make. Empty where Core Image knows the file unaided, as
+/// it does Canon's CR3 and CRW.
+fn hints(bytes: &[u8]) -> Vec<&'static str> {
+    const MAGIC: &[(&[u8], &[&str])] = &[
+        (b"FUJIFILMCCD-RAW", &["com.fuji.raw-image"]),
+        (
+            b"IIRO",
+            &["com.olympus.or-raw-image", "com.olympus.raw-image"],
+        ),
+        (
+            b"IIRS",
+            &["com.olympus.sr-raw-image", "com.olympus.raw-image"],
+        ),
+        (
+            b"MMOR",
+            &["com.olympus.or-raw-image", "com.olympus.raw-image"],
+        ),
+        (
+            b"IIU\0",
+            &[
+                "com.panasonic.rw2-raw-image",
+                "com.panasonic.raw-image",
+                "com.leica.rwl-raw-image",
+                "com.leica.raw-image",
+            ],
+        ),
+        (b"\0MRM", &["com.konicaminolta.raw-image"]),
+    ];
+    const MAKES: &[(&str, &[&str])] = &[
+        (
+            "CANON",
+            &["com.canon.cr2-raw-image", "com.canon.tif-raw-image"],
+        ),
+        ("EPSON", &["com.epson.raw-image"]),
+        (
+            "HASSELBLAD",
+            &[
+                "com.hasselblad.3fr-raw-image",
+                "com.hasselblad.fff-raw-image",
+            ],
+        ),
+        ("KODAK", &["com.kodak.raw-image"]),
+        ("LEAF", &["com.leafamerica.raw-image"]),
+        ("NIKON", &["com.nikon.raw-image", "com.nikon.nrw-raw-image"]),
+        ("PENTAX", &["com.pentax.raw-image"]),
+        ("PHASE ONE", &["com.phaseone.raw-image"]),
+        ("RICOH", &["com.pentax.raw-image"]),
+        ("SAMSUNG", &["com.samsung.raw-image"]),
+        (
+            "SONY",
+            &[
+                "com.sony.arw-raw-image",
+                "com.sony.sr2-raw-image",
+                "com.sony.raw-image",
+            ],
+        ),
+    ];
+    if let Some((_, types)) = MAGIC.iter().find(|(magic, _)| bytes.starts_with(magic)) {
+        return types.to_vec();
+    }
+    if !bytes.starts_with(b"II*\0") && !bytes.starts_with(b"MM\0*") {
+        return Vec::new();
+    }
+    let Ok(exif) = exif::Reader::new().read_raw(bytes.to_vec()) else {
+        return Vec::new();
+    };
+    let dng_version = exif::Tag(exif::Context::Tiff, 50_706);
+    if exif.get_field(dng_version, exif::In::PRIMARY).is_some() {
+        return vec!["com.adobe.raw-image"];
+    }
+    let make = exif
+        .get_field(exif::Tag::Make, exif::In::PRIMARY)
+        .map(|field| field.display_value().to_string().to_uppercase())
+        .unwrap_or_default();
+    MAKES
+        .iter()
+        .find(|(name, _)| make.contains(name))
+        .map_or_else(Vec::new, |(_, types)| types.to_vec())
 }
 
 fn unit(value: u16) -> f32 {
@@ -123,5 +239,35 @@ impl Pixels {
             })
             .collect();
         RgbImage::from_raw(self.width, self.height, pixels)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A photo of another kind must not pass for a RAW, as a RAW that macOS
+    /// cannot develop would show its preview.
+    #[test]
+    fn ordinary_pictures_are_not_raw() {
+        let picture = image::DynamicImage::new_rgb8(800, 600);
+        for format in [image::ImageFormat::Tiff, image::ImageFormat::Jpeg] {
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            picture.write_to(&mut bytes, format).unwrap();
+            let bytes = bytes.into_inner();
+            // SAFETY: the filter is used here only.
+            let version = unsafe {
+                CIRAWFilter::filterWithImageData_identifierHint(&NSData::with_bytes(&bytes), None)
+                    .map(|filter| (filter.decoderVersion(), filter.nativeSize()))
+            };
+            assert!(decode(&bytes).is_err(), "{format:?}: {version:?}");
+        }
+    }
+
+    #[test]
+    fn hints_go_by_the_first_bytes() {
+        assert_eq!(hints(b"FUJIFILMCCD-RAW 0201"), ["com.fuji.raw-image"]);
+        assert!(hints(b"\0\0\0\x18ftypcrx ").is_empty());
+        assert!(hints(b"II*\0 not a TIFF").is_empty());
     }
 }

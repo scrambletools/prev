@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads camera RAW photos, one per make, into the given directory and
+# Downloads camera RAW photos, one or two per make, into the given directory and
 # verifies the checksums. They come from raw.pixls.us, where photographers
 # put them in the public domain (CC0), through a collection on GitHub.
 set -euo pipefail
