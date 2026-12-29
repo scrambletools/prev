@@ -421,6 +421,10 @@ pub struct Field {
     pub on_value: Option<String>,
     pub read_only: bool,
     pub font_size: f32,
+    /// Where the text goes in the box.
+    pub align: Align,
+    /// The room on each side of the text.
+    pub pad: f32,
 }
 
 impl Field {

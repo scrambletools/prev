@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::ui::dir::{column, row};
 use crate::{column, row};
+use iced::alignment::Horizontal;
 use iced::widget::image::Handle as ImageHandle;
 use iced::widget::{container, image, pin, space, stack, text, text_editor, text_input};
 use iced::{Center, Color, Element, Fill, Length, Task, Theme};
@@ -1202,7 +1203,12 @@ impl PdfWindow {
                 .on_submit(Message::Edit(EditMessage::CommitField))
                 .secure(secure)
                 .size(size * scale)
-                .padding([0.0, 2.0 * scale])
+                .padding([0.0, field.pad * scale])
+                .align_x(match field.align {
+                    Align::Left => Horizontal::Left,
+                    Align::Center => Horizontal::Center,
+                    Align::Right => Horizontal::Right,
+                })
                 .width(field.rect.width() * scale)
                 .style(move |theme: &Theme, _| {
                     let scheme = Scheme::of(theme);

@@ -28,6 +28,9 @@ All notable changes to prev. Versions follow
   messages and documents to it.
 - Settings shows its tabs as icons, with their names in tooltips.
 - About prev on macOS names Scramble Tools LLC.
+- Text in a PDF form's boxes starts a little further from the edge, both
+  while typing and on the page. Typing in a centered or right-aligned box
+  shows the text where it will be.
 - PDFs are drawn by PDFium, the engine in Chrome, instead of MuPDF, and
   read and saved by prev itself. Some JBIG2 scans and soft masks that came
   out wrong are now right. Very detailed drawings can take longer to

@@ -21,6 +21,11 @@ const COMB: i32 = 1 << 24;
 /// How a capital letter's height compares to its size.
 const CAPITAL: f32 = 0.7;
 
+/// The room beside a field's text, in points.
+const PAD: f32 = 4.0;
+/// The most of a narrow field's width that room takes on each side.
+const PAD_SHARE: f32 = 0.1;
+
 fn flags(widget: &Object) -> i32 {
     widget
         .get_inheritable("Ff")
@@ -103,6 +108,43 @@ fn default_appearance(widget: &Object) -> String {
         .unwrap_or_default()
 }
 
+fn align(widget: &Object) -> Align {
+    let align = widget
+        .get_inheritable("Q")
+        .or_else(|| widget.pdf().catalog().get("AcroForm")?.get("Q"))
+        .and_then(|align| align.int());
+    match align {
+        Some(1) => Align::Center,
+        Some(2) => Align::Right,
+        _ => Align::Left,
+    }
+}
+
+/// How a box is turned on its page, in degrees.
+fn turn(widget: &Object) -> i32 {
+    widget
+        .get("MK")
+        .and_then(|traits| traits.get("R")?.int())
+        .unwrap_or(0)
+        .rem_euclid(360)
+}
+
+/// The color and width of a box's border, and its kind.
+fn border(widget: &Object) -> (Option<Rgb>, f32, Vec<u8>) {
+    let outline = color(widget.get("MK").and_then(|traits| traits.get("BC")));
+    let has_border = outline.is_some() || widget.get("BS").is_some();
+    let width = if has_border {
+        border_width(widget)
+    } else {
+        0.0
+    };
+    let kind = widget
+        .get("BS")
+        .and_then(|style| style.get("S")?.name())
+        .unwrap_or_default();
+    (outline, width, kind)
+}
+
 pub(crate) fn widgets(page: &Object) -> Vec<Object> {
     let mut widgets = annots(page);
     widgets.retain(|annot| subtype(annot) == "Widget");
@@ -145,6 +187,8 @@ pub(crate) fn read_fields(page: &Object) -> Vec<Field> {
                 on_value,
                 read_only: flags & READ_ONLY != 0,
                 font_size: text_style(&default_appearance(widget)).size,
+                align: align(widget),
+                pad: Area::of(widget)?.pad(),
             })
         })
         .collect()
@@ -206,39 +250,24 @@ pub(crate) fn lacks_look(widget: &Object) -> bool {
 
 /// Draws a text field or list anew with its value.
 pub(crate) fn draw(widget: &Object) {
-    let Some([x0, y0, x1, y1]) = widget.get("Rect").and_then(|rect| rect.numbers()) else {
+    let Some(area) = Area::of(widget) else {
         return;
     };
     let pdf = widget.pdf();
-    let (mut width, mut height) = ((x1 - x0).abs() as f32, (y1 - y0).abs() as f32);
-    let traits = widget.get("MK");
-    let look_of = |key: &str| traits.as_ref().and_then(|traits| traits.get(key));
-    let turn = look_of("R")
-        .and_then(|turn| turn.int())
-        .unwrap_or(0)
-        .rem_euclid(360);
+    let (width, height) = (area.width, area.height);
     let form = pdf.parse("<</Type/XObject/Subtype/Form>>");
-    let matrix = match turn {
-        90 => Some([0.0, 1.0, -1.0, 0.0, width, 0.0]),
+    let matrix = match turn(widget) {
+        90 => Some([0.0, 1.0, -1.0, 0.0, height, 0.0]),
         180 => Some([-1.0, 0.0, 0.0, -1.0, width, height]),
-        270 => Some([0.0, -1.0, 1.0, 0.0, 0.0, height]),
+        270 => Some([0.0, -1.0, 1.0, 0.0, 0.0, width]),
         _ => None,
     };
     if let Some(matrix) = matrix {
         form.put("Matrix", pdf.numbers(&matrix));
-        if turn != 180 {
-            std::mem::swap(&mut width, &mut height);
-        }
     }
     form.put("BBox", pdf.numbers(&[0.0, 0.0, width, height]));
     let mut content = String::new();
-    let outline = color(look_of("BC"));
-    let has_border = outline.is_some() || widget.get("BS").is_some();
-    let border = if has_border {
-        border_width(widget)
-    } else {
-        0.0
-    };
+    let (outline, border, kind) = border(widget);
     let paint = |color: Rgb, operator: &str| {
         format!(
             "{} {} {} {operator}",
@@ -247,7 +276,7 @@ pub(crate) fn draw(widget: &Object) {
             number(color.blue)
         )
     };
-    if let Some(back) = color(look_of("BG")) {
+    if let Some(back) = color(widget.get("MK").and_then(|traits| traits.get("BG"))) {
         content += &format!(
             "q {} 0 0 {} {} re f Q\n",
             paint(back, "rg"),
@@ -255,11 +284,6 @@ pub(crate) fn draw(widget: &Object) {
             number(height)
         );
     }
-    let kind = widget
-        .get("BS")
-        .and_then(|style| style.get("S")?.name())
-        .unwrap_or_default();
-    let raised = matches!(&kind[..], b"B" | b"I");
     if let Some(outline) = outline
         && border > 0.0
     {
@@ -278,13 +302,6 @@ pub(crate) fn draw(widget: &Object) {
             ),
         };
     }
-    // A raised or sunken border takes twice the room.
-    let border = if raised { 2.0 * border } else { border };
-    let area = Area {
-        width,
-        height,
-        inset: border.max(1.0),
-    };
     content.push_str("/Tx BMC\n");
     let fonts = area.text(pdf, widget, &mut content);
     content.push_str("EMC\n");
@@ -304,31 +321,51 @@ struct Area {
 }
 
 impl Area {
+    /// The box of `widget`, as wide and high as its text sees it.
+    fn of(widget: &Object) -> Option<Self> {
+        let [x0, y0, x1, y1] = widget.get("Rect")?.numbers()?;
+        let (mut width, mut height) = ((x1 - x0).abs() as f32, (y1 - y0).abs() as f32);
+        if matches!(turn(widget), 90 | 270) {
+            std::mem::swap(&mut width, &mut height);
+        }
+        let (_, border, kind) = border(widget);
+        // A raised or sunken border takes twice the room.
+        let raised = matches!(&kind[..], b"B" | b"I");
+        let border = if raised { 2.0 * border } else { border };
+        Some(Self {
+            width,
+            height,
+            inset: border.max(1.0),
+        })
+    }
+
+    /// The least room beside the text, which is clear of the border.
+    fn least_pad(&self) -> f32 {
+        2.0 * self.inset
+    }
+
+    /// The room beside the text, less in a narrow box.
+    fn pad(&self) -> f32 {
+        PAD.min(PAD_SHARE * self.width).max(self.least_pad())
+    }
+
     /// Adds the field's text and returns the fonts it takes.
     fn text(&self, pdf: &Pdf, widget: &Object, content: &mut String) -> Option<Object> {
         let flags = flags(widget);
         let is_choice = field_type(widget) == b"Ch";
         let list = is_choice && flags & COMBO == 0;
         let style = text_style(&default_appearance(widget));
-        let align = widget
-            .get_inheritable("Q")
-            .or_else(|| pdf.catalog().get("AcroForm")?.get("Q"))
-            .and_then(|align| align.int());
         let (font, bold, italic) = family(&style.font);
         let mut setting = Setting {
             font,
             own: own_font(widget, &style.font),
             size: style.size,
             color: style.color.unwrap_or(Rgb::BLACK),
-            align: match align {
-                Some(1) => Align::Center,
-                Some(2) => Align::Right,
-                _ => Align::Left,
-            },
+            align: align(widget),
             line_height: 1.15,
             wrap: None,
         };
-        let pad = 2.0 * self.inset;
+        let pad = if list { self.least_pad() } else { self.pad() };
         let (room, tall) = (
             (self.width - 2.0 * pad).max(1.0),
             (self.height - 2.0 * self.inset).max(1.0),
@@ -393,7 +430,7 @@ impl Area {
             *content += &format!(
                 "1 0 0 1 {} {} cm\n{}Q\n",
                 number(pad),
-                number(self.height - pad),
+                number(self.height - self.least_pad()),
                 set.content
             );
             return Some(set.fonts);
@@ -404,7 +441,13 @@ impl Area {
             let wide = typeset::set(pdf, &run(text.clone()), &setting, room).width / 10.0;
             setting.size = (tall / 1.2).min(room / wide.max(0.01)).clamp(4.0, 144.0);
         }
-        let set = typeset::set(pdf, &run(text), &setting, room);
+        let mut pad = pad;
+        let mut set = typeset::set(pdf, &run(text.clone()), &setting, room);
+        if set.width > room {
+            // Text that nearly fills the box takes some of the room beside it.
+            pad = ((self.width - set.width) / 2.0).clamp(self.least_pad(), pad);
+            set = typeset::set(pdf, &run(text), &setting, self.width - 2.0 * pad);
+        }
         content.push_str(&clip);
         *content += &format!(
             "1 0 0 1 {} {} cm\n{}Q\n",
