@@ -7,10 +7,14 @@ use std::ptr::NonNull;
 
 use image::RgbImage;
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2_core_foundation::CGRect;
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
-use objc2_core_image::{CIContext, CIImage, CIRAWFilter, kCIFormatRGBA16};
-use objc2_foundation::{NSData, NSString};
+use objc2_core_image::{
+    CIContext, CIContextOption, CIImage, CIRAWFilter, kCIContextUseSoftwareRenderer,
+    kCIFormatRGBA16,
+};
+use objc2_foundation::{NSData, NSDictionary, NSNumber, NSString};
 
 use super::{camera_look, sample};
 use crate::decode::{DecodeError, Decoded, Frame};
@@ -29,8 +33,16 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
             let filter = filter(&data, &hints(bytes)).ok_or_else(unsupported)?;
             // Developed, and turned as the camera was held.
             let output = filter.outputImage().ok_or_else(unsupported)?;
-            let context = CIContext::context();
-            let raw = Pixels::render(&context, &output).ok_or_else(unsupported)?;
+            let mut context = CIContext::context();
+            let mut raw = Pixels::render(&context, &output);
+            if raw.is_none() {
+                // The graphics processor could not; the processor may.
+                context = software_context();
+                raw = Pixels::render(&context, &output);
+            }
+            let raw = raw.ok_or_else(|| {
+                DecodeError::Invalid("macOS could not develop this RAW file".into())
+            })?;
             let preview = filter
                 .previewImage()
                 .and_then(|preview| Pixels::render(&context, &preview))
@@ -63,6 +75,20 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
             delay: std::time::Duration::ZERO,
         }],
     })
+}
+
+/// A context that draws without the graphics processor.
+fn software_context() -> Retained<CIContext> {
+    // SAFETY: the option takes a number, and its name is a constant of Core
+    // Image.
+    unsafe {
+        let yes = NSNumber::new_bool(true);
+        let options = NSDictionary::<CIContextOption, AnyObject>::from_slices(
+            &[kCIContextUseSoftwareRenderer],
+            &[&*yes],
+        );
+        CIContext::contextWithOptions(Some(&options))
+    }
 }
 
 /// The filter for the RAW in `data`. Many are TIFF files, which Core Image
