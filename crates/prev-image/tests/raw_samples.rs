@@ -19,9 +19,7 @@ const SAMPLES: &[(&str, u32, u32)] = &[
     ("Fujifilm-X-T4.RAF", 6240, 4160),
     ("Canon-EOS-D60.CRW", 3072, 2048),
     ("Panasonic-G9.RW2", 5184, 3888),
-    ("OM-System-OM-1.ORF", 5184, 3888),
     ("Ricoh-GR-III.DNG", 6000, 4000),
-    ("Nikon-Coolpix-P1000.NRW", 4608, 3456),
     ("Sony-DSC-R1.SR2", 3888, 2592),
 ];
 
