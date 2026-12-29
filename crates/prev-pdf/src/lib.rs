@@ -14,7 +14,8 @@ mod measure;
 mod object;
 
 pub use pdf_pages::{
-    PictureDocument, count_pages, image_document, image_page_document, select_pages,
+    PictureDocument, count_pages, draw_annotations_to_print, image_document, image_page_document,
+    select_pages,
 };
 pub mod page_colors;
 pub mod pages;

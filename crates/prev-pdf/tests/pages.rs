@@ -878,3 +878,61 @@ fn chosen_pages_keep_hidden_layers_hidden() {
         assert_ne!(display.render(1.0, rect).unwrap().pixels[..3], [255, 0, 0]);
     }
 }
+
+#[test]
+fn annotations_are_drawn_into_pages_to_print() {
+    // A page whose content leaves the scale and origin changed, as many
+    // programs write them, with a link and a square that does not print.
+    let bytes = common::assemble_pdf(&[
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R\
+/Annots[<</Type/Annot/Subtype/Link/Rect[10 10 20 20]/A<</S/URI/URI(https://prev.run)>>>>\
+<</Type/Annot/Subtype/Square/Rect[100 592 200 692]/IC[1 0 0]/F 0/AP<</N 5 0 R>>>>]>>"
+            .to_vec(),
+        common::stream_object("", b".24 0 0 -.24 0 792 cm 0 0 100 100 re f"),
+        common::stream_object(
+            "/Type/XObject/Subtype/Form/BBox[0 0 100 100]",
+            b"1 0 0 rg 0 0 100 100 re f",
+        ),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let (handle, _, path) = open(&dir, &bytes);
+    let mut square = Annotation::new(
+        new_id(),
+        Kind::Square,
+        Rect::new(300.0, 500.0, 400.0, 600.0),
+    );
+    square.style.fill = Some(prev_pdf::annotation::Rgb::new(0.0, 0.0, 1.0));
+    flatten_add(&handle, square);
+    save(&handle, &path);
+
+    let bytes = std::fs::read(&path).unwrap();
+    let drawn = prev_pdf::draw_annotations_to_print(&bytes)
+        .unwrap()
+        .expect("the page has annotations");
+    std::fs::write(&path, &drawn).unwrap();
+    let document = PdfiumEngine.open(&path).unwrap();
+    assert!(document.annotations(0).unwrap().is_empty());
+    assert_eq!(document.links(0).unwrap().len(), 1);
+    let display = document.display(0).unwrap();
+    let pixel = |x, y| {
+        let rect = prev_pdf::geometry::PixelRect {
+            x,
+            y,
+            width: 1,
+            height: 1,
+        };
+        display.render(1.0, rect).unwrap().pixels[..3].to_vec()
+    };
+    assert_eq!(pixel(350, 550), [0, 0, 255]);
+    // Where the page's own scale and origin would have put it.
+    assert_ne!(pixel(84, 58), [0, 0, 255]);
+    assert_ne!(pixel(150, 150), [255, 0, 0]);
+    // With only a link left, the file prints as it is.
+    assert!(
+        prev_pdf::draw_annotations_to_print(&drawn)
+            .unwrap()
+            .is_none()
+    );
+}

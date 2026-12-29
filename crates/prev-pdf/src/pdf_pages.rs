@@ -28,8 +28,9 @@ const PAGE_KEYS: [&str; 10] = [
 /// What a copy of a form's box says itself that its field said for it.
 const FIELD_KEYS: [&str; 8] = ["FT", "Ff", "V", "DA", "Q", "MaxLen", "Opt", "TI"];
 
-/// Annotation flags: not shown at all, and not on the screen.
+/// Annotation flags: not shown at all, printed, and not on the screen.
 const HIDDEN: i32 = 1 << 1;
+const PRINT: i32 = 1 << 2;
 const NO_VIEW: i32 = 1 << 5;
 
 pub(crate) fn rotate_page(pdf: &Pdf, page: usize, quarter_turns: i32) -> Result<()> {
@@ -277,6 +278,27 @@ fn open(bytes: &[u8]) -> Result<Pdf> {
 /// often as it is named: the pages and copies of a printout.
 pub fn select_pages(bytes: &[u8], pages: &[usize]) -> Result<Vec<u8>> {
     extract_pages(&open(bytes)?, pages)
+}
+
+/// The PDF `bytes` with what prints of its annotations and form fields
+/// drawn into its pages, for print systems that put them in the wrong
+/// place; nothing if no page has any. It must open without a password.
+pub fn draw_annotations_to_print(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+    let pdf = open(bytes)?;
+    if pdf.needs_password() {
+        return Err(Error::PasswordProtected);
+    }
+    let mut any = false;
+    for index in 0..pdf.page_count() {
+        any |= annots(&pdf.page(index)?)
+            .iter()
+            .any(|annot| subtype(annot) != "Link");
+    }
+    if !any {
+        return Ok(None);
+    }
+    flatten(&pdf, Shown::Printed)?;
+    Ok(Some(pdf.write(&anew())))
 }
 
 /// How many pages the PDF `bytes` has, which must open without a password.
@@ -563,7 +585,7 @@ pub(crate) fn export(pdf: &Pdf, options: &ExportOptions) -> Result<Vec<u8>> {
         None => return Ok(pdf.write(&write)),
     };
     if options.flatten {
-        flatten(&copy)?;
+        flatten(&copy, Shown::OnScreen)?;
     }
     if let Some(reduce) = options.reduce {
         reduce_images(&copy, reduce)?;
@@ -621,9 +643,28 @@ pub(crate) fn look_matrix(annot: &Object, form: &Object) -> Option<[f64; 6]> {
     ])
 }
 
-/// Draws every annotation and form field into its page's content and
-/// removes it, after taking out redaction marks not yet applied.
-fn flatten(pdf: &Pdf) -> Result<()> {
+/// Which annotations flattening draws.
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    /// Those on the screen, but no redaction marks not yet applied.
+    OnScreen,
+    /// Those that print, redaction marks too.
+    Printed,
+}
+
+impl Shown {
+    fn draws(self, subtype: &str, flags: i32) -> bool {
+        match self {
+            _ if subtype == "Popup" || flags & HIDDEN != 0 => false,
+            Self::OnScreen => subtype != "Redact" && flags & NO_VIEW == 0,
+            Self::Printed => flags & PRINT != 0,
+        }
+    }
+}
+
+/// Draws every annotation and form field that is `shown` into its page's
+/// content, and removes them all but links.
+fn flatten(pdf: &Pdf, shown: Shown) -> Result<()> {
     for index in 0..pdf.page_count() {
         let page = pdf.page(index)?;
         if page.get("Annots").is_none() {
@@ -640,7 +681,7 @@ fn flatten(pdf: &Pdf) -> Result<()> {
                 continue;
             }
             let flags = annot.get("F").and_then(|flags| flags.int()).unwrap_or(0);
-            if matches!(subtype.as_str(), "Popup" | "Redact") || flags & (HIDDEN | NO_VIEW) != 0 {
+            if !shown.draws(&subtype, flags) {
                 continue;
             }
             if lacks_look(&annot) {

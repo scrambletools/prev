@@ -130,6 +130,8 @@ mod linux {
         };
         let chosen = chosen_pages(path, choice).await?;
         let path = chosen.as_ref().map_or(path, |file| file.path());
+        let drawn = with_annotations_drawn(path).await?;
+        let path = drawn.as_ref().map_or(path, |file| file.path());
         let file = std::fs::File::open(path).map_err(|error| failed(error.to_string()))?;
         let printed = PrintProxy::with_connection(connection.clone())
             .await
@@ -174,6 +176,29 @@ mod linux {
         .await
         .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))?;
         match selected {
+            Some(bytes) => crate::print::temporary(bytes).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// The PDF at `path` with its annotations and form fields drawn into
+    /// its pages, in a private temporary file; nothing if it is to print as
+    /// it is. CUPS draws them with whatever scale and origin a page's own
+    /// content ends with (libcupsfilters 2.2), so they came out small and
+    /// in a corner.
+    async fn with_annotations_drawn(
+        path: &Path,
+    ) -> Result<Option<tempfile::NamedTempFile>, String> {
+        let path = path.to_owned();
+        let drawn = crate::image::editor::spawn(move || {
+            let bytes = std::fs::read(path)
+                .map_err(|error| crate::fl!("print-failed", error = error.to_string()))?;
+            // What prev can't read, such as a locked file, is left to CUPS.
+            Ok(prev_pdf::draw_annotations_to_print(&bytes).unwrap_or_default())
+        })
+        .await
+        .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))?;
+        match drawn {
             Some(bytes) => crate::print::temporary(bytes).await.map(Some),
             None => Ok(None),
         }
@@ -424,7 +449,9 @@ mod linux {
                 Printed::Cancelled => Err("The user cancelled the print dialog.".to_owned()),
             };
         }
-        crate::image::editor::spawn(move || lp(&path, &title, printer.as_deref()))
+        let drawn = with_annotations_drawn(&path).await?;
+        let file = drawn.as_ref().map_or(path, |file| file.path().to_owned());
+        crate::image::editor::spawn(move || lp(&file, &title, printer.as_deref()))
             .await
             .unwrap_or_else(|_| Err(crate::fl!("print-stopped")))
     }
@@ -656,6 +683,45 @@ mod linux {
                     panic!("one print with the dialog's token");
                 };
                 assert_eq!(widths(bytes), [107.0]);
+            });
+        }
+
+        #[test]
+        fn annotations_print_as_part_of_the_page() {
+            let Some(bus) = Bus::start() else {
+                return;
+            };
+            let objects = [
+                "<</Type/Catalog/Pages 2 0 R>>",
+                "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Annots[4 0 R]>>",
+                "<</Type/Annot/Subtype/Square/Rect[50 50 90 90]/C[1 0 0]/F 4>>",
+            ];
+            let mut bytes = "%PDF-1.7\n".to_owned();
+            let mut table = "xref\n0 5\n0000000000 65535 f \n".to_owned();
+            for (index, object) in objects.iter().enumerate() {
+                table += &format!("{:010} 00000 n \n", bytes.len());
+                bytes += &format!("{} 0 obj\n{object}\nendobj\n", index + 1);
+            }
+            let start = bytes.len();
+            bytes += &format!("{table}trailer<</Size 5/Root 1 0 R>>\nstartxref\n{start}\n%%EOF");
+            let file = tempfile::NamedTempFile::new().unwrap();
+            std::fs::write(file.path(), bytes).unwrap();
+            block_on(async {
+                let (_portal, printed) = bus.portal(Some(false), &[]).await;
+                let sent = print_with(&bus.connect().await, file.path(), "test").await;
+                assert_eq!(sent, Ok(Printed::Sent));
+                let printed = printed.lock().unwrap();
+                let [(7, bytes)] = printed.as_slice() else {
+                    panic!("one print with the dialog's token");
+                };
+                let file = tempfile::NamedTempFile::new().unwrap();
+                std::fs::write(file.path(), bytes).unwrap();
+                use prev_pdf::engine::Engine;
+                let document = prev_pdf::pdfium_engine::PdfiumEngine
+                    .open(file.path())
+                    .unwrap();
+                assert!(document.annotations(0).unwrap().is_empty());
             });
         }
 
