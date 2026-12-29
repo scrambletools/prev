@@ -21,7 +21,7 @@ import time
 import xml.etree.ElementTree as xml
 from pathlib import Path
 
-from connect import BUNDLE, Refused, call, get
+from connect import APP, BUNDLE, Refused, call, get
 
 RELEASED = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION"}
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
@@ -35,10 +35,10 @@ WAIT = 60
 
 def notes(version):
     """What the AppStream metadata says of version, for a Mac."""
-    metadata = Path(__file__).resolve().parents[2] / "data/run.prev.metainfo.xml"
+    metadata = Path(__file__).resolve().parents[2] / APP["METADATA"]
     release = xml.parse(metadata).find(f"releases/release[@version='{version}']/description")
     if release is None:
-        raise SystemExit(f"data/run.prev.metainfo.xml has no release {version}")
+        raise SystemExit(f"{APP['METADATA']} has no release {version}")
     paragraphs = []
     for each in release.iter():
         text = " ".join((each.text or "").split())

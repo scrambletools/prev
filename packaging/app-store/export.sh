@@ -21,7 +21,8 @@ fi
 app=$1
 entitlements=$2
 out=$3
-team=8EN7PJ4532
+. "$(dirname "$0")/app.env"
+team=$TEAM
 work=$(mktemp -d)
 account=()
 if [ -n "${API_KEY:-}" ]; then

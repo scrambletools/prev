@@ -11,9 +11,12 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
-BUNDLE = "run.prev"
-TEAM = "8EN7PJ4532"
+APP = dict(
+    line.split("=", 1) for line in Path(__file__).with_name("app.env").read_text().splitlines() if line[:1] not in ("", "#")
+)
+BUNDLE, TEAM = APP["BUNDLE"], APP["TEAM"]
 SERVER = "https://api.appstoreconnect.apple.com"
 
 
