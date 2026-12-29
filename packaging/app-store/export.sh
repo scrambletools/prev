@@ -75,7 +75,12 @@ xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
     -exportOptionsPlist "$work/options.plist" -allowProvisioningUpdates \
     -authenticationKeyPath "$APPLE_API_KEY_FILE" \
     -authenticationKeyID "$APPLE_API_KEY_ID" \
-    -authenticationKeyIssuerID "$APPLE_API_ISSUER"
+    -authenticationKeyIssuerID "$APPLE_API_ISSUER" 2>&1 | tee "$work/log" || {
+    # What Apple answered is in the logs Xcode leaves.
+    logs=$(sed -n 's/.*Created bundle at path "\(.*\)".*/\1/p' "$work/log" | head -1)
+    [ -z "$logs" ] || grep -rhiE 'error|forbidden|permission|role' "$logs" | cut -c1-400 | sort -u | head -40
+    exit 1
+}
 package=$(ls "$work"/export/*.pkg)
 
 # What is inside is the app, signed for the store and still sandboxed.

@@ -69,8 +69,8 @@ jobs:
           printf '%s' "$API_KEY" | base64 --decode >"$APPLE_API_KEY_FILE"
           contents=$RUNNER_TEMP/prev.app/Contents
           mkdir -p "$contents/MacOS"
-          echo 'int main(void) { return 0; }' |
-            clang -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -x c - -o "$contents/MacOS/prev"
+          echo 'int main(void) { return 0; }' >"$RUNNER_TEMP/empty.c"
+          clang -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o "$contents/MacOS/prev" "$RUNNER_TEMP/empty.c"
           plutil -create xml1 "$contents/Info.plist"
           for pair in CFBundleIdentifier=run.prev CFBundleExecutable=prev CFBundleName=prev \
             CFBundlePackageType=APPL CFBundleShortVersionString=0.0.1 CFBundleVersion=1 \
