@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='View, mark up and sign PDFs and images (latest development)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/scrambletools/prev'
-license=('AGPL-3.0-or-later')
+license=('MIT')
 # The PDFium of scripts/fetch-pdfium.sh.
 _pdfium=8230
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'

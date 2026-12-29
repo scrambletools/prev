@@ -90,9 +90,8 @@ Keep `store.key` safe or delete it: the .p12 files hold the same key.
 
 ## Releasing
 
-Apple's terms and the AGPL do not go together, so prev can be in the store
-only once all of it is under a license that allows this. Until then the
-workflow uploads nothing.
+Apple's terms and the AGPL do not go together, so the store can have only
+versions after 2.6.0, which are under the MIT License.
 
 1. Run the workflow App Store by hand with "check with Apple": it builds
    prev for both kinds of Mac in one app, signs it, and has Apple check

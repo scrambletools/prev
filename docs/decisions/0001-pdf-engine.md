@@ -1,7 +1,7 @@
 # ADR 0001: PDF engine
 
 Date: 2026-09-25. Status: replaced by [ADR 0002](0002-pdfium.md)
-on 2026-12-28.
+on 2026-12-28, and prev is under the MIT License since 2026-12-29.
 
 ## Decision
 

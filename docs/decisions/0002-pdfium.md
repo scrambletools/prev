@@ -13,7 +13,8 @@ images `hayro-jpeg2000`.
 
 - MuPDF is AGPL only, unless licensed from Artifex, which stands in
   the way of app stores and of any other license for prev. PDFium is BSD-3-Clause and
-  Apache-2.0. prev's own license does not change with this.
+  Apache-2.0. prev's own license did not change with this;
+  it became the MIT License on 2026-12-29.
 - prev now runs on Windows and macOS, where PDFium is well tested.
 - PDFium cannot redact and hardly edits pages, which counted against it in
   September. MuPDF did not do those completely either: prev already

@@ -22,7 +22,7 @@ Material Design 3.
 
 | Area | Decision |
 |---|---|
-| License | AGPL-3.0-or-later |
+| License | MIT; 2.6.0 and earlier AGPL-3.0-or-later |
 | Platforms | Linux, Wayland first (Hyprland), X11 supported; Windows 10 and 11; macOS 13 and later, which PDFium's library needs. x86_64 and ARM64 on Linux and Windows, Apple Silicon and Intel on macOS |
 | Language | Rust, stable toolchain, edition 2024, minimum Rust 1.95 |
 | GUI | iced 0.14: wgpu (Vulkan on Linux, DirectX 12 or Vulkan on Windows, Metal on macOS), tiny-skia on the CPU when no GPU backend starts |
@@ -240,9 +240,9 @@ Tools and agents name tabs, each of which they see as a window.
 ## Dependency and license policy
 
 - `cargo-deny` runs in CI with an allowlist of licenses compatible with
-  the AGPL: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib,
+  prev's MIT License: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib,
   Unicode-3.0, BSL-1.0, CC0-1.0, 0BSD, MPL-2.0, LGPL-2.1-or-later,
-  LGPL-3.0, GPL-3.0, AGPL-3.0. GPL-2.0-only is refused.
+  LGPL-3.0, and LGPL-2.1 for rawler. GPL and AGPL are refused.
 - A new crate is added only after checking its license and maintenance,
   and whether an existing dependency already does the job.
 - RAW support is a cargo feature, so a smaller build is possible.

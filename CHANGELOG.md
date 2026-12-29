@@ -7,6 +7,8 @@ All notable changes to prev. Versions follow
 
 ### Changed
 
+- prev is licensed under the MIT License. It was the GNU Affero General
+  Public License, version 3 or later, which 2.6.0 and earlier stay under.
 - Adding a cloud provider's model asks first whether prev may send your
   messages and documents to it.
 - Settings shows its tabs as icons, with their names in tooltips.
@@ -22,6 +24,12 @@ All notable changes to prev. Versions follow
 
 ### Removed
 
+- Work by AOE-234 in 2.6.0, which stays under that version's license: the
+  two erasers, page colors, pinching to zoom, Open Recent and the Dock's
+  list on macOS, the scrolling distance on Retina and scaled Wayland
+  displays, the panning fixes, leaving out an edited photo's old preview,
+  clearing the location from a TIFF's XMP data, and checking a saved PDF
+  before it replaces the old file.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed

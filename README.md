@@ -42,9 +42,6 @@ For a walkthrough of every feature with more screenshots, see
 - **Picks up where you left off:** a PDF opens at the page, zoom and
   layout you left it at, and the start window lists recent files. One
   switch in Settings turns this off and forgets them.
-- **Page colors for reading:** dark text on warm paper, or light text on
-  dark pages. Pictures keep their colors, and files, prints and exports
-  do not change.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
 - **Text in scans:** with "Recognize text in scans" on in Settings, pages
@@ -57,8 +54,6 @@ For a walkthrough of every feature with more screenshots, see
   - Sketch (strokes become rectangles, ovals and lines when they look like
     one), draw, and shapes: rectangle, rounded rectangle, oval, line,
     arrow, star, polygon, speech bubble, loupe and mask.
-  - Two erasers for drawn ink: a circle, in four sizes, that rubs out what
-    is under it, and one that takes away each stroke it touches.
   - Text boxes and notes, with fonts, sizes, colors and alignment; in a
     text box, selected text can be bold, italic or a color of its own,
     saved as PDF rich text that other readers show.
@@ -580,8 +575,13 @@ language; see [docs/TRANSLATING.md](docs/TRANSLATING.md) to add one.
 
 ## License
 
-prev is licensed under the [GNU Affero General Public License v3.0 or
-later](LICENSE).
+prev is licensed under the [MIT License](LICENSE). Version 2.6.0 and
+earlier were released under the GNU Affero General Public License v3.0 or
+later, and stay under it.
+
+prev is built from components with licenses of their own, listed in
+[docs/THIRD-PARTY.md](docs/THIRD-PARTY.md). Camera RAW decoding on Linux and
+Windows is [rawler](https://github.com/dnglab/dnglab), under the LGPL 2.1.
 
 The bundled fonts keep their own licenses: Roboto Flex and Dancing Script
 under the SIL Open Font License 1.1 ([Roboto Flex](crates/prev/assets/fonts/OFL.txt),

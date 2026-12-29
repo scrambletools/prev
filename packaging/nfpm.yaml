@@ -14,7 +14,7 @@ priority: optional
 maintainer: Scramble Tools <https://github.com/scrambletools>
 vendor: Scramble Tools
 homepage: https://github.com/scrambletools/prev
-license: AGPL-3.0-or-later
+license: MIT
 description: |-
   View, mark up and sign PDFs and images
   prev is a document and image viewer and editor similar to macOS
