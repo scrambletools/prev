@@ -244,11 +244,11 @@ fn text_keeps_off_the_edge_of_its_box() {
 fn narrow_boxes_keep_their_text_whole() {
     let left = room(24, "", "H").0;
     assert!(near(left, 2.4), "{left}");
-    // Three letters are 26 points wide, which only fit with less room.
+    // Three letters are 26 points wide, which leaves 2.5 on each side.
     for align in ["", "/Q 1", "/Q 2"] {
         let (left, right) = room(31, align, "HHH");
         assert!(
-            near(left, 2.0) && near(right, 2.0),
+            near(left, 2.5) && near(right, 2.5),
             "{align}: {left}, {right}"
         );
     }
