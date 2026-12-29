@@ -145,52 +145,65 @@ such as a new dependency, a renamed tarball or a moved repository.
 
 ## Microsoft Store
 
-Publishing a release runs `.github/workflows/store.yml`, which gives the
-Store the addresses of the release's two MSIs and, once the version is
-[approved](#approving-a-store-release), submits them. Microsoft
-certifies each update before people get it, which can take some days. The
-Store downloads the MSIs from the release, so a published release's files
-must never be replaced or removed. The description, screenshots and
-everything else stay as they are in
-[Partner Center](https://partner.microsoft.com/dashboard), where they are
-changed by hand.
-
-The workflow does nothing on a release until `MSSTORE_PRODUCT_ID` is set.
-It submits nothing if a program or DLL in an MSI is not signed, which the
-Store requires of all of them, or while an earlier submission is still
-being certified. Submit a release again with
-`gh workflow run store.yml -f tag=vX.Y.Z -f submit=true`; without
-`submit`, it checks the signatures and shows what it would send.
-
 prev costs $4.99 in the Store and stays free as a direct download. The
-Store cannot charge that for the MSIs this workflow sends: it takes
-payments only for MSIX packages, and for an MSI or EXE app the price is a
-label, with payment left to the app. So make no listing with the steps
-below until it is settled whether prev goes in as an MSIX package. Being
-paid by Microsoft also needs a payout account and a tax form in Partner
-Center.
+Store takes payments only for MSIX packages, so prev goes in as one,
+beside the installer and winget, which stay as they are.
 
-To set it up, once:
+### The package
+
+`packaging/windows/msix.py` makes the package from the same files as the
+installer. Each run of the release workflow builds
+`prev-X.Y.Z-x64.msix` and `prev-X.Y.Z-arm64.msix`, installs and starts
+them on Windows (`packaging/windows/msix-test.ps1`), and keeps them as the
+run's artifacts `msix-x64` and `msix-arm64`. They are not among the
+release's files: they are unsigned, as the Store signs them, and Windows
+installs no unsigned package. The Store checks no signatures inside a
+package either, so the DLLs in it stay as their projects ship them.
+
+prev.exe asks Windows whether it runs from a package. If so, the Store
+updates it, so Settings has no Updates section, and `prev --version` ends
+with "from the Microsoft Store". Two things differ from the installer's
+prev:
+
+- Windows keeps the settings, signatures and version history it writes in
+  the package's own folder, and removes them with prev. Files an installed
+  prev already had there stay in use.
+- `prev` works in a terminal, and for agents, without a change to `PATH`.
+
+`packaging/windows/msix/identity.env` alone says who prev is to the
+Store. Its values are placeholders until the name is reserved. Copy them
+from **Product identity** in Partner Center, and set `PLACEHOLDER=no`:
+`msix.py --store`, for a package that is to be submitted, refuses
+placeholders.
+
+### Sending it
+
+Nothing sends the package yet. `.github/workflows/store.yml` was made for
+a listing of the MSIs, which the Store cannot charge for, and does nothing
+on a release while `MSSTORE_PRODUCT_ID` is unset; leave it unset. Whatever
+replaces it has to wait until the version is
+[approved](#approving-a-store-release), and to stop when it has no price
+tier: an update sent without one makes prev free.
+
+To set the listing up, once:
 
 1. Register the company that is to own prev in the stores at
    [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com),
    which is free. Microsoft verifies the company, quickest by its D-U-N-S
-   number.
-2. In Partner Center, reserve the name prev for a new **MSI or EXE** app
-   and make the first submission by hand, as the Store's API can only
-   update an app that has one. It needs a category, the age ratings
-   questionnaire, a privacy policy address, a description, a screenshot and
-   a square logo. Under Packages, add two of type MSI, x64 and ARM64, with
-   the addresses of a release's MSIs; the workflow keeps the languages
-   chosen there.
-3. In Partner Center's account settings, associate the Microsoft Entra
+   number. Being paid also needs a payout account and a tax form in
+   Partner Center.
+2. In Partner Center, reserve the name prev for a new **MSIX** app, and
+   fill in `identity.env` as above.
+3. Make the first submission by hand, as the Store's API can only update
+   an app that has one: the two packages, the price, a category, the age
+   ratings questionnaire, a privacy policy address, a description, a
+   screenshot, and the reason for the `runFullTrust` capability, which is
+   that prev is a desktop program.
+4. In Partner Center's account settings, associate the Microsoft Entra
    tenant that signs prev (`AZURE_TENANT_ID`), then under User management,
    Microsoft Entra applications, add the app that signs it
    (`AZURE_CLIENT_ID`) with the role Manager. GitHub signs in as that app
    without a secret, as it does for signing.
-4. Set the repository variables `MSSTORE_PRODUCT_ID`, the app's id in
-   Partner Center, and `MSSTORE_SELLER_ID`, the seller id in its account
-   settings. Then run the workflow without `submit` to try it.
 
 ## Mac App Store
 
