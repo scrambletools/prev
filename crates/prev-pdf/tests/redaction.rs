@@ -947,3 +947,20 @@ fn an_embedded_font_does_not_tell_which_letters_are_gone() {
         );
     }
 }
+
+#[test]
+fn shapes_of_a_larger_drawing_go_one_by_one() {
+    // Two letters drawn as one path, and an underline whose clip leaves
+    // gaps for what hangs below the line.
+    let content = "101 600 m 109 600 l 105 610 l h 105 602 2 2 re 301 600 m 309 600 l 305 610 l h f \
+q 0 0 612 792 re 113 597 4 3 re 313 597 4 3 re W* n 100 598 300 1 re f Q";
+    let pdf = fixture(content, "", "", "", NOTHING, Vec::new());
+    let saved = redact(&pdf, &[[90.0, 590.0, 200.0, 620.0]]);
+    saved.assert_gone(&["101 600", "105 610", "105 602", "113 597"]);
+    saved.assert_kept(&[
+        "301 600 m",
+        "305 610 l",
+        "313 597 4 3 re",
+        "100 598 300 1 re",
+    ]);
+}

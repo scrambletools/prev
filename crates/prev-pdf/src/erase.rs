@@ -643,6 +643,8 @@ impl Eraser<'_> {
         // The path being made: where it starts in the content, its points,
         // and whether it clips.
         let mut path_start = None;
+        // Its shapes: where each is in the content, and its first point.
+        let mut shapes: Vec<(Range<usize>, usize)> = Vec::new();
         let mut path: Vec<(f64, f64)> = Vec::new();
         let mut clips = false;
         let mut placing = Placing::default();
@@ -778,6 +780,13 @@ impl Eraser<'_> {
                 }
                 b"m" | b"l" | b"c" | b"v" | b"y" | b"re" | b"h" | b"W" | b"W*" => {
                     path_start.get_or_insert(operation.range.start);
+                    match (operator, shapes.last_mut()) {
+                        (b"W" | b"W*", _) => {}
+                        (b"m" | b"re", _) | (_, None) => {
+                            shapes.push((operation.range.clone(), path.len()));
+                        }
+                        (_, Some((range, _))) => range.end = operation.range.end,
+                    }
                     match operator {
                         b"re" => {
                             if let Some([x, y, width, height]) = operation.numbers() {
@@ -807,7 +816,28 @@ impl Eraser<'_> {
                             true => replacement = Some("n".into()),
                             false => edits.replace(start..operation.range.end, Vec::new()),
                         }
+                    } else if self.what.drawings {
+                        // Of several shapes, such as letters drawn as
+                        // outlines or the gaps an underline leaves for them,
+                        // those under a mark go. The box hides the change.
+                        let mut ends: Vec<usize> =
+                            shapes.iter().skip(1).map(|(_, from)| *from).collect();
+                        ends.push(path.len());
+                        let under: Vec<Range<usize>> = shapes
+                            .iter()
+                            .zip(ends)
+                            .filter(|((_, from), to)| {
+                                from < to && self.covers(Area::around(&path[*from..*to]))
+                            })
+                            .map(|((range, _), _)| range.clone())
+                            .collect();
+                        if under.len() < shapes.len() {
+                            for range in under {
+                                edits.replace(range, Vec::new());
+                            }
+                        }
                     }
+                    shapes.clear();
                     path.clear();
                     clips = false;
                 }

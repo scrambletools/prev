@@ -176,7 +176,9 @@ engine, and `prev-pdf` calls its C interface (`tesseract.rs`).
   form is typed in, and those read through a CJK or embedded character map,
   keep theirs too.
 - Not redacted: bookmarks, document information, attached files, and the
-  part of a vector drawing under a mark that does not cover all of it.
+  part of a line or shape under a mark that does not cover all of it. Of a
+  drawing with several shapes, such as letters turned into outlines, those
+  under a mark go.
 - Annotations go through an engine-neutral model; each carries an `/NM`
   id, and prev names its shapes in `/Subj` so they read back as drawn.
   Loupes and masks are stamps with prev's own appearance. Signatures are

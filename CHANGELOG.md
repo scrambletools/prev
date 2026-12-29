@@ -77,8 +77,9 @@ All notable changes to prev. Versions follow
   the original again.
 - A redacted file could still tell how long the removed text was, how many
   words or letters it had, or where some of them stood, and its fonts still
-  listed letters that only the removed text used. prev now drops all of
-  that, and a black box made from selected text is drawn a little wider
+  listed letters that only the removed text used. Letters drawn as outlines
+  stayed under the box when the mark did not cover the whole drawing they
+  were part of. prev now drops all of that, and a black box made from selected text is drawn a little wider
   than the words where nothing is beside it. The gap between the words left
   on either side still shows, as on paper: to hide a short name in the middle
   of a line, redact some of the words around it too.
