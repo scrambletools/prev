@@ -25,7 +25,8 @@ pub const APP: App = App {
     name: "prev",
     repo: "scrambletools/prev",
     version: env!("CARGO_PKG_VERSION"),
-    production: prev_store::paths::PRODUCTION,
+    // The App Store updates what it installs, and lets no app update itself.
+    production: prev_store::paths::PRODUCTION && !cfg!(feature = "app-store"),
     key: KEY,
     mac: MacFormat::DiskImage,
     installs: INSTALLS,

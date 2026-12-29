@@ -417,6 +417,7 @@ impl Prev {
         }
         let settings_error =
             settings_error.or_else(|| (!key_problems.is_empty()).then(|| key_problems.join("\n")));
+        prev_store::sandbox::regain_folders();
         // Signatures, versions and bookmarks live where the settings say.
         prev_store::paths::set_locations(settings.locations());
         recents::set_remembering(settings.remember_files);
@@ -1333,6 +1334,7 @@ impl Prev {
                 )
             }
             Message::StorageChosen(storage, Ok(Some(folder))) => {
+                prev_store::sandbox::keep_folder(&folder);
                 let path = match storage {
                     // A folder for the bookmarks file keeps its name.
                     Storage::Bookmarks => folder.join(

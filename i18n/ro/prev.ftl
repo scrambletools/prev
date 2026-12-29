@@ -705,6 +705,7 @@ markdown-document = Document
 markdown-words = Cuvinte
 markdown-lines = Rânduri
 markdown-pictures = Imagini
+markdown-pictures-allow = Afișează imaginile…
 
 ## Text editor
 
@@ -808,6 +809,7 @@ format-camera-raw = RAW de cameră
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Despre prev
+menu-privacy = Politica de confidențialitate
 menu-settings = Configurări…
 menu-services = Servicii
 menu-hide = Ascunde prev
@@ -931,6 +933,8 @@ settings-assistant-key-where = Creează o cheie pe site-ul { $provider } și lip
 settings-assistant-get-key = Obține o cheie API
 settings-assistant-key-kept = Cheia ta { $provider } este păstrată în depozitul de chei al sistemului.
 settings-assistant-change-key = Schimbă cheia
+settings-assistant-agree = Permite trimiterea către { $provider }
+settings-assistant-agree-note = Mesajele tale și ceea ce citește asistentul din documentele tale sunt trimise către { $provider }, care le prelucrează conform propriilor condiții.
 settings-assistant-key-refused = { $provider } a respins această cheie. Verifică dacă a fost copiată întreagă, din contul potrivit.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } rulează la { $address }.

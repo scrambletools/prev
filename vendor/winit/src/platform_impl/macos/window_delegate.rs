@@ -939,6 +939,11 @@ impl WindowDelegate {
         self.window().setBackgroundColor(Some(&color));
     }
 
+    /// The Mac App Store takes no app that calls the private functions this needs.
+    #[cfg(feature = "app-store")]
+    pub fn set_blur(&self, _blur: bool) {}
+
+    #[cfg(not(feature = "app-store"))]
     pub fn set_blur(&self, blur: bool) {
         // NOTE: in general we want to specify the blur radius, but the choice of 80
         // should be a reasonable default.

@@ -452,6 +452,18 @@ pub(super) async fn off_thread<T: Send + 'static>(
 
 fn open_file(app: &mut Prev, input: OpenFile, answer: &Answer) -> Task<Message> {
     let path = prev_store::paths::expand_home(std::path::Path::new(&input.path));
+    prev::recents::regain(&path);
+    if prev_store::sandbox::active() && std::fs::File::open(&path).is_err() {
+        return reply(
+            answer,
+            Err(invalid(format!(
+                "macOS does not let prev open {}: this prev, from the App Store, opens only \
+                 files the user has opened in it. Ask them to open it in prev, or to drop it \
+                 on prev's window.",
+                path.display()
+            ))),
+        );
+    }
     if !path.is_file() {
         return reply(
             answer,

@@ -679,6 +679,7 @@ markdown-document = Tài liệu
 markdown-words = Số từ
 markdown-lines = Số dòng
 markdown-pictures = Hình ảnh
+markdown-pictures-allow = Hiện hình ảnh…
 
 ## Text editor
 
@@ -782,6 +783,7 @@ format-camera-raw = RAW máy ảnh
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Giới thiệu về prev
+menu-privacy = Chính sách quyền riêng tư
 menu-settings = Cài đặt…
 menu-services = Dịch vụ
 menu-hide = Ẩn prev
@@ -905,6 +907,8 @@ settings-assistant-key-where = Tạo khóa trên trang web của { $provider } r
 settings-assistant-get-key = Lấy khóa API
 settings-assistant-key-kept = Khóa { $provider } của bạn được lưu trong kho thông tin xác thực của hệ thống.
 settings-assistant-change-key = Đổi khóa
+settings-assistant-agree = Cho phép gửi đến { $provider }
+settings-assistant-agree-note = Tin nhắn của bạn và những gì trợ lý đọc từ tài liệu của bạn được gửi đến { $provider }, nơi xử lý chúng theo điều khoản riêng.
 settings-assistant-key-refused = { $provider } đã từ chối khóa này. Hãy kiểm tra xem khóa đã được sao chép đầy đủ và từ đúng tài khoản chưa.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } đang chạy tại { $address }.

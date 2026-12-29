@@ -71,6 +71,17 @@ fn connect() -> io::Result<Client> {
 /// Starts prev on its own, away from this command's stdin and stdout and
 /// its process group, so it outlives the agent.
 fn start_prev() -> io::Result<()> {
+    // From the App Sandbox a program can start only what shares its own;
+    // macOS starts apps for it.
+    #[cfg(target_os = "macos")]
+    if prev_store::sandbox::active() {
+        let bundle = objc2_foundation::NSBundle::mainBundle().bundleURL();
+        return if objc2_app_kit::NSWorkspace::sharedWorkspace().openURL(&bundle) {
+            Ok(())
+        } else {
+            Err(io::Error::other("macOS did not start prev"))
+        };
+    }
     let mut command = std::process::Command::new(std::env::current_exe()?);
     command
         .stdin(std::process::Stdio::null())

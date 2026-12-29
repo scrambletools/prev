@@ -679,6 +679,7 @@ markdown-document = Dokumen
 markdown-words = Perkataan
 markdown-lines = Baris
 markdown-pictures = Gambar
+markdown-pictures-allow = Tunjukkan gambar…
 
 ## Text editor
 
@@ -782,6 +783,7 @@ format-camera-raw = RAW Kamera
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Perihal prev
+menu-privacy = Dasar Privasi
 menu-settings = Tetapan…
 menu-services = Perkhidmatan
 menu-hide = Sembunyikan prev
@@ -905,6 +907,8 @@ settings-assistant-key-where = Buat kunci di laman web { $provider } dan tampalk
 settings-assistant-get-key = Dapatkan kunci API
 settings-assistant-key-kept = Kunci { $provider } anda disimpan dalam storan kelayakan sistem.
 settings-assistant-change-key = Tukar kunci
+settings-assistant-agree = Benarkan penghantaran kepada { $provider }
+settings-assistant-agree-note = Mesej anda dan apa yang dibaca oleh pembantu daripada dokumen anda dihantar kepada { $provider }, yang mengendalikannya mengikut terma sendiri.
 settings-assistant-key-refused = { $provider } menolak kunci ini. Pastikan kunci disalin sepenuhnya, daripada akaun yang betul.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } sedang berjalan di { $address }.

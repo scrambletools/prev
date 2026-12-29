@@ -691,6 +691,7 @@ markdown-document = নথি
 markdown-words = শব্দ
 markdown-lines = লাইন
 markdown-pictures = ছবি
+markdown-pictures-allow = ছবি দেখান…
 
 ## Text editor
 
@@ -794,6 +795,7 @@ format-camera-raw = ক্যামেরা RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev সম্পর্কে
+menu-privacy = গোপনীয়তা নীতি
 menu-settings = সেটিংস…
 menu-services = পরিষেবা
 menu-hide = prev লুকান
@@ -917,6 +919,8 @@ settings-assistant-key-where = { $provider }-এর সাইটে একটি
 settings-assistant-get-key = API কী নিন
 settings-assistant-key-kept = আপনার { $provider } কী সিস্টেমের কীচেইনে রাখা আছে।
 settings-assistant-change-key = কী পরিবর্তন করুন
+settings-assistant-agree = { $provider }-এ পাঠানোর অনুমতি দিন
+settings-assistant-agree-note = আপনার বার্তা এবং আপনার নথি থেকে সহকারী যা পড়ে, তা { $provider }-এ যায়; { $provider } নিজের শর্ত অনুযায়ী সেগুলো ব্যবহার করে।
 settings-assistant-key-refused = { $provider } এই কী গ্রহণ করেনি। দেখুন এটি পুরোটা এবং সঠিক অ্যাকাউন্ট থেকে কপি করা হয়েছে কি না।
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } { $address }-এ চলছে।

@@ -688,6 +688,7 @@ markdown-document = Asiakirja
 markdown-words = Sanat
 markdown-lines = Rivit
 markdown-pictures = Kuvat
+markdown-pictures-allow = Näytä kuvat…
 
 ## Text editor
 
@@ -791,6 +792,7 @@ format-camera-raw = Kameran RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Tietoja: prev
+menu-privacy = Tietosuojakäytäntö
 menu-settings = Asetukset…
 menu-services = Palvelut
 menu-hide = Kätke prev
@@ -915,6 +917,8 @@ settings-assistant-key-where = Luo avain { $provider }-palvelun sivustolla ja li
 settings-assistant-get-key = Hanki API-avain
 settings-assistant-key-kept = { $provider }-avaimesi säilytetään järjestelmän avainnipussa.
 settings-assistant-change-key = Vaihda avain
+settings-assistant-agree = Salli lähettäminen palveluun { $provider }
+settings-assistant-agree-note = Viestisi ja se, mitä avustaja lukee asiakirjoistasi, lähetetään palveluun { $provider }, joka käsittelee niitä omien ehtojensa mukaan.
 settings-assistant-key-refused = { $provider } hylkäsi tämän avaimen. Tarkista, että se kopioitiin kokonaan ja oikealta tililtä.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } on käynnissä osoitteessa { $address }.

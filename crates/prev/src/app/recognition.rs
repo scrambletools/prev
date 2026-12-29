@@ -8,7 +8,7 @@ use iced::widget::{progress_bar, space};
 use iced::{Center, Element, Fill, Task};
 use prev::i18n::Describe;
 use prev::info::human_size;
-use prev::recognition::{self, DownloadError, LANGUAGES, Language, Languages};
+use prev::recognition::{self, DownloadError, Language, Languages};
 use prev::ui::button::Kind;
 use prev::ui::{self, Icon, Type, component, style};
 use prev::{column, row};
@@ -47,6 +47,9 @@ struct Download {
 
 impl Downloads {
     fn wait_for(&mut self, language: &'static Language) {
+        if recognition::BUNDLED {
+            return;
+        }
         self.failed.remove(language.code);
         let known = self.waiting.contains(&language)
             || self
@@ -194,6 +197,9 @@ impl Prev {
                     codes.push(language.code.to_owned());
                     self.save_settings();
                 }
+                if recognition::BUNDLED {
+                    return self.use_languages();
+                }
                 self.downloads.wait_for(language);
                 self.downloads.start_next()
             }
@@ -272,6 +278,9 @@ impl Prev {
             let first = recognition::first_languages(&prev::i18n::language().to_string());
             let size = first.iter().map(|language| language.size).sum();
             let names: Vec<&str> = first.iter().map(|language| language.name).collect();
+            if recognition::BUNDLED {
+                return rows.into();
+            }
             return rows
                 .push(small(prev::fl!(
                     "settings-recognize-download",
@@ -287,8 +296,7 @@ impl Prev {
         for &language in &languages {
             rows = rows.push(self.language_row(language));
         }
-        let others: Vec<Choice> = LANGUAGES
-            .iter()
+        let others: Vec<Choice> = recognition::offered()
             .filter(|language| !languages.contains(language))
             .map(Choice)
             .collect();

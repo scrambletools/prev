@@ -329,6 +329,14 @@ fn extension(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
+/// Whether prev may make files in `target`'s folder.
+fn can_write_beside(target: &Path) -> bool {
+    let probe = target.with_file_name(format!(".prev-write-test-{}", std::process::id()));
+    let made = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    made
+}
+
 fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
     let target = prev_store::paths::expand_home(Path::new(&input.path));
     if !target.is_absolute() {
@@ -348,6 +356,16 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
             answer,
             Err(invalid(format!(
                 "The folder for {} does not exist.",
+                target.display()
+            ))),
+        );
+    }
+    if prev_store::sandbox::active() && !can_write_beside(&target) {
+        return reply(
+            answer,
+            Err(invalid(format!(
+                "macOS does not let prev write to {}: this prev, from the App Store, exports \
+                 for agents only to the Downloads folder. Give a path there.",
                 target.display()
             ))),
         );

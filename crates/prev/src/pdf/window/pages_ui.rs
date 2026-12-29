@@ -593,6 +593,31 @@ impl PdfWindow {
                     stem
                 };
                 let name = format!("{stem}.{}", export.format.extension());
+                // An image for each page is several files, and the App
+                // Sandbox lets prev write only the one chosen, or all in
+                // a folder.
+                let State::Ready(viewer) = &self.state else {
+                    return Task::none();
+                };
+                let pages = if export.selected_only {
+                    viewer.target_pages().len()
+                } else {
+                    viewer.page_count()
+                };
+                if prev_store::sandbox::active()
+                    && pages > 1
+                    && !matches!(export.format, Format::Pdf | Format::Tiff)
+                {
+                    let folder = self.path.parent().map(std::path::Path::to_path_buf);
+                    return Task::perform(
+                        dialog::choose_folder(crate::fl!("pages-export-title"), folder),
+                        move |result| {
+                            Message::Export(ExportMessage::Target(
+                                result.map(|folder| folder.map(|folder| folder.join(&name))),
+                            ))
+                        },
+                    );
+                }
                 return Task::perform(
                     dialog::save_file(crate::fl!("pages-export-title"), name),
                     |result| Message::Export(ExportMessage::Target(result)),

@@ -15,6 +15,18 @@ use ureq::tls::{RootCerts, TlsConfig};
 pub use languages::{LANGUAGES, Language};
 pub use prev_pdf::recognize::Languages;
 
+/// Whether prev comes with the languages it offers, and downloads none:
+/// the Mac App Store lets an app add nothing to itself.
+pub const BUNDLED: bool = cfg!(feature = "app-store");
+
+/// The languages to choose from: all, or where prev comes with them, the
+/// interface's.
+pub fn offered() -> impl Iterator<Item = &'static Language> {
+    LANGUAGES
+        .iter()
+        .filter(|language| !BUNDLED || INTERFACE.iter().any(|(_, code)| *code == language.code))
+}
+
 /// The language every scan is read in beside the interface's.
 const ENGLISH: &str = "eng";
 
@@ -103,8 +115,13 @@ pub fn first_languages(tag: &str) -> Vec<&'static Language> {
 }
 
 /// Where the languages' files are kept: on this computer, as they can be
-/// downloaded again.
+/// downloaded again, or in the app that comes with them.
 pub fn folder() -> Option<PathBuf> {
+    if BUNDLED {
+        // prev.app/Contents/MacOS/prev, beside Contents/Resources.
+        let program = std::env::current_exe().ok()?.canonicalize().ok()?;
+        return Some(program.parent()?.parent()?.join("Resources/tessdata"));
+    }
     Some(prev_store::paths::state_dir()?.join("tessdata"))
 }
 
@@ -117,6 +134,9 @@ pub fn is_downloaded(folder: &Path, language: &Language) -> bool {
 
 /// Deletes `language`'s file, if it is there.
 pub fn delete(folder: &Path, language: &Language) {
+    if BUNDLED {
+        return;
+    }
     let file = language_file(folder, language.code);
     if file.exists()
         && let Err(error) = std::fs::remove_file(&file)
@@ -128,6 +148,9 @@ pub fn delete(folder: &Path, language: &Language) {
 /// Deletes every file in `folder` but those of the languages in `keep`,
 /// and the folder when that is none.
 pub fn tidy(folder: &Path, keep: &[&Language]) {
+    if BUNDLED {
+        return;
+    }
     let kept: Vec<PathBuf> = keep
         .iter()
         .map(|language| language_file(folder, language.code))

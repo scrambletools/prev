@@ -695,6 +695,7 @@ markdown-document = Hati
 markdown-words = Maneno
 markdown-lines = Mistari
 markdown-pictures = Picha
+markdown-pictures-allow = Onyesha picha…
 
 ## Text editor
 
@@ -798,6 +799,7 @@ format-camera-raw = RAW ya kamera
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Kuhusu prev
+menu-privacy = Sera ya Faragha
 menu-settings = Mipangilio…
 menu-services = Huduma
 menu-hide = Ficha prev
@@ -921,6 +923,8 @@ settings-assistant-key-where = Tengeneza ufunguo kwenye tovuti ya { $provider } 
 settings-assistant-get-key = Pata ufunguo wa API
 settings-assistant-key-kept = Ufunguo wako wa { $provider } umehifadhiwa katika hifadhi ya funguo ya mfumo.
 settings-assistant-change-key = Badilisha ufunguo
+settings-assistant-agree = Ruhusu kutuma kwa { $provider }
+settings-assistant-agree-note = Ujumbe wako na yale msaidizi anayosoma katika hati zako hutumwa kwa { $provider }, ambayo huyashughulikia kwa masharti yake yenyewe.
 settings-assistant-key-refused = { $provider } imekataa ufunguo huu. Hakikisha umenakiliwa wote, kutoka kwa akaunti sahihi.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } inaendeshwa kwenye { $address }.

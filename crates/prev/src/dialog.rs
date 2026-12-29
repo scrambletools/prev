@@ -218,7 +218,7 @@ mod native {
             .unwrap_or_else(|poison| poison.into_inner())
             .clone();
         let folder = last.or_else(|| {
-            prev_store::paths::home()
+            prev_store::paths::user_home()
                 .map(|home| home.join("Documents"))
                 .filter(|documents| documents.is_dir())
         });

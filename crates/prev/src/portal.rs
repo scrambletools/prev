@@ -697,22 +697,37 @@ mod linux {
 mod other {
     use std::path::PathBuf;
 
-    /// Opens `uri` in the default app: through the URL handler every
-    /// Windows version has, or `open` on macOS.
+    /// Opens `uri` in the default app, through the URL handler every
+    /// Windows version has.
+    #[cfg(not(target_os = "macos"))]
     pub async fn open_uri(uri: String) -> Result<(), String> {
-        #[cfg(windows)]
         let mut command = std::process::Command::new("rundll32");
-        #[cfg(windows)]
         command.args(["url.dll,FileProtocolHandler", &uri]);
-        #[cfg(not(windows))]
-        let mut command = std::process::Command::new("open");
-        #[cfg(not(windows))]
-        command.arg(&uri);
         command.spawn().map(|_| ()).map_err(|error| {
             crate::fl!(
                 "app-link-open-failed",
                 uri = uri.as_str(),
                 error = error.to_string()
+            )
+        })
+    }
+
+    /// Opens a web page in the user's browser, and returns whether it did.
+    #[cfg(target_os = "macos")]
+    pub fn open_url(url: &str) -> bool {
+        use objc2_foundation::{NSString, NSURL};
+        NSURL::URLWithString(&NSString::from_str(url))
+            .is_some_and(|url| objc2_app_kit::NSWorkspace::sharedWorkspace().openURL(&url))
+    }
+
+    /// Opens `uri` in the default app.
+    #[cfg(target_os = "macos")]
+    pub async fn open_uri(uri: String) -> Result<(), String> {
+        open_url(&uri).then_some(()).ok_or_else(|| {
+            crate::fl!(
+                "app-link-open-failed",
+                uri = uri.as_str(),
+                error = "NSWorkspace"
             )
         })
     }

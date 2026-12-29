@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{
-    AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class,
+    msg_send,
 };
 use objc2_app_kit::{
     NSApplication, NSBitmapImageRep, NSDeviceRGBColorSpace, NSDragOperation, NSDraggingContext,
@@ -144,6 +145,7 @@ fn read(pasteboard: &NSPasteboard, mime: &str) -> Vec<u8> {
     };
     match mime {
         URI_LIST_MIME => {
+            take_access(pasteboard);
             let files: Vec<String> = pasteboard
                 .pasteboardItems()
                 .map(|items| {
@@ -173,6 +175,16 @@ fn read(pasteboard: &NSPasteboard, mime: &str) -> Vec<u8> {
             .and_then(|(_, name)| pasteboard.dataForType(&NSString::from_str(name)))
             .map(|data| data.to_vec())
             .unwrap_or_default(),
+    }
+}
+
+/// Takes the access to the files on `pasteboard` that comes with them in
+/// the App Sandbox: with their URLs, not with their names.
+pub(crate) fn take_access(pasteboard: &NSPasteboard) {
+    if prev_store::sandbox::active() {
+        let urls = NSArray::from_slice(&[NSURL::class()]);
+        // SAFETY: URLs can be read from a pasteboard, and no options are given.
+        drop(unsafe { pasteboard.readObjectsForClasses_options(&urls, None) });
     }
 }
 

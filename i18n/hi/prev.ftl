@@ -834,6 +834,7 @@ markdown-document = दस्तावेज़
 markdown-words = शब्द
 markdown-lines = पंक्तियाँ
 markdown-pictures = छवियाँ
+markdown-pictures-allow = छवियाँ दिखाएँ…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -960,6 +961,7 @@ format-camera-raw = कैमरा RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev के बारे में
+menu-privacy = गोपनीयता नीति
 menu-settings = सेटिंग्स…
 menu-services = सेवाएँ
 menu-hide = prev छिपाएँ
@@ -1083,6 +1085,8 @@ settings-assistant-key-where = { $provider } की साइट पर एक �
 settings-assistant-get-key = API कुंजी पाएँ
 settings-assistant-key-kept = आपकी { $provider } कुंजी सिस्टम के कीचेन में रखी गई है।
 settings-assistant-change-key = कुंजी बदलें
+settings-assistant-agree = { $provider } को भेजने की अनुमति दें
+settings-assistant-agree-note = आपके संदेश और असिस्टेंट आपके दस्तावेज़ों से जो पढ़ता है, वह { $provider } को भेजा जाता है, जो उसे अपनी शर्तों के अनुसार संभालता है।
 settings-assistant-key-refused = { $provider } ने यह कुंजी अस्वीकार कर दी। जाँचें कि यह पूरी और सही खाते से कॉपी की गई है।
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } { $address } पर चल रहा है।

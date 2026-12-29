@@ -796,6 +796,7 @@ markdown-document = 書類
 markdown-words = 単語数
 markdown-lines = 行数
 markdown-pictures = 画像
+markdown-pictures-allow = 画像を表示…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -922,6 +923,7 @@ format-camera-raw = カメラRAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prevについて
+menu-privacy = プライバシーポリシー
 menu-settings = 設定…
 menu-services = サービス
 menu-hide = prevを非表示
@@ -1045,6 +1047,8 @@ settings-assistant-key-where = { $provider }のサイトでキーを作成し、
 settings-assistant-get-key = APIキーを取得
 settings-assistant-key-kept = { $provider }のキーはシステムのキーチェーンに保管されています。
 settings-assistant-change-key = キーを変更
+settings-assistant-agree = { $provider }への送信を許可
+settings-assistant-agree-note = メッセージと、アシスタントが書類から読み取った内容は{ $provider }に送信され、{ $provider }の規約に従って扱われます。
 settings-assistant-key-refused = { $provider }がこのキーを拒否しました。正しいアカウントのキーを、最後まで正確にコピーしたか確認してください。
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider }が{ $address }で動作しています。

@@ -10,7 +10,9 @@ use core_foundation::string::CFStringRef;
 use core_foundation::uuid::CFUUIDRef;
 use core_graphics::base::CGError;
 use core_graphics::display::{CGDirectDisplayID, CGDisplayConfigRef};
+#[cfg(not(feature = "app-store"))]
 use objc2::ffi::NSInteger;
+#[cfg(not(feature = "app-store"))]
 use objc2::runtime::AnyObject;
 
 pub type CGDisplayFadeInterval = f32;
@@ -118,7 +120,9 @@ extern "C" {
     pub fn CGDisplayModeRelease(mode: CGDisplayModeRef);
 
     // Wildly used private APIs; Apple uses them for their Terminal.app.
+    #[cfg(not(feature = "app-store"))]
     pub fn CGSMainConnectionID() -> *mut AnyObject;
+    #[cfg(not(feature = "app-store"))]
     pub fn CGSSetWindowBackgroundBlurRadius(
         connection_id: *mut AnyObject,
         window_id: NSInteger,

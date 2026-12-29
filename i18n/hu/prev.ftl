@@ -690,6 +690,7 @@ markdown-document = Dokumentum
 markdown-words = Szavak
 markdown-lines = Sorok
 markdown-pictures = Képek
+markdown-pictures-allow = Képek megjelenítése…
 
 ## Text editor
 
@@ -793,6 +794,7 @@ format-camera-raw = Nyers RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = A prev névjegye
+menu-privacy = Adatvédelmi irányelvek
 menu-settings = Beállítások…
 menu-services = Szolgáltatások
 menu-hide = prev elrejtése
@@ -916,6 +918,8 @@ settings-assistant-key-where = Hozzon létre egy kulcsot a szolgáltató webhely
 settings-assistant-get-key = API-kulcs beszerzése
 settings-assistant-key-kept = A kulcsát ({ $provider }) a rendszer kulcstartója őrzi.
 settings-assistant-change-key = Kulcs módosítása
+settings-assistant-agree = Küldés engedélyezése ide: { $provider }
+settings-assistant-agree-note = Az üzenetei, és amit az asszisztens a dokumentumaiból elolvas, ide kerülnek: { $provider }. A szolgáltató a saját feltételei szerint kezeli őket.
 settings-assistant-key-refused = { $provider } elutasította ezt a kulcsot. Ellenőrizze, hogy teljes egészében és a megfelelő fiókból másolta-e ki.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } fut ezen a címen: { $address }.

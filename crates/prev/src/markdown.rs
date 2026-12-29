@@ -68,6 +68,9 @@ pub enum Message {
     FileChanged,
     LinkClicked(String),
     ImageLoaded(String, Option<Picture>),
+    /// Asks for the folder with the pictures the App Sandbox denies prev.
+    AllowPictures,
+    PicturesAllowed(Result<Option<PathBuf>, String>),
     UriOpened(Result<(), String>),
     DismissNotice,
     ZoomIn,
@@ -379,6 +382,8 @@ pub struct MarkdownWindow {
     error: Option<String>,
     images: HashMap<String, Picture>,
     images_requested: std::collections::HashSet<String>,
+    /// The pictures the App Sandbox denies prev, as nobody opened them.
+    images_denied: std::collections::HashSet<String>,
     notice: Option<String>,
     effects: Vec<Effect>,
     watching: Arc<AtomicBool>,
@@ -595,6 +600,12 @@ pub struct Picture {
     width: f32,
 }
 
+/// Whether prev may not read the file, though it may be there.
+fn denied(path: PathBuf) -> bool {
+    std::fs::File::open(path)
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+}
+
 fn load_image(path: PathBuf) -> Option<Picture> {
     match filetype::detect_path(&path).ok()?? {
         FileKind::Image(format) => {
@@ -714,6 +725,7 @@ impl MarkdownWindow {
             error: None,
             images: HashMap::new(),
             images_requested: Default::default(),
+            images_denied: Default::default(),
             notice: None,
             effects: Vec::new(),
             watching: Arc::clone(&watching),
@@ -984,11 +996,38 @@ impl MarkdownWindow {
             Message::ImageLoaded(url, picture) => {
                 match picture {
                     Some(picture) => {
+                        self.images_denied.remove(&url);
                         self.images.insert(url, picture);
                     }
                     None => {
                         self.images.remove(&url);
+                        if prev_store::sandbox::active()
+                            && local_target(&self.path, &url).is_some_and(denied)
+                        {
+                            self.images_denied.insert(url);
+                        }
                     }
+                }
+                Task::none()
+            }
+            Message::AllowPictures => Task::perform(
+                crate::dialog::choose_folder(
+                    crate::fl!("markdown-pictures-allow"),
+                    self.path.parent().map(Path::to_path_buf),
+                ),
+                Message::PicturesAllowed,
+            ),
+            Message::PicturesAllowed(chosen) => {
+                match chosen {
+                    Ok(Some(folder)) => {
+                        prev_store::sandbox::keep_folder(&folder);
+                        for url in self.images_denied.drain() {
+                            self.images_requested.remove(&url);
+                        }
+                        return self.request_pictures();
+                    }
+                    Ok(None) => {}
+                    Err(error) => self.notice = Some(error),
                 }
                 Task::none()
             }
@@ -3391,6 +3430,7 @@ impl MarkdownWindow {
             caret: scheme.primary,
             selection: ui::faded(scheme.primary, 0.3),
             images: &self.images,
+            images_denied: &self.images_denied,
             finder: find::Finder::new(
                 query,
                 self.current,
@@ -4162,6 +4202,7 @@ struct Viewer<'a> {
     caret: iced::Color,
     selection: iced::Color,
     images: &'a HashMap<String, Picture>,
+    images_denied: &'a std::collections::HashSet<String>,
     finder: find::Finder<'a>,
     highlights: &'a code::Highlights,
     dark: bool,
@@ -4820,9 +4861,22 @@ impl<'a> Viewer<'a> {
             .max_width(picture.width * self.zoom)
             .into(),
             None => {
-                container(rich_text(alt.spans(settings.style)).on_link_click(Message::LinkClicked))
-                    .padding(settings.spacing.0)
+                let text = rich_text(alt.spans(settings.style)).on_link_click(Message::LinkClicked);
+                let shown: Element<'a, Message> = if self.images_denied.contains(url) {
+                    column![
+                        text,
+                        ui::button(
+                            ui::button::Kind::Text,
+                            crate::fl!("markdown-pictures-allow")
+                        )
+                        .on_press(Message::AllowPictures),
+                    ]
+                    .spacing(settings.spacing.0 / 2.0)
                     .into()
+                } else {
+                    text.into()
+                };
+                container(shown).padding(settings.spacing.0).into()
             }
         }
     }

@@ -230,8 +230,15 @@ impl Prev {
                 ui::styled(prev::fl!("settings-input-language-note"), Type::BodySmall)
                     .style(style::on_surface_variant)
             ),
-            component::section(prev::fl!("settings-default-app")),
-            self.default_app_view(),
+        ]
+        .spacing(12);
+        // macOS lets no sandboxed app change the default app.
+        if !prev_store::sandbox::active() {
+            general = general
+                .push(component::section(prev::fl!("settings-default-app")))
+                .push(self.default_app_view());
+        }
+        let mut general = general.extend([
             component::section(prev::fl!("app-recent")),
             switch_row(
                 prev::fl!("settings-remember"),
@@ -248,8 +255,7 @@ impl Prev {
                 self.settings.vim_mode,
                 Message::VimModeToggled,
             ),
-        ]
-        .spacing(12);
+        ]);
         if self.updater.shown() {
             general = general.push(
                 column![
@@ -498,6 +504,12 @@ impl Prev {
 
         // How prev reaches the provider: its key, or its server.
         if provider.needs_key() {
+            add = add.push(switch_row(
+                prev::fl!("settings-assistant-agree", provider = label.clone()),
+                prev::fl!("settings-assistant-agree-note", provider = label.clone()),
+                form.agreed,
+                |agreed| Message::ModelSettings(ModelMessage::Agree(agreed)),
+            ));
             if form.asks_for_key() {
                 add = add.push(
                     row![
@@ -719,7 +731,7 @@ impl Prev {
                     } else {
                         ui::button(Kind::Tonal, prev::fl!("settings-assistant-add-button"))
                             .on_press_maybe(
-                                (usable && form.adding.is_none())
+                                (usable && form.adding.is_none() && !form.needs_permission())
                                     .then(|| send(ModelMessage::Add(info.id.clone()))),
                             )
                             .into()
@@ -790,8 +802,10 @@ impl Prev {
                     component::beside_field(
                         ui::button(Kind::Text, prev::fl!("settings-assistant-add-button"))
                             .on_press_maybe(
-                                (!form.typed.trim().is_empty() && form.adding.is_none())
-                                    .then(|| send(ModelMessage::Add(form.typed.clone()))),
+                                (!form.typed.trim().is_empty()
+                                    && form.adding.is_none()
+                                    && !form.needs_permission())
+                                .then(|| send(ModelMessage::Add(form.typed.clone()))),
                             )
                     ),
                 ]

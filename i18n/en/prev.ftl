@@ -846,6 +846,7 @@ markdown-document = Document
 markdown-words = Words
 markdown-lines = Lines
 markdown-pictures = Pictures
+markdown-pictures-allow = Show pictures…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -972,6 +973,7 @@ format-camera-raw = Camera RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = About prev
+menu-privacy = Privacy Policy
 menu-settings = Settings…
 menu-services = Services
 menu-hide = Hide prev
@@ -1061,6 +1063,8 @@ settings-assistant-key-where = Make a key on { $provider }'s site and paste it h
 settings-assistant-get-key = Get an API key
 settings-assistant-key-kept = Your { $provider } key is kept in the system's keychain.
 settings-assistant-change-key = Change key
+settings-assistant-agree = Allow sending to { $provider }
+settings-assistant-agree-note = Your messages and what the assistant reads of your documents go to { $provider }, which handles them under its own terms.
 settings-assistant-key-refused = { $provider } turned down this key. Check that it was copied whole, from the right account.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } is running at { $address }.

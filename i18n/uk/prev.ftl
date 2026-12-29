@@ -857,6 +857,7 @@ markdown-document = Документ
 markdown-words = Слова
 markdown-lines = Рядки
 markdown-pictures = Малюнки
+markdown-pictures-allow = Показати малюнки…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -983,6 +984,7 @@ format-camera-raw = RAW камери
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Про prev
+menu-privacy = Політика конфіденційності
 menu-settings = Параметри…
 menu-services = Послуги
 menu-hide = Сховати prev
@@ -1106,6 +1108,8 @@ settings-assistant-key-where = Створіть ключ на сайті пос�
 settings-assistant-get-key = Отримати ключ API
 settings-assistant-key-kept = Ваш ключ для постачальника { $provider } зберігається в системній в’язці ключів.
 settings-assistant-change-key = Змінити ключ
+settings-assistant-agree = Дозволити надсилання до { $provider }
+settings-assistant-agree-note = Ваші повідомлення й те, що асистент читає у ваших документах, надсилаються до { $provider } і обробляються там за правилами цього сервісу.
 settings-assistant-key-refused = Постачальник { $provider } відхилив цей ключ. Перевірте, чи його скопійовано повністю і з потрібного облікового запису.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = Сервер { $provider } працює за адресою { $address }.

@@ -826,6 +826,7 @@ markdown-document = Belge
 markdown-words = Sözcükler
 markdown-lines = Satırlar
 markdown-pictures = Resimler
+markdown-pictures-allow = Resimleri göster…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -952,6 +953,7 @@ format-camera-raw = Kamera RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev Hakkında
+menu-privacy = Gizlilik Politikası
 menu-settings = Ayarlar…
 menu-services = Hizmetler
 menu-hide = prev'i Gizle
@@ -1075,6 +1077,8 @@ settings-assistant-key-where = { $provider } sitesinde bir anahtar oluşturup bu
 settings-assistant-get-key = API anahtarı al
 settings-assistant-key-kept = { $provider } anahtarınız sistemin kimlik bilgisi deposunda saklanıyor.
 settings-assistant-change-key = Anahtarı değiştir
+settings-assistant-agree = { $provider } hizmetine göndermeye izin ver
+settings-assistant-agree-note = Mesajlarınız ve asistanın belgelerinizden okudukları { $provider } hizmetine gönderilir; bu hizmet onları kendi koşullarına göre işler.
 settings-assistant-key-refused = { $provider } bu anahtarı reddetti. Anahtarın eksiksiz ve doğru hesaptan kopyalandığını kontrol edin.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } şu adreste çalışıyor: { $address }

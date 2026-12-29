@@ -132,6 +132,9 @@ define_class!(
             let Ok(url) = object.downcast::<NSURL>() else {
                 return;
             };
+            // Access to the file in the App Sandbox, until prev quits.
+            // SAFETY: the URL is one macOS keeps for this list.
+            unsafe { url.startAccessingSecurityScopedResource() };
             let path = url_path(&url);
             if let Some(handler) = &*HANDLER.lock().unwrap_or_else(|e| e.into_inner()) {
                 handler(path);

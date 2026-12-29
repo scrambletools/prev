@@ -715,6 +715,7 @@ markdown-document = Dokument
 markdown-words = Slova
 markdown-lines = Řádky
 markdown-pictures = Obrázky
+markdown-pictures-allow = Zobrazit obrázky…
 
 ## Text editor
 
@@ -818,6 +819,7 @@ format-camera-raw = RAW z fotoaparátu
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = O aplikaci prev
+menu-privacy = Zásady ochrany osobních údajů
 menu-settings = Nastavení…
 menu-services = Služby
 menu-hide = Skrýt prev
@@ -941,6 +943,8 @@ settings-assistant-key-where = Vytvořte klíč na webu poskytovatele { $provide
 settings-assistant-get-key = Získat klíč API
 settings-assistant-key-kept = Váš klíč pro poskytovatele { $provider } je uložen v systémové klíčence.
 settings-assistant-change-key = Změnit klíč
+settings-assistant-agree = Povolit odesílání do služby { $provider }
+settings-assistant-agree-note = Vaše zprávy a to, co asistent přečte z vašich dokumentů, se odesílá službě { $provider }, která s nimi nakládá podle vlastních podmínek.
 settings-assistant-key-refused = Poskytovatel { $provider } tento klíč odmítl. Zkontrolujte, zda byl zkopírován celý a ze správného účtu.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = Server { $provider } běží na adrese { $address }.

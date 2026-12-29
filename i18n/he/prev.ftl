@@ -694,6 +694,7 @@ markdown-document = מסמך
 markdown-words = מילים
 markdown-lines = שורות
 markdown-pictures = תמונות
+markdown-pictures-allow = הצגת התמונות…
 
 ## Text editor
 
@@ -797,6 +798,7 @@ format-camera-raw = Camera RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = אודות prev
+menu-privacy = מדיניות פרטיות
 menu-settings = הגדרות…
 menu-services = שירותים
 menu-hide = הסתרת prev
@@ -920,6 +922,8 @@ settings-assistant-key-where = יש ליצור מפתח באתר של { $provide
 settings-assistant-get-key = קבלת מפתח API
 settings-assistant-key-kept = המפתח שלך ל-{ $provider } נשמר בצרור המפתחות של המערכת.
 settings-assistant-change-key = החלפת המפתח
+settings-assistant-agree = לאפשר שליחה אל { $provider }
+settings-assistant-agree-note = ההודעות שלך ומה שהעוזר קורא מהמסמכים שלך נשלחים אל { $provider }, והטיפול בהם הוא לפי התנאים של { $provider }.
 settings-assistant-key-refused = { $provider } דחה את המפתח הזה. כדאי לבדוק שהוא הועתק במלואו ומהחשבון הנכון.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } פועל בכתובת { $address }.

@@ -157,6 +157,12 @@ keeps to itself:
   checkboxes, menus and sliders, ask for them; this one place catches
   them all, on every system.
 
+- `Cargo.toml`, `src/platform_impl/macos/cursor.rs`, `ffi.rs` and
+  `window_delegate.rs`: the feature `app-store` leaves out what the Mac
+  App Store turns down: blurring through the window server's private
+  library, and cursors taken by undocumented names, for which it uses
+  AppKit's public ones, or the arrow.
+
 The full diff is `winit.patch` (`diff -ruN` of `src/` and `Cargo.toml`
 against the crates.io release).
 

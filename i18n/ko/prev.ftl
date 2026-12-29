@@ -817,6 +817,7 @@ markdown-document = 문서
 markdown-words = 단어
 markdown-lines = 줄
 markdown-pictures = 이미지
+markdown-pictures-allow = 이미지 표시…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -943,6 +944,7 @@ format-camera-raw = 카메라 RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev에 관하여
+menu-privacy = 개인정보 처리방침
 menu-settings = 설정…
 menu-services = 서비스
 menu-hide = prev 가리기
@@ -1066,6 +1068,8 @@ settings-assistant-key-where = { $provider } 사이트에서 키를 만들어 �
 settings-assistant-get-key = API 키 받기
 settings-assistant-key-kept = { $provider } 키는 시스템 키체인에 보관되어 있습니다.
 settings-assistant-change-key = 키 변경
+settings-assistant-agree = { $provider }에 보내기 허용
+settings-assistant-agree-note = 메시지와 어시스턴트가 문서에서 읽은 내용은 { $provider }에 전송되며, { $provider }의 자체 약관에 따라 처리됩니다.
 settings-assistant-key-refused = { $provider }에서 이 키를 거부했습니다. 올바른 계정의 키를 빠짐없이 복사했는지 확인하세요.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider }이(가) { $address }에서 실행 중입니다.

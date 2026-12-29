@@ -6,6 +6,7 @@ use objc2::rc::Retained;
 use objc2::runtime::Sel;
 use objc2::{msg_send, msg_send_id, sel, ClassType};
 use objc2_app_kit::{NSBitmapImageRep, NSCursor, NSDeviceRGBColorSpace, NSImage};
+#[cfg_attr(feature = "app-store", allow(unused_imports))]
 use objc2_foundation::{
     ns_string, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSSize,
     NSString,
@@ -75,6 +76,7 @@ unsafe fn try_cursor_from_selector(sel: Sel) -> Option<Retained<NSCursor>> {
     }
 }
 
+#[cfg(not(feature = "app-store"))]
 macro_rules! def_undocumented_cursor {
     {$(
         $(#[$($m:meta)*])*
@@ -88,6 +90,7 @@ macro_rules! def_undocumented_cursor {
     )*};
 }
 
+#[cfg(not(feature = "app-store"))]
 def_undocumented_cursor!(
     // Undocumented cursors: https://stackoverflow.com/a/46635398/5435443
     fn _helpCursor();
@@ -110,8 +113,91 @@ def_undocumented_cursor!(
     fn busyButClickableCursor();
 );
 
+/// The same cursors from what macOS 15 added for them, for the Mac App
+/// Store, which takes no app that asks for the undocumented ones. Earlier
+/// systems, and cursors it has none for, show the arrow.
+#[cfg(feature = "app-store")]
+#[allow(non_snake_case)]
+mod documented {
+    use super::*;
+
+    const TOP_LEFT: usize = 1 | 2;
+    const TOP_RIGHT: usize = 1 | 8;
+    const BOTTOM_LEFT: usize = 4 | 2;
+    const BOTTOM_RIGHT: usize = 4 | 8;
+
+    const OUTWARD: usize = 2;
+    const BOTH: usize = 1 | 2;
+
+    fn resize(position: usize, directions: usize) -> Retained<NSCursor> {
+        let cls = NSCursor::class();
+        let selector = sel!(frameResizeCursorFromPosition:inDirections:);
+        if !unsafe { msg_send![cls, respondsToSelector: selector] } {
+            return default_cursor();
+        }
+        unsafe {
+            msg_send_id![
+                cls,
+                frameResizeCursorFromPosition: position,
+                inDirections: directions,
+            ]
+        }
+    }
+
+    pub fn _zoomInCursor() -> Retained<NSCursor> {
+        unsafe { try_cursor_from_selector(sel!(zoomInCursor)) }.unwrap_or_else(default_cursor)
+    }
+
+    pub fn _zoomOutCursor() -> Retained<NSCursor> {
+        unsafe { try_cursor_from_selector(sel!(zoomOutCursor)) }.unwrap_or_else(default_cursor)
+    }
+
+    pub fn _windowResizeNorthEastCursor() -> Retained<NSCursor> {
+        resize(TOP_RIGHT, OUTWARD)
+    }
+
+    pub fn _windowResizeNorthWestCursor() -> Retained<NSCursor> {
+        resize(TOP_LEFT, OUTWARD)
+    }
+
+    pub fn _windowResizeSouthEastCursor() -> Retained<NSCursor> {
+        resize(BOTTOM_RIGHT, OUTWARD)
+    }
+
+    pub fn _windowResizeSouthWestCursor() -> Retained<NSCursor> {
+        resize(BOTTOM_LEFT, OUTWARD)
+    }
+
+    pub fn _windowResizeNorthEastSouthWestCursor() -> Retained<NSCursor> {
+        resize(TOP_RIGHT, BOTH)
+    }
+
+    pub fn _windowResizeNorthWestSouthEastCursor() -> Retained<NSCursor> {
+        resize(TOP_LEFT, BOTH)
+    }
+
+    pub fn _helpCursor() -> Retained<NSCursor> {
+        default_cursor()
+    }
+
+    pub fn busyButClickableCursor() -> Retained<NSCursor> {
+        default_cursor()
+    }
+
+    pub fn webkit_move() -> Retained<NSCursor> {
+        default_cursor()
+    }
+
+    pub fn webkit_cell() -> Retained<NSCursor> {
+        NSCursor::crosshairCursor()
+    }
+}
+#[cfg(feature = "app-store")]
+use documented::*;
+
 // Note that loading `busybutclickable` with this code won't animate
 // the frames; instead you'll just get them all in a column.
+#[cfg(not(feature = "app-store"))]
 unsafe fn load_webkit_cursor(name: &NSString) -> Retained<NSCursor> {
     // Snatch a cursor from WebKit; They fit the style of the native
     // cursors, and will seem completely standard to macOS users.
@@ -155,10 +241,12 @@ unsafe fn load_webkit_cursor(name: &NSString) -> Retained<NSCursor> {
     NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, hotspot)
 }
 
+#[cfg(not(feature = "app-store"))]
 fn webkit_move() -> Retained<NSCursor> {
     unsafe { load_webkit_cursor(ns_string!("move")) }
 }
 
+#[cfg(not(feature = "app-store"))]
 fn webkit_cell() -> Retained<NSCursor> {
     unsafe { load_webkit_cursor(ns_string!("cell")) }
 }

@@ -826,6 +826,7 @@ markdown-document = Documento
 markdown-words = Palavras
 markdown-lines = Linhas
 markdown-pictures = Imagens
+markdown-pictures-allow = Mostrar imagens…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -952,6 +953,7 @@ format-camera-raw = RAW de câmera
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Sobre o prev
+menu-privacy = Política de Privacidade
 menu-settings = Ajustes…
 menu-services = Serviços
 menu-hide = Ocultar prev
@@ -1076,6 +1078,8 @@ settings-assistant-key-where = Crie uma chave no site de { $provider } e cole aq
 settings-assistant-get-key = Obter uma chave de API
 settings-assistant-key-kept = Sua chave de { $provider } fica guardada no chaveiro do sistema.
 settings-assistant-change-key = Trocar chave
+settings-assistant-agree = Permitir o envio para { $provider }
+settings-assistant-agree-note = Suas mensagens e o que o assistente lê dos seus documentos são enviados para { $provider }, que os trata segundo os próprios termos.
 settings-assistant-key-refused = { $provider } recusou esta chave. Verifique se ela foi copiada inteira, da conta certa.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } está em execução em { $address }.

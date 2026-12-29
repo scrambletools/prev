@@ -826,6 +826,7 @@ markdown-document = سند
 markdown-words = واژه‌ها
 markdown-lines = خط‌ها
 markdown-pictures = تصویرها
+markdown-pictures-allow = نمایش تصویرها…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -952,6 +953,7 @@ format-camera-raw = RAW دوربین
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = دربارهٔ prev
+menu-privacy = سیاست حریم خصوصی
 menu-settings = تنظیمات…
 menu-services = خدمات
 menu-hide = پنهان کردن prev
@@ -1075,6 +1077,8 @@ settings-assistant-key-where = در سایت { $provider } یک کلید بسا�
 settings-assistant-get-key = گرفتن کلید API
 settings-assistant-key-kept = کلید { $provider } شما در جاکلیدی سیستم نگه داشته می‌شود.
 settings-assistant-change-key = تغییر کلید
+settings-assistant-agree = اجازهٔ فرستادن به { $provider }
+settings-assistant-agree-note = پیام‌های شما و آنچه دستیار از سندهایتان می‌خواند به { $provider } فرستاده می‌شود و { $provider } طبق شرایط خودش با آن‌ها رفتار می‌کند.
 settings-assistant-key-refused = { $provider } این کلید را نپذیرفت. بررسی کنید که کامل و از حساب درست کپی شده باشد.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } در { $address } در حال اجراست.

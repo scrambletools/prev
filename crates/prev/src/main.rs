@@ -38,6 +38,7 @@ pub(crate) fn post(event: External) {
 }
 
 fn main() -> iced::Result {
+    #[cfg(not(feature = "app-store"))]
     if let Some(code) = ui::update::run_helper(&prev::update::APP) {
         std::process::exit(code);
     }

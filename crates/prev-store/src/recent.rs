@@ -42,6 +42,9 @@ pub enum Fit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct RecentFile {
     path: PathBuf,
+    /// What lets prev open it again in the Mac's App Sandbox.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    access: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     place: Option<Place>,
 }
@@ -88,6 +91,24 @@ impl RecentStore {
         self.files.iter().map(|file| file.path.as_path())
     }
 
+    /// Every file with what lets prev open it again; see `sandbox`.
+    pub fn with_access(&self) -> impl Iterator<Item = (&Path, Option<&str>)> {
+        self.files
+            .iter()
+            .map(|file| (file.path.as_path(), file.access.as_deref()))
+    }
+
+    /// Keeps what lets prev open `path` again, if it is listed. Returns whether that changed anything.
+    pub fn keep_access(&mut self, path: &Path, access: Option<String>) -> bool {
+        match self.files.iter_mut().find(|file| file.path == path) {
+            Some(file) if access.is_some() && file.access != access => {
+                file.access = access;
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub fn place(&self, path: &Path) -> Option<Place> {
         self.files.iter().find(|file| file.path == path)?.place
     }
@@ -103,6 +124,7 @@ impl RecentStore {
             Some(index) => self.files.remove(index),
             None => RecentFile {
                 path: path.to_path_buf(),
+                access: None,
                 place: None,
             },
         };
@@ -153,6 +175,27 @@ mod tests {
         assert_eq!(listed(&store), ["/a.pdf", "/b.pdf"]);
         assert_eq!(store.place(Path::new("/a.pdf")), Some(place(3, Fit::Width)));
         assert_eq!(store.place(Path::new("/b.pdf")), None);
+    }
+
+    #[test]
+    fn access_stays_with_its_file() {
+        let mut store = RecentStore::default();
+        store.opened(Path::new("/a.pdf"));
+        assert!(!store.keep_access(Path::new("/a.pdf"), None));
+        assert!(store.keep_access(Path::new("/a.pdf"), Some("Ym9vaw==".into())));
+        assert!(!store.keep_access(Path::new("/b.pdf"), Some("Ym9vaw==".into())));
+        store.opened(Path::new("/b.pdf"));
+        store.opened(Path::new("/a.pdf"));
+        let text = toml::to_string(&store).unwrap();
+        let store: RecentStore = toml::from_str(&text).unwrap();
+        let kept: Vec<_> = store.with_access().collect();
+        assert_eq!(
+            kept,
+            [
+                (Path::new("/a.pdf"), Some("Ym9vaw==")),
+                (Path::new("/b.pdf"), None)
+            ]
+        );
     }
 
     #[test]

@@ -3,10 +3,14 @@ with their licenses. Run from the repository root after changing
 dependencies:
 
     python3 scripts/third-party.py
+
+With --texts FILE it writes the crates' own license texts to FILE
+instead, which prev.app carries.
 """
 
 import json
 import subprocess
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -19,7 +23,7 @@ BUNDLED = [
     ("PDFium", "BSD-3-Clause AND Apache-2.0", "draws and reads PDF pages; a library beside prev, built from Google's source by pdfium-binaries, with the licenses of what is built into it in PDFIUM-LICENSES.txt", "https://pdfium.googlesource.com/pdfium/"),
     ("Tesseract", "Apache-2.0", "text recognition in scans, built from its source", "https://github.com/tesseract-ocr/tesseract"),
     ("Leptonica", "BSD-2-Clause", "pictures for Tesseract, built from its source", "http://www.leptonica.org"),
-    ("tessdata_fast", "Apache-2.0", "the languages Tesseract reads; not bundled, downloaded when text recognition is turned on", "https://github.com/tesseract-ocr/tessdata_fast"),
+    ("tessdata_fast", "Apache-2.0", "the languages Tesseract reads; those of prev's interface come with the Mac App Store's prev, elsewhere they are downloaded when text recognition is turned on", "https://github.com/tesseract-ocr/tessdata_fast"),
     ("libheif", "LGPL-3.0-or-later", "HEIC and AVIF decoding; bundled on Windows and in the Flatpak, the system's elsewhere on Linux; not used on macOS", "https://github.com/strukturag/libheif"),
     ("libde265", "LGPL-3.0-or-later", "HEVC decoder for libheif; bundled on Windows and in the Flatpak", "https://github.com/strukturag/libde265"),
     ("libaom", "BSD-2-Clause", "AV1 decoder for libheif; bundled on Windows", "https://aomedia.googlesource.com/aom"),
@@ -58,15 +62,37 @@ def dependencies():
             # shape it; development dependencies do not.
             if any(kind["kind"] in (None, "build") for kind in dep["dep_kinds"]):
                 stack.append(dep["pkg"])
-    own = {"prev", "prev-image", "prev-pdf", "prev-store", "prev-tesseract"}
+    own = {"prev", "prev-image", "prev-assist", "prev-pdf", "prev-store", "prev-tesseract"}
     return sorted(
         (packages[id] for id in seen if packages[id]["name"] not in own),
         key=lambda package: (package["name"], package["version"]),
     )
 
 
+def texts(crates):
+    """The license files of the crates, each text once, under the crates
+    it is for."""
+    crates_of = defaultdict(list)
+    for package in crates:
+        folder = Path(package["manifest_path"]).parent
+        name = f'{package["name"]} {package["version"]}'
+        for file in sorted(folder.iterdir()):
+            named = file.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT"))
+            if named and file.is_file():
+                text = file.read_text(encoding="utf-8", errors="replace").strip()
+                if name not in crates_of[text]:
+                    crates_of[text].append(name)
+    rule = "=" * 72
+    return "\n".join(
+        f"{rule}\n{', '.join(names)}\n{rule}\n\n{text}\n" for text, names in crates_of.items()
+    )
+
+
 def main():
     crates = dependencies()
+    if sys.argv[1:2] == ["--texts"]:
+        Path(sys.argv[2]).write_text(texts(crates), encoding="utf-8")
+        return
     by_license = defaultdict(list)
     for package in crates:
         license = package.get("license") or "see the crate"

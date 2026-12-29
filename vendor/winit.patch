@@ -1,6 +1,15 @@
---- a/Cargo.toml	2026-12-26 19:18:01.237713144 -0800
-+++ b/Cargo.toml	2026-12-26 19:18:01.264190249 -0800
-@@ -509,6 +509,7 @@
+--- a/Cargo.toml	1970-01-01 00:00:01.000000000 +0000
++++ b/Cargo.toml	2026-12-29 05:27:11.375234228 +0000
+@@ -77,6 +77,8 @@
+     "wayland-dlopen",
+     "wayland-csd-adwaita",
+ ]
++# prev's: no use of what Apple leaves undocumented; see vendor/PATCHES.md.
++app-store = []
+ mint = ["dpi/mint"]
+ rwh_04 = [
+     "dep:rwh_04",
+@@ -509,6 +511,7 @@
      "NSRunLoop",
      "NSString",
      "NSThread",
@@ -9,8 +18,8 @@
  ]
  
 diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
---- a/src/platform/drag_drop.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/drag_drop.rs	2026-12-26 19:18:01.266564647 -0800
+--- a/src/platform/drag_drop.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform/drag_drop.rs	2026-12-29 05:27:11.376233957 +0000
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -50,8 +59,8 @@ diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 +    hook.as_ref().map(|hook| hook(phase, window, info))
 +}
 diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
---- a/src/platform/keyboard_layout.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/keyboard_layout.rs	2026-12-26 19:18:01.266274106 -0800
+--- a/src/platform/keyboard_layout.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform/keyboard_layout.rs	2026-12-29 05:27:11.376257979 +0000
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -74,8 +83,8 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-26 19:18:01.244554572 -0800
-+++ b/src/platform/mod.rs	2026-12-26 19:18:01.266581108 -0800
+--- a/src/platform/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform/mod.rs	2026-12-29 05:27:11.376282319 +0000
 @@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -92,8 +101,8 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
---- a/src/platform/open_files.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/open_files.rs	2026-12-26 19:18:01.266346651 -0800
+--- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform/open_files.rs	2026-12-29 05:27:11.376300341 +0000
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -131,8 +140,8 @@ diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 +    }
 +}
 diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
---- a/src/platform/pinch.rs	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/pinch.rs	2026-12-26 19:18:01.266601536 -0800
+--- a/src/platform/pinch.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform/pinch.rs	2026-12-29 05:27:11.376321046 +0000
 @@ -0,0 +1,14 @@
 +//! prev: whether a trackpad pinch zooms what is under the pointer.
 +
@@ -149,8 +158,8 @@ diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 +    ZOOMS.load(Ordering::Relaxed)
 +}
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-26 19:18:01.247827596 -0800
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-26 19:18:01.267087513 -0800
+--- a/src/platform_impl/linux/common/xkb/state.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 05:27:11.376817996 +0000
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -240,8 +249,8 @@ diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linu
  
      /// Reload the modifiers.
 diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-26 19:18:01.248236148 -0800
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-26 19:18:01.267214920 -0800
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 05:27:11.376887532 +0000
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -293,8 +302,8 @@ diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_imp
                  }
  
 diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
---- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-26 19:18:01.248879988 -0800
-+++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-26 19:18:01.267358438 -0800
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-29 05:27:11.377037684 +0000
 @@ -203,10 +203,11 @@
                          )
                      } else {
@@ -312,8 +321,8 @@ diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_i
  
                      self.events_sink.push_window_event(
 diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-26 19:18:01.249823898 -0800
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-26 19:18:01.267677232 -0800
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 05:27:11.377236604 +0000
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -360,8 +369,8 @@ diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/li
  
  impl TryFrom<&str> for Theme {
 diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-26 19:18:01.254603632 -0800
-+++ b/src/platform_impl/macos/app_state.rs	2026-12-26 19:18:01.268585766 -0800
+--- a/src/platform_impl/macos/app_state.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/macos/app_state.rs	2026-12-29 05:27:11.377827300 +0000
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -404,9 +413,164 @@ diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_s
              // The menubar initialization should be before the `NewEvents` event, to allow
              // overriding of the default menu even if it's created
              menu::initialize(&app);
+diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
+--- a/src/platform_impl/macos/cursor.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/macos/cursor.rs	2026-12-29 05:27:11.378049948 +0000
+@@ -6,6 +6,7 @@
+ use objc2::runtime::Sel;
+ use objc2::{msg_send, msg_send_id, sel, ClassType};
+ use objc2_app_kit::{NSBitmapImageRep, NSCursor, NSDeviceRGBColorSpace, NSImage};
++#[cfg_attr(feature = "app-store", allow(unused_imports))]
+ use objc2_foundation::{
+     ns_string, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSSize,
+     NSString,
+@@ -75,6 +76,7 @@
+     }
+ }
+ 
++#[cfg(not(feature = "app-store"))]
+ macro_rules! def_undocumented_cursor {
+     {$(
+         $(#[$($m:meta)*])*
+@@ -88,6 +90,7 @@
+     )*};
+ }
+ 
++#[cfg(not(feature = "app-store"))]
+ def_undocumented_cursor!(
+     // Undocumented cursors: https://stackoverflow.com/a/46635398/5435443
+     fn _helpCursor();
+@@ -110,8 +113,91 @@
+     fn busyButClickableCursor();
+ );
+ 
++/// The same cursors from what macOS 15 added for them, for the Mac App
++/// Store, which takes no app that asks for the undocumented ones. Earlier
++/// systems, and cursors it has none for, show the arrow.
++#[cfg(feature = "app-store")]
++#[allow(non_snake_case)]
++mod documented {
++    use super::*;
++
++    const TOP_LEFT: usize = 1 | 2;
++    const TOP_RIGHT: usize = 1 | 8;
++    const BOTTOM_LEFT: usize = 4 | 2;
++    const BOTTOM_RIGHT: usize = 4 | 8;
++
++    const OUTWARD: usize = 2;
++    const BOTH: usize = 1 | 2;
++
++    fn resize(position: usize, directions: usize) -> Retained<NSCursor> {
++        let cls = NSCursor::class();
++        let selector = sel!(frameResizeCursorFromPosition:inDirections:);
++        if !unsafe { msg_send![cls, respondsToSelector: selector] } {
++            return default_cursor();
++        }
++        unsafe {
++            msg_send_id![
++                cls,
++                frameResizeCursorFromPosition: position,
++                inDirections: directions,
++            ]
++        }
++    }
++
++    pub fn _zoomInCursor() -> Retained<NSCursor> {
++        unsafe { try_cursor_from_selector(sel!(zoomInCursor)) }.unwrap_or_else(default_cursor)
++    }
++
++    pub fn _zoomOutCursor() -> Retained<NSCursor> {
++        unsafe { try_cursor_from_selector(sel!(zoomOutCursor)) }.unwrap_or_else(default_cursor)
++    }
++
++    pub fn _windowResizeNorthEastCursor() -> Retained<NSCursor> {
++        resize(TOP_RIGHT, OUTWARD)
++    }
++
++    pub fn _windowResizeNorthWestCursor() -> Retained<NSCursor> {
++        resize(TOP_LEFT, OUTWARD)
++    }
++
++    pub fn _windowResizeSouthEastCursor() -> Retained<NSCursor> {
++        resize(BOTTOM_RIGHT, OUTWARD)
++    }
++
++    pub fn _windowResizeSouthWestCursor() -> Retained<NSCursor> {
++        resize(BOTTOM_LEFT, OUTWARD)
++    }
++
++    pub fn _windowResizeNorthEastSouthWestCursor() -> Retained<NSCursor> {
++        resize(TOP_RIGHT, BOTH)
++    }
++
++    pub fn _windowResizeNorthWestSouthEastCursor() -> Retained<NSCursor> {
++        resize(TOP_LEFT, BOTH)
++    }
++
++    pub fn _helpCursor() -> Retained<NSCursor> {
++        default_cursor()
++    }
++
++    pub fn busyButClickableCursor() -> Retained<NSCursor> {
++        default_cursor()
++    }
++
++    pub fn webkit_move() -> Retained<NSCursor> {
++        default_cursor()
++    }
++
++    pub fn webkit_cell() -> Retained<NSCursor> {
++        NSCursor::crosshairCursor()
++    }
++}
++#[cfg(feature = "app-store")]
++use documented::*;
++
+ // Note that loading `busybutclickable` with this code won't animate
+ // the frames; instead you'll just get them all in a column.
++#[cfg(not(feature = "app-store"))]
+ unsafe fn load_webkit_cursor(name: &NSString) -> Retained<NSCursor> {
+     // Snatch a cursor from WebKit; They fit the style of the native
+     // cursors, and will seem completely standard to macOS users.
+@@ -155,10 +241,12 @@
+     NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, hotspot)
+ }
+ 
++#[cfg(not(feature = "app-store"))]
+ fn webkit_move() -> Retained<NSCursor> {
+     unsafe { load_webkit_cursor(ns_string!("move")) }
+ }
+ 
++#[cfg(not(feature = "app-store"))]
+ fn webkit_cell() -> Retained<NSCursor> {
+     unsafe { load_webkit_cursor(ns_string!("cell")) }
+ }
+diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
+--- a/src/platform_impl/macos/ffi.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/macos/ffi.rs	2026-12-29 05:27:11.377843336 +0000
+@@ -10,7 +10,9 @@
+ use core_foundation::uuid::CFUUIDRef;
+ use core_graphics::base::CGError;
+ use core_graphics::display::{CGDirectDisplayID, CGDisplayConfigRef};
++#[cfg(not(feature = "app-store"))]
+ use objc2::ffi::NSInteger;
++#[cfg(not(feature = "app-store"))]
+ use objc2::runtime::AnyObject;
+ 
+ pub type CGDisplayFadeInterval = f32;
+@@ -118,7 +120,9 @@
+     pub fn CGDisplayModeRelease(mode: CGDisplayModeRef);
+ 
+     // Wildly used private APIs; Apple uses them for their Terminal.app.
++    #[cfg(not(feature = "app-store"))]
+     pub fn CGSMainConnectionID() -> *mut AnyObject;
++    #[cfg(not(feature = "app-store"))]
+     pub fn CGSSetWindowBackgroundBlurRadius(
+         connection_id: *mut AnyObject,
+         window_id: NSInteger,
 diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-26 19:18:01.256147231 -0800
-+++ b/src/platform_impl/macos/view.rs	2026-12-26 19:18:01.268948994 -0800
+--- a/src/platform_impl/macos/view.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/macos/view.rs	2026-12-29 05:27:11.377984329 +0000
 @@ -24,7 +24,7 @@
  };
  use super::window::WinitWindow;
@@ -570,8 +734,8 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          self.ivars().option_as_alt.set(value)
      }
 diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-26 19:18:01.256428665 -0800
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-12-26 19:18:01.268878512 -0800
+--- a/src/platform_impl/macos/window_delegate.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-29 05:27:11.378017177 +0000
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -710,7 +874,19 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
              )
          };
  
-@@ -1115,8 +1167,19 @@
+@@ -887,6 +939,11 @@
+         self.window().setBackgroundColor(Some(&color));
+     }
+ 
++    /// The Mac App Store takes no app that calls the private functions this needs.
++    #[cfg(feature = "app-store")]
++    pub fn set_blur(&self, _blur: bool) {}
++
++    #[cfg(not(feature = "app-store"))]
+     pub fn set_blur(&self, blur: bool) {
+         // NOTE: in general we want to specify the blur radius, but the choice of 80
+         // should be a reasonable default.
+@@ -1115,8 +1172,19 @@
              return;
          }
  
@@ -732,8 +908,8 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
  
      #[inline]
 diff -ruN a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-26 19:18:01.262934838 -0800
-+++ b/src/window.rs	2026-12-26 19:18:01.270485359 -0800
+--- a/src/window.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/window.rs	2026-12-29 05:27:11.379060898 +0000
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]

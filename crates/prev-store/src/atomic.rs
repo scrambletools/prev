@@ -20,23 +20,91 @@ pub fn write(path: &Path, contents: &[u8]) -> io::Result<()> {
     let temp_path = temp_sibling(path);
 
     let result = (|| {
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o644);
-        let mut file = options.open(&temp_path)?;
-        file.write_all(contents)?;
-        if let Some(permissions) = existing_mode {
-            file.set_permissions(permissions)?;
-        }
-        file.sync_all()?;
+        write_new(&temp_path, contents, existing_mode.clone())?;
         replace(&temp_path, path)?;
         sync_folder(parent)
     })();
     if result.is_err() {
         let _ = fs::remove_file(&temp_path);
     }
+    #[cfg(target_os = "macos")]
+    if let Err(error) = &result
+        && error.kind() == io::ErrorKind::PermissionDenied
+    {
+        return replacement::write(path, contents, existing_mode);
+    }
     result
+}
+
+/// Writes `contents` to a new file at `path`, through to the disk.
+fn write_new(path: &Path, contents: &[u8], permissions: Option<fs::Permissions>) -> io::Result<()> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o644);
+    let mut file = options.open(path)?;
+    file.write_all(contents)?;
+    if let Some(permissions) = permissions {
+        file.set_permissions(permissions)?;
+    }
+    file.sync_all()
+}
+
+/// Files prev may write in folders it may not, as in the App Sandbox,
+/// where the user gives it a file and not what is beside it. macOS has a
+/// folder on the same disk for the new file to wait in.
+#[cfg(target_os = "macos")]
+mod replacement {
+    use std::fs;
+    use std::io;
+    use std::path::Path;
+
+    use objc2_foundation::{
+        NSError, NSFileManager, NSFileManagerItemReplacementOptions, NSSearchPathDirectory,
+        NSSearchPathDomainMask, NSURL,
+    };
+
+    fn failed(error: impl AsRef<NSError>) -> io::Error {
+        io::Error::other(error.as_ref().localizedDescription().to_string())
+    }
+
+    pub fn write(
+        path: &Path,
+        contents: &[u8],
+        permissions: Option<fs::Permissions>,
+    ) -> io::Result<()> {
+        let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+        let url = NSURL::from_file_path(path).ok_or_else(denied)?;
+        let manager = NSFileManager::defaultManager();
+        let folder = manager
+            .URLForDirectory_inDomain_appropriateForURL_create_error(
+                NSSearchPathDirectory::ItemReplacementDirectory,
+                NSSearchPathDomainMask::UserDomainMask,
+                Some(&url),
+                true,
+            )
+            .map_err(failed)?;
+        let folder = folder.to_file_path().ok_or_else(denied)?;
+        let result = (|| {
+            let new = folder.join(path.file_name().ok_or_else(denied)?);
+            super::write_new(&new, contents, permissions)?;
+            if fs::rename(&new, path).is_ok() {
+                return Ok(());
+            }
+            let new = NSURL::from_file_path(&new).ok_or_else(denied)?;
+            manager
+                .replaceItemAtURL_withItemAtURL_backupItemName_options_resultingItemURL_error(
+                    &url,
+                    &new,
+                    None,
+                    NSFileManagerItemReplacementOptions::UsingNewMetadataOnly,
+                    None,
+                )
+                .map_err(failed)
+        })();
+        let _ = fs::remove_dir_all(&folder);
+        result
+    }
 }
 
 #[cfg(not(windows))]

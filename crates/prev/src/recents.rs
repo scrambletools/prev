@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use prev_store::recent::{self, Place, RecentStore};
+use prev_store::sandbox;
 
 use crate::filetype::{self, FileKind};
 
@@ -34,7 +35,13 @@ pub fn opened(path: &Path) {
         return;
     }
     let path = path.to_path_buf();
-    std::thread::spawn(move || change(|store| store.opened(&path)));
+    std::thread::spawn(move || {
+        let access = sandbox::bookmark(&path);
+        change(|store| {
+            let moved = store.opened(&path);
+            store.keep_access(&path, access) || moved
+        });
+    });
 }
 
 /// Keeps where the PDF at `path` was left. Waits for the disk, for a window that is closing.
@@ -57,16 +64,27 @@ pub fn latest(count: usize) -> Vec<Recent> {
         return Vec::new();
     };
     RecentStore::load_from(&store)
-        .files()
-        .filter_map(|path| {
-            let kind = filetype::detect_path(path).ok()??;
-            Some(Recent {
-                path: path.to_path_buf(),
-                kind,
-            })
+        .with_access()
+        .filter_map(|(path, access)| {
+            let path = access
+                .and_then(sandbox::regain)
+                .unwrap_or_else(|| path.to_path_buf());
+            let kind = filetype::detect_path(&path).ok()??;
+            Some(Recent { path, kind })
         })
         .take(count)
         .collect()
+}
+
+/// Takes up access to `path` again in the Mac's App Sandbox, if it is a recent file.
+pub fn regain(path: &Path) {
+    let Some(store) = recent::default_path().filter(|_| sandbox::active()) else {
+        return;
+    };
+    let store = RecentStore::load_from(&store);
+    if let Some((_, Some(access))) = store.with_access().find(|(known, _)| *known == path) {
+        sandbox::regain(access);
+    }
 }
 
 /// Forgets every file and place, and on macOS the system's list for prev.

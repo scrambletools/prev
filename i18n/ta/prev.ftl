@@ -692,6 +692,7 @@ markdown-document = ஆவணம்
 markdown-words = சொற்கள்
 markdown-lines = வரிகள்
 markdown-pictures = படங்கள்
+markdown-pictures-allow = படங்களைக் காட்டு…
 
 ## Text editor
 
@@ -795,6 +796,7 @@ format-camera-raw = கேமரா RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev பற்றி
+menu-privacy = தனியுரிமைக் கொள்கை
 menu-settings = அமைப்புகள்…
 menu-services = சேவைகள்
 menu-hide = prev-ஐ மறை
@@ -918,6 +920,8 @@ settings-assistant-key-where = { $provider } தளத்தில் ஒரு 
 settings-assistant-get-key = API விசையைப் பெறு
 settings-assistant-key-kept = உங்கள் { $provider } விசை கணினியின் கீசெயினில் வைக்கப்பட்டுள்ளது.
 settings-assistant-change-key = விசையை மாற்று
+settings-assistant-agree = { $provider }-க்கு அனுப்ப அனுமதி
+settings-assistant-agree-note = உங்கள் செய்திகளும் உங்கள் ஆவணங்களிலிருந்து உதவியாளர் படிப்பவையும் { $provider }-க்கு அனுப்பப்படுகின்றன; அது தனது சொந்த விதிமுறைகளின்படி அவற்றைக் கையாளும்.
 settings-assistant-key-refused = { $provider } இந்த விசையை ஏற்கவில்லை. சரியான கணக்கிலிருந்து முழுமையாக நகலெடுக்கப்பட்டதா எனச் சரிபார்க்கவும்.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } { $address } இல் இயங்குகிறது.

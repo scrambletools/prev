@@ -222,6 +222,7 @@ mod mac {
             .filter(|(kind, _)| offered.iter().any(|offered| offered == kind))
             .map(|(_, name)| *name)
             .collect();
+        crate::dnd_macos::take_access(&board);
         Ok(choose(&names, |name| {
             pasteboard_type(name)
                 .and_then(|kind| board.dataForType(&NSString::from_str(kind)))

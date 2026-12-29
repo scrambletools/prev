@@ -696,6 +696,7 @@ markdown-document = Document
 markdown-words = Paraules
 markdown-lines = Línies
 markdown-pictures = Imatges
+markdown-pictures-allow = Mostra les imatges…
 
 ## Text editor
 
@@ -799,6 +800,7 @@ format-camera-raw = RAW de càmera
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Quant al prev
+menu-privacy = Política de privadesa
 menu-settings = Configuració…
 menu-services = Serveis
 menu-hide = Amaga el prev
@@ -923,6 +925,8 @@ settings-assistant-key-where = Crea una clau a { $provider } i enganxa-la aquí.
 settings-assistant-get-key = Obtén una clau d'API
 settings-assistant-key-kept = La teva clau per a { $provider } es desa al clauer del sistema.
 settings-assistant-change-key = Canvia la clau
+settings-assistant-agree = Permet l'enviament a { $provider }
+settings-assistant-agree-note = Els teus missatges i el que l'assistent llegeix dels teus documents s'envien a { $provider }, que els tracta segons les seves pròpies condicions.
 settings-assistant-key-refused = { $provider } ha rebutjat aquesta clau. Comprova que s'ha copiat sencera i del compte correcte.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } s'està executant a { $address }.

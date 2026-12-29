@@ -687,6 +687,7 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Linjer
 markdown-pictures = Bilder
+markdown-pictures-allow = Vis bilder…
 
 ## Text editor
 
@@ -790,6 +791,7 @@ format-camera-raw = Kamera-RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Om prev
+menu-privacy = Personvernerklæring
 menu-settings = Innstillinger…
 menu-services = Tjenester
 menu-hide = Skjul prev
@@ -914,6 +916,8 @@ settings-assistant-key-where = Lag en nøkkel på nettstedet til { $provider }, 
 settings-assistant-get-key = Skaff en API-nøkkel
 settings-assistant-key-kept = Nøkkelen din for { $provider } oppbevares i systemets nøkkelring.
 settings-assistant-change-key = Endre nøkkel
+settings-assistant-agree = Tillat sending til { $provider }
+settings-assistant-agree-note = Meldingene dine og det assistenten leser i dokumentene dine, sendes til { $provider }, som behandler dem etter sine egne vilkår.
 settings-assistant-key-refused = { $provider } avviste denne nøkkelen. Sjekk at den ble kopiert i sin helhet, fra riktig konto.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } kjører på { $address }.

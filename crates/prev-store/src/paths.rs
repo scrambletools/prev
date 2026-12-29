@@ -28,10 +28,17 @@ fn known_dir(variable: &str) -> Option<PathBuf> {
         .filter(|path| path.is_absolute())
 }
 
-/// The home folder: `$HOME`, or `%USERPROFILE%` on Windows.
+/// The home folder: `$HOME`, or `%USERPROFILE%` on Windows. In the Mac's
+/// App Sandbox this is prev's own; see [`user_home`].
 pub fn home() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     env::var_os(variable).map(PathBuf::from)
+}
+
+/// The user's home folder, also in the Mac's App Sandbox, where `home` is
+/// prev's own.
+pub fn user_home() -> Option<PathBuf> {
+    home().map(|home| crate::sandbox::outside_container(&home).to_path_buf())
 }
 
 /// `$XDG_CONFIG_HOME/prev`, where settings were kept before they moved
@@ -101,7 +108,7 @@ pub fn locations() -> Option<Locations> {
 
 /// Replaces a leading `~` with the home folder.
 pub fn expand_home(path: &Path) -> PathBuf {
-    match (path.strip_prefix("~"), home()) {
+    match (path.strip_prefix("~"), user_home()) {
         (Ok(rest), Some(home)) => home.join(rest),
         _ => path.to_path_buf(),
     }
@@ -109,7 +116,7 @@ pub fn expand_home(path: &Path) -> PathBuf {
 
 /// Writes paths under the home folder with `~`, for a readable file.
 pub fn abbreviate_home(path: &Path) -> PathBuf {
-    match home() {
+    match user_home() {
         Some(home) if path.starts_with(&home) && home != Path::new("/") => {
             Path::new("~").join(path.strip_prefix(&home).unwrap_or(path))
         }
@@ -157,8 +164,12 @@ pub fn cache_dir() -> Option<PathBuf> {
 
 /// `$XDG_RUNTIME_DIR/prev`, for the single instance socket. macOS has
 /// no runtime folder; there it is under `$TMPDIR`, which macOS gives each
-/// user.
+/// user; in the App Sandbox under prev's own home, as `prev --mcp`, which
+/// an agent starts, may be given another `$TMPDIR` than the app.
 pub fn runtime_dir() -> Option<PathBuf> {
+    if crate::sandbox::active() {
+        return home().map(|home| home.join("tmp").join(APP_DIR));
+    }
     env::var_os("XDG_RUNTIME_DIR")
         .or_else(|| {
             cfg!(target_os = "macos")

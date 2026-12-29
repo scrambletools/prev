@@ -5,7 +5,7 @@
 # signed ad hoc, which Apple Silicon needs to run it at all, unless
 # given a Developer ID (docs/RELEASING.md).
 #
-#   packaging/macos/bundle.sh [--arch arm64|x86_64] [--dmg] [--out DIR]
+#   packaging/macos/bundle.sh [--arch arm64|x86_64] [--dmg | --app-store] [--out DIR]
 #
 # The app is for Apple Silicon (arm64) or Intel Macs (x86_64), this
 # Mac's kind by default; for the other kind it is cross-compiled, with
@@ -21,26 +21,44 @@
 # PREV_NOTARY_KEY, an App Store Connect API key's .p8 file, with
 # PREV_NOTARY_KEY_ID and PREV_NOTARY_ISSUER, has the app and the disk
 # image notarized and their tickets stapled to them.
+#
+# --app-store makes the Mac App Store's prev instead (docs/APP-STORE.md):
+# for both kinds of Mac in one app unless --arch names one, in the App
+# Sandbox, and with the languages of text recognition inside. Signed ad
+# hoc it runs in the sandbox too, to try it. PREV_PROVISION_PROFILE, the
+# provisioning profile, goes with an Apple Distribution identity in
+# PREV_SIGN_IDENTITY, and PREV_INSTALLER_IDENTITY signs the package to
+# upload. PREV_BUILD_NUMBER tells apart uploads of one version.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out="$root/target/macos"
-arch=$(uname -m)
+arch=
 dmg=false
+store=false
 while [ $# -gt 0 ]; do
     case "$1" in
         --arch) arch=$2; shift ;;
         --dmg) dmg=true ;;
+        --app-store) store=true ;;
         --out) out=$2; shift ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
-case $arch in
-    arm64) triple=aarch64-apple-darwin ;;
-    x86_64) triple=x86_64-apple-darwin ;;
-    *) echo "unknown architecture: $arch" >&2; exit 2 ;;
-esac
+if [ -n "$arch" ]; then
+    arches=("$arch")
+elif $store; then
+    arches=(arm64 x86_64)
+else
+    arches=("$(uname -m)")
+fi
+for arch in "${arches[@]}"; do
+    case $arch in
+        arm64 | x86_64) ;;
+        *) echo "unknown architecture: $arch" >&2; exit 2 ;;
+    esac
+done
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
 if [ -n "${PREV_PRODUCTION:-}" ]; then
@@ -49,30 +67,54 @@ else
     name=prev-dev; id=run.prev.dev
 fi
 
-# PDFium, for this kind of Mac.
-case $arch in
-    arm64) "$root/scripts/fetch-pdfium.sh" mac-arm64 ;;
-    x86_64) "$root/scripts/fetch-pdfium.sh" mac-x64 ;;
-esac
-if [ "$arch" = "$(uname -m)" ]; then
-    cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml"
-    binary="$root/target/release/prev"
-else
-    cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml" --target "$triple"
-    binary="$root/target/$triple/release/prev"
+features=()
+if $store; then
+    features=(--features app-store)
 fi
+
+# prev and PDFium, for each kind of Mac.
+parts=$(mktemp -d)
+for arch in "${arches[@]}"; do
+    case $arch in
+        arm64) triple=aarch64-apple-darwin; pdfium=mac-arm64 ;;
+        x86_64) triple=x86_64-apple-darwin; pdfium=mac-x64 ;;
+    esac
+    "$root/scripts/fetch-pdfium.sh" "$pdfium"
+    cp "$root/pdfium/libpdfium.dylib" "$parts/pdfium-$arch"
+    build=(cargo build --release --locked -p prev --manifest-path "$root/Cargo.toml" ${features[@]+"${features[@]}"})
+    if [ "$arch" = "$(uname -m)" ]; then
+        "${build[@]}"
+        cp "$root/target/release/prev" "$parts/prev-$arch"
+    else
+        "${build[@]}" --target "$triple"
+        cp "$root/target/$triple/release/prev" "$parts/prev-$arch"
+    fi
+done
+# Copies the one of $1 there is, or both in one file, to $2.
+together() {
+    if [ ${#arches[@]} = 1 ]; then
+        cp "$parts/$1-${arches[0]}" "$2"
+    else
+        lipo -create "$parts/$1-arm64" "$parts/$1-x86_64" -output "$2"
+    fi
+}
 
 app="$out/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
-cp "$binary" "$app/Contents/MacOS/prev"
+together prev "$app/Contents/MacOS/prev"
 licenses="$app/Contents/Resources/licenses"
 mkdir -p "$licenses"
-cp "$root/pdfium/libpdfium.dylib" "$app/Contents/Frameworks/"
-cp "$root/pdfium/PDFIUM-LICENSES.txt" "$licenses/"
+together pdfium "$app/Contents/Frameworks/libpdfium.dylib"
+cp "$root/pdfium/PDFIUM-LICENSES.txt" "$root/docs/THIRD-PARTY.md" "$licenses/"
+python3 "$root/scripts/third-party.py" --texts "$licenses/CRATES.txt"
+if $store; then
+    "$root/scripts/fetch-tessdata.sh" "$root/target/tessdata" --interface
+    cp -R "$root/target/tessdata" "$app/Contents/Resources/"
+fi
 
 # The icon: each size an .iconset asks for, from the PNGs the Linux
-# packages use; 1024 is scaled up from 512.
+# packages use; 1024 is drawn from their SVG.
 icons="$root/data/icons/hicolor"
 iconset=$(mktemp -d)/prev.iconset
 mkdir -p "$iconset"
@@ -83,10 +125,10 @@ cp "$icons/32x32/apps/run.prev.png" "$iconset/icon_16x16@2x.png"
 cp "$icons/64x64/apps/run.prev.png" "$iconset/icon_32x32@2x.png"
 cp "$icons/256x256/apps/run.prev.png" "$iconset/icon_128x128@2x.png"
 cp "$icons/512x512/apps/run.prev.png" "$iconset/icon_256x256@2x.png"
-sips -z 1024 1024 "$icons/512x512/apps/run.prev.png" \
-    --out "$iconset/icon_512x512@2x.png" >/dev/null
+cp "$root/packaging/macos/icon-1024.png" "$iconset/icon_512x512@2x.png"
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/prev.icns"
 
+build_number=${PREV_BUILD_NUMBER:-$version}
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -99,12 +141,13 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleIconFile</key><string>prev</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>$version</string>
+    <key>CFBundleVersion</key><string>$build_number</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSHumanReadableCopyright</key><string>AGPL-3.0-or-later</string>
-    <key>NSLocalNetworkUsageDescription</key><string>The print panel looks for printers on your network. prev itself does not use the network.</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Scramble Tools LLC</string>
+    <key>NSLocalNetworkUsageDescription</key><string>The print panel looks for printers on your network. The assistant asks a model server on it when you choose one.</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -149,6 +192,23 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
+# What the app may do, and who may run it, for the store.
+entitlements=()
+if $store; then
+    allowed=$(mktemp)
+    cp "$root/packaging/macos/app-store.entitlements" "$allowed"
+    if [ -n "${PREV_PROVISION_PROFILE:-}" ]; then
+        cp "$PREV_PROVISION_PROFILE" "$app/Contents/embedded.provisionprofile"
+        profile=$(mktemp)
+        security cms -D -i "$PREV_PROVISION_PROFILE" -o "$profile"
+        team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$profile")
+        /usr/libexec/PlistBuddy \
+            -c "Add :com.apple.application-identifier string $team.$id" \
+            -c "Add :com.apple.developer.team-identifier string $team" "$allowed"
+    fi
+    entitlements=(--entitlements "$allowed")
+fi
+
 # Extended attributes would break the signature's seal.
 xattr -cr "$app"
 identity=${PREV_SIGN_IDENTITY:--}
@@ -164,7 +224,7 @@ for library in "$app"/Contents/Frameworks/*.dylib; do
     [ -e "$library" ] || continue
     codesign "${sign[@]}" "$library"
 done
-codesign "${sign[@]}" "$app"
+codesign "${sign[@]}" ${entitlements[@]+"${entitlements[@]}"} "$app"
 codesign --verify --strict --deep "$app"
 
 # Submits $1 for notarization and staples the ticket to $2.
@@ -206,11 +266,22 @@ if [ -n "${PREV_NOTARY_KEY:-}" ]; then
 fi
 echo "$app"
 
+if $store && [ -n "${PREV_INSTALLER_IDENTITY:-}" ]; then
+    package="$out/$name-$version-app-store.pkg"
+    package_sign=(--sign "$PREV_INSTALLER_IDENTITY")
+    if [ -n "${PREV_SIGN_KEYCHAIN:-}" ]; then
+        package_sign+=(--keychain "$PREV_SIGN_KEYCHAIN")
+    fi
+    productbuild --component "$app" /Applications "${package_sign[@]}" "$package"
+    pkgutil --check-signature "$package"
+    echo "$package"
+fi
+
 if $dmg; then
     stage=$(mktemp -d)
     cp -R "$app" "$stage/"
     ln -s /Applications "$stage/Applications"
-    image="$out/$name-$version-$arch.dmg"
+    image="$out/$name-$version-${arches[0]}.dmg"
     rm -f "$image"
     hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$image" >/dev/null
     if [ "$identity" != - ]; then

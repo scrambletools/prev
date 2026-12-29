@@ -690,6 +690,7 @@ markdown-document = Έγγραφο
 markdown-words = Λέξεις
 markdown-lines = Γραμμές
 markdown-pictures = Εικόνες
+markdown-pictures-allow = Εμφάνιση εικόνων…
 
 ## Text editor
 
@@ -793,6 +794,7 @@ format-camera-raw = RAW κάμερας
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Πληροφορίες για το prev
+menu-privacy = Πολιτική απορρήτου
 menu-settings = Ρυθμίσεις…
 menu-services = Υπηρεσίες
 menu-hide = Απόκρυψη prev
@@ -916,6 +918,8 @@ settings-assistant-key-where = Δημιουργήστε ένα κλειδί στ
 settings-assistant-get-key = Λήψη κλειδιού API
 settings-assistant-key-kept = Το κλειδί σας για τον πάροχο { $provider } φυλάσσεται στην κλειδοθήκη του συστήματος.
 settings-assistant-change-key = Αλλαγή κλειδιού
+settings-assistant-agree = Να επιτρέπεται η αποστολή προς { $provider }
+settings-assistant-agree-note = Τα μηνύματά σας και όσα διαβάζει ο βοηθός από τα έγγραφά σας αποστέλλονται στον πάροχο { $provider }, που τα διαχειρίζεται με τους δικούς του όρους.
 settings-assistant-key-refused = Ο πάροχος { $provider } απέρριψε αυτό το κλειδί. Ελέγξτε ότι αντιγράφηκε ολόκληρο, από τον σωστό λογαριασμό.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = Ο διακομιστής { $provider } εκτελείται στη διεύθυνση { $address }.

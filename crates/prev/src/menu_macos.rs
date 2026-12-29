@@ -32,6 +32,10 @@ static HANDLER: Mutex<Option<Handler>> = Mutex::new(None);
 pub fn set_handler(handler: impl Fn(Action) + Send + 'static) {
     *HANDLER.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(handler));
     MenuEvent::set_event_handler(Some(|event: MenuEvent| {
+        if event.id.as_ref() == PRIVACY {
+            crate::portal::open_url(PRIVACY_POLICY);
+            return;
+        }
         let Some(action) = ACTIONS
             .iter()
             .find(|(id, _)| *id == event.id.as_ref())
@@ -44,6 +48,11 @@ pub fn set_handler(handler: impl Fn(Action) + Send + 'static) {
         }
     }));
 }
+
+/// The item for the privacy policy, which the Mac App Store asks each app
+/// to link to.
+const PRIVACY: &str = "privacy";
+const PRIVACY_POLICY: &str = "https://prev.run/privacy";
 
 /// Menu item id and action. Each item shows the action's shortcut in
 /// effect, from the settings' `[keys]` or the defaults.
@@ -290,6 +299,7 @@ fn build() -> muda::Result<Menu> {
         website: Some("https://prev.run".into()),
         ..AboutMetadata::default()
     };
+    let privacy = MenuItem::with_id(PRIVACY, fl!("menu-privacy"), true, None);
     let app = Submenu::with_items(
         "prev",
         true,
@@ -307,6 +317,9 @@ fn build() -> muda::Result<Menu> {
             &item("quit", fl!("menu-quit")),
         ],
     )?;
+    if cfg!(feature = "app-store") {
+        app.insert(&privacy, 1)?;
+    }
     let close = item("close", fl!("menu-close"));
     CLOSE.with(|slot| *slot.borrow_mut() = Some(close.clone()));
     let file = Submenu::with_items(

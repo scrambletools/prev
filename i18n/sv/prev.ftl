@@ -687,6 +687,7 @@ markdown-document = Dokument
 markdown-words = Ord
 markdown-lines = Rader
 markdown-pictures = Bilder
+markdown-pictures-allow = Visa bilder…
 
 ## Text editor
 
@@ -790,6 +791,7 @@ format-camera-raw = Kamera-RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = Om prev
+menu-privacy = Integritetspolicy
 menu-settings = Inställningar…
 menu-services = Tjänster
 menu-hide = Göm prev
@@ -914,6 +916,8 @@ settings-assistant-key-where = Skapa en nyckel på webbplatsen för { $provider 
 settings-assistant-get-key = Skaffa en API-nyckel
 settings-assistant-key-kept = Din nyckel för { $provider } förvaras i systemets nyckelring.
 settings-assistant-change-key = Byt nyckel
+settings-assistant-agree = Tillåt att skicka till { $provider }
+settings-assistant-agree-note = Dina meddelanden och det som assistenten läser i dina dokument skickas till { $provider }, som hanterar dem enligt sina egna villkor.
 settings-assistant-key-refused = { $provider } avvisade den här nyckeln. Kontrollera att den kopierades i sin helhet, från rätt konto.
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } körs på { $address }.

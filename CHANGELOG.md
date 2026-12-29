@@ -7,6 +7,8 @@ All notable changes to prev. Versions follow
 
 ### Changed
 
+- Adding a cloud provider's model asks first whether prev may send your
+  messages and documents to it.
 - Settings shows its tabs as icons, with their names in tooltips.
 - About prev on macOS names Scramble Tools LLC.
 - PDFs are drawn by PDFium, the engine in Chrome, instead of MuPDF, and

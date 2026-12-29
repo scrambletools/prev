@@ -12,6 +12,10 @@ workspace = true
 [features]
 # Settings shows an update to the next release that does nothing, for the website's pictures.
 example-update = []
+# The Mac App Store's prev: the store updates it, the languages for text
+# recognition come with it, and it asks nothing of macOS that Apple leaves
+# undocumented. See docs/APP-STORE.md.
+app-store = ["winit/app-store"]
 
 # Embeds the icon and version details on Windows; see build.rs.
 [build-dependencies]

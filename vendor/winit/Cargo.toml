@@ -77,6 +77,8 @@ default = [
     "wayland-dlopen",
     "wayland-csd-adwaita",
 ]
+# prev's: no use of what Apple leaves undocumented; see vendor/PATCHES.md.
+app-store = []
 mint = ["dpi/mint"]
 rwh_04 = [
     "dep:rwh_04",

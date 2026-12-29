@@ -123,6 +123,8 @@ pub(super) struct ModelForm {
     pub(super) failed: Option<(String, String, Option<&'static str>)>,
     /// What the last add said: `Ok` with a note, or the problem.
     pub(super) status: Option<Result<String, String>>,
+    /// The user lets prev send what a cloud provider's models need.
+    pub(super) agreed: bool,
     /// Counts the searches, so an old one's answer is dropped.
     search: u64,
 }
@@ -142,6 +144,7 @@ impl Default for ModelForm {
             adding: None,
             failed: None,
             status: None,
+            agreed: false,
             search: 0,
         }
     }
@@ -152,6 +155,12 @@ impl ModelForm {
     /// kept, or it is being changed.
     pub(super) fn asks_for_key(&self) -> bool {
         self.provider.needs_key() && (self.key_kept == Some(false) || self.changing_key)
+    }
+
+    /// Whether the user is still to say that prev may send their messages
+    /// and documents to the provider, another company.
+    pub(super) fn needs_permission(&self) -> bool {
+        self.provider.needs_key() && !self.agreed
     }
 
     fn typed_key(&self) -> Option<String> {
@@ -171,6 +180,8 @@ pub(crate) enum ModelMessage {
     /// Look for the provider's models with the key typed.
     UseKey,
     ChangeKey,
+    /// Let prev send messages and documents to the provider, or not.
+    Agree(bool),
     /// The keychain answered whether it has the provider's key: the
     /// search, and the key.
     KeyChecked(u64, Result<Option<String>, String>),
@@ -453,8 +464,14 @@ impl Prev {
         let form = &mut self.model_form;
         match message {
             ModelMessage::Provider(ProviderChoice(provider)) => {
+                // Permission was given with the first of its models.
+                let agreed = self
+                    .assistant_models
+                    .iter()
+                    .any(|model| provider_of(&model.provider) == Some(provider));
                 *form = ModelForm {
                     provider,
+                    agreed,
                     search: form.search,
                     ..ModelForm::default()
                 };
@@ -468,6 +485,7 @@ impl Prev {
                 }
                 return self.search_models();
             }
+            ModelMessage::Agree(agreed) => form.agreed = agreed,
             ModelMessage::ChangeKey => {
                 form.changing_key = true;
                 form.key.clear();
@@ -549,7 +567,7 @@ impl Prev {
             ModelMessage::Typed(name) => form.typed = name,
             ModelMessage::Add(id) => {
                 let id = id.trim().to_owned();
-                if id.is_empty() || form.adding.is_some() {
+                if id.is_empty() || form.adding.is_some() || form.needs_permission() {
                     return Task::none();
                 }
                 let provider = form.provider;

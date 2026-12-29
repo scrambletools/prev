@@ -693,6 +693,7 @@ markdown-document = دستاویز
 markdown-words = الفاظ
 markdown-lines = سطریں
 markdown-pictures = تصاویر
+markdown-pictures-allow = تصاویر دکھائیں…
 
 ## Text editor
 
@@ -796,6 +797,7 @@ format-camera-raw = کیمرا RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = prev کے بارے میں
+menu-privacy = رازداری کی پالیسی
 menu-settings = ترتیبات…
 menu-services = خدمات
 menu-hide = prev چھپائیں
@@ -919,6 +921,8 @@ settings-assistant-key-where = { $provider } کی سائٹ پر ایک کلید 
 settings-assistant-get-key = API کلید حاصل کریں
 settings-assistant-key-kept = آپ کی { $provider } کلید سسٹم کی کی چین میں رکھی گئی ہے۔
 settings-assistant-change-key = کلید بدلیں
+settings-assistant-agree = { $provider } کو بھیجنے کی اجازت دیں
+settings-assistant-agree-note = آپ کے پیغامات اور جو کچھ اسسٹنٹ آپ کی دستاویزات سے پڑھتا ہے، وہ { $provider } کو بھیجا جاتا ہے، جو اسے اپنی شرائط کے مطابق سنبھالتا ہے۔
 settings-assistant-key-refused = { $provider } نے یہ کلید قبول نہیں کی۔ دیکھیں کہ یہ پوری اور درست اکاؤنٹ سے کاپی کی گئی ہو۔
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } { $address } پر چل رہا ہے۔

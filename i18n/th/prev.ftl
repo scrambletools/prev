@@ -678,6 +678,7 @@ markdown-document = เอกสาร
 markdown-words = คำ
 markdown-lines = บรรทัด
 markdown-pictures = รูปภาพ
+markdown-pictures-allow = แสดงรูปภาพ…
 
 ## Text editor
 
@@ -781,6 +782,7 @@ format-camera-raw = RAW จากกล้อง
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = เกี่ยวกับ prev
+menu-privacy = นโยบายความเป็นส่วนตัว
 menu-settings = การตั้งค่า…
 menu-services = บริการ
 menu-hide = ซ่อน prev
@@ -904,6 +906,8 @@ settings-assistant-key-where = สร้างคีย์บนเว็บไ�
 settings-assistant-get-key = รับคีย์ API
 settings-assistant-key-kept = คีย์ { $provider } ของคุณเก็บไว้ในพวงกุญแจของระบบ
 settings-assistant-change-key = เปลี่ยนคีย์
+settings-assistant-agree = อนุญาตให้ส่งไปยัง { $provider }
+settings-assistant-agree-note = ข้อความของคุณและสิ่งที่ผู้ช่วยอ่านจากเอกสารของคุณจะถูกส่งไปยัง { $provider } ซึ่งจัดการข้อมูลตามข้อกำหนดของตนเอง
 settings-assistant-key-refused = { $provider } ปฏิเสธคีย์นี้ ตรวจสอบว่าคัดลอกคีย์มาครบถ้วนและมาจากบัญชีที่ถูกต้อง
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } กำลังทำงานอยู่ที่ { $address }

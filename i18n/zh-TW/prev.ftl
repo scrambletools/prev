@@ -796,6 +796,7 @@ markdown-document = 文件
 markdown-words = 字數
 markdown-lines = 行數
 markdown-pictures = 圖片
+markdown-pictures-allow = 顯示圖片…
 
 ## Text editor
 # Text files open in the editor, and Markdown's source can be edited.
@@ -922,6 +923,7 @@ format-camera-raw = 相機 RAW
 
 ## The macOS menu bar, named as in macOS's own apps.
 menu-about = 關於 prev
+menu-privacy = 隱私權政策
 menu-settings = 設定…
 menu-services = 服務
 menu-hide = 隱藏 prev
@@ -1045,6 +1047,8 @@ settings-assistant-key-where = 在 { $provider } 的網站上建立金鑰，然�
 settings-assistant-get-key = 取得 API 金鑰
 settings-assistant-key-kept = 你的 { $provider } 金鑰保存在系統鑰匙圈中。
 settings-assistant-change-key = 更改金鑰
+settings-assistant-agree = 允許傳送到 { $provider }
+settings-assistant-agree-note = 你的訊息以及助理從你的文件中讀取的內容會傳送到 { $provider }，並依其自身條款處理。
 settings-assistant-key-refused = { $provider } 拒絕了這個金鑰。請檢查是否從正確的帳號完整複製了金鑰。
 # $provider is a local server, such as Ollama; $address is where it answered.
 settings-assistant-found-at = { $provider } 正在 { $address } 執行。
