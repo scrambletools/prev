@@ -563,6 +563,10 @@
   "page": "guide.html",
   "text": "Open files with Ctrl+O, from the file manager's \"Open With\", from the command line (<code>prev report.pdf photo.jpg</code>), or by dropping them on a prev window (see <a1>Drag and drop</a1> for drops that do more than open files). Each document gets its own window; images opened together share one window with a thumbnail strip. prev keeps a single running instance, so opening another file from the launcher adds a window instead of starting over. On macOS, files opened from Finder or dropped on prev's icon in the Dock go to the running prev the same way."
  },
+ "6fd326db3517": {
+  "page": "guide.html",
+  "text": "The start window lists the files you opened last. On macOS, File &gt; Open Recent and the menu of prev's icon in the Dock list them too."
+ },
  "12dd4abb5640": {
   "page": "guide.html",
   "text": "Reading PDFs"
@@ -571,9 +575,13 @@
   "page": "guide.html",
   "text": "The toolbar holds the page number, zoom, fit to page or width, actual size, and the view mode: continuous scroll, single page or two pages side by side. Image windows share its layout: what is shown and the view on the left, editing, the panels and Export on the right. Ctrl+scroll zooms in and out around the pointer, and pages stay sharp at any zoom because they render in tiles on background threads. Ctrl+drag pans around a zoomed-in view whatever tool is chosen, and in image windows a plain drag on the picture does too (unless the selection tool or markup is in use). The middle mouse button scrolls as in a browser."
  },
- "968784bc579e": {
+ "aedeb25ae9a0": {
   "page": "guide.html",
-  "text": "<strong>Page color</strong>, the moon in the toolbar, shows PDFs as dark text on warm paper or light text on dark pages. Pictures keep their colors, and files, prints and exports do not change."
+  "text": "On a Mac, a pinch on the trackpad zooms around the pointer too."
+ },
+ "17cef931401b": {
+  "page": "guide.html",
+  "text": "<strong>Page colors</strong>, the half-filled circle in the toolbar, shows every PDF as it is, as dark text on warm paper, or as light text on a dark page. Pictures, highlights and boxes in a strong color keep their own colors. Only the screen changes: the file, its prints and its exports stay as they are."
  },
  "4ff9ae863599": {
   "page": "guide.html",
@@ -607,9 +615,9 @@
   "page": "guide.html",
   "text": "<strong>Sketch</strong> turns strokes that look like a rectangle, oval or line into that shape; <strong>Draw</strong> keeps them as drawn."
  },
- "86c4874c4cc6": {
+ "643516f56997": {
   "page": "guide.html",
-  "text": "<strong>Eraser</strong>: the circle eraser rubs out the ink under it, in four sizes, and the stroke eraser takes away every pen stroke it touches. Shapes, text and highlights stay."
+  "text": "<strong>Eraser</strong> takes away what was drawn by hand, and nothing else. Choose the circle eraser, in four sizes, to remove only the ink it goes over, or the stroke eraser to remove each stroke it touches as a whole. One swipe is one step to undo."
  },
  "b8a5dc9e4e1a": {
   "page": "guide.html",

@@ -152,8 +152,7 @@ For a walkthrough of every feature with more screenshots, see
     Info, keywords and description.
   - Markup with the PDF tools (draw, erase, shapes, text, notes,
     signatures), kept while the window is open and drawn into the image on
-    export;
-    closing asks first if markup hasn't been exported.
+    export; closing asks first if markup hasn't been exported.
   - Export to PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR.
 - **SVG** drawings, sharp at any zoom; export them as PNG, JPEG and the
   other image formats at one, two or four times their size.

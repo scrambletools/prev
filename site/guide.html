@@ -63,6 +63,8 @@ share one window with a thumbnail strip. prev keeps a single running instance,
 so opening another file from the launcher adds a window instead of
 starting over. On macOS, files opened from Finder or dropped on prev's
 icon in the Dock go to the running prev the same way.</p>
+<p>The start window lists the files you opened last. On macOS, File &gt; Open
+Recent and the menu of prev's icon in the Dock list them too.</p>
 <h2 id="reading-pdfs">Reading PDFs</h2>
 <figure><img class="shot" src="screenshots/table-of-contents.png" alt="A PDF with its table of contents in the sidebar" width="1360" height="796" loading="lazy"><span class="shot-note" aria-hidden="true">This screenshot is in English. prev is also available in many other languages.</span></figure>
 <p>The toolbar holds the page number, zoom, fit to page or width, actual
@@ -74,9 +76,12 @@ any zoom because they render in tiles on background threads. Ctrl+drag pans
 around a zoomed-in view whatever tool is chosen, and in image windows a
 plain drag on the picture does too (unless the selection tool or markup
 is in use). The middle mouse button scrolls as in a browser.</p>
-<p><strong>Page color</strong>, the moon in the toolbar, shows PDFs as dark text
-on warm paper or light text on dark pages. Pictures keep their colors, and
-files, prints and exports do not change.</p>
+<p>On a Mac, a pinch on the trackpad zooms around the pointer too.</p>
+<p><strong>Page colors</strong>, the half-filled circle in the toolbar, shows every
+PDF as it is, as dark text on warm paper, or as light text on a dark page.
+Pictures, highlights and boxes in a strong color keep their own colors.
+Only the screen changes: the file, its prints and its exports stay as they
+are.</p>
 <p>The sidebar (the button at the far left, or Ctrl+Alt+2 to 5) has four
 tabs: page thumbnails, the table of contents, highlights and notes, and
 bookmarks (Ctrl+D bookmarks the current page). Drag the sidebar's edge to
@@ -104,9 +109,10 @@ Preview's:</p>
   crop the page to (Ctrl+K).</li>
 <li><strong>Sketch</strong> turns strokes that look like a rectangle, oval or line into
   that shape; <strong>Draw</strong> keeps them as drawn.</li>
-<li><strong>Eraser</strong>: the circle eraser rubs out the ink under it, in four
-  sizes, and the stroke eraser takes away every pen stroke it touches.
-  Shapes, text and highlights stay.</li>
+<li><strong>Eraser</strong> takes away what was drawn by hand, and nothing else.
+  Choose the circle eraser, in four sizes, to remove only the ink it goes
+  over, or the stroke eraser to remove each stroke it touches as a whole.
+  One swipe is one step to undo.</li>
 <li><strong>Shapes</strong>: rectangle, rounded rectangle, oval, line, arrow, star,
   polygon, speech bubble, a loupe that magnifies the page under it, and a
   mask that dims everything but a hole.</li>

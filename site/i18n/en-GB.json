@@ -3,7 +3,7 @@
  "bfceeb33bdb3": "PNG, JPEG, WebP, AVIF, HEIC, TIFF, camera RAW and more. Crop, rotate, resize and adjust colour with undo, mark up, print, and export to nine formats. Edits keep EXIF and colour profiles.",
  "adb4574276e8": "<strong>Committers and reviewers:</strong> the members of the <a1>scrambletools</a1> GitHub organisation, who review every outside contribution before it is merged.",
  "b97ec7cbefdc": "<strong>Approvers:</strong> the owner of the <a1>scrambletools</a1> GitHub organisation, who alone can publish a release, and with it a signing.",
- "968784bc579e": "<strong>Page colour</strong>, the moon in the toolbar, shows PDFs as dark text on warm paper or light text on dark pages. Pictures keep their colours, and files, prints and exports do not change.",
+ "17cef931401b": "<strong>Page colours</strong>, the half-filled circle in the toolbar, shows every PDF as it is, as dark text on warm paper, or as light text on a dark page. Pictures, highlights and boxes in a strong colour keep their own colours. Only the screen changes: the file, its prints and its exports stay as they are.",
  "3d014d05326a": "<strong>Highlight</strong>, underline and strikethrough over selected text, in five colours.",
  "54b03ab44c0f": "Line colour, fill colour, line width and dashes for shapes.",
  "b5cc1a2bb26c": "<strong>Draw</strong> with the mouse, a pen or the touchpad. Choose the ink colour and the pen's thickness under the pad; changing them redraws what you signed.",
