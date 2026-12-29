@@ -80,10 +80,11 @@ jobs:
         run: ${{ matrix.target && format('qemu-{0}-static -L / target/{1}', matrix.arch, matrix.target) || 'target' }}/release/prev --version
       # The processor of the oldest 64-bit Raspberry Pis, without what
       # GitHub's has and later ones brought.
+      # The tests need Poppler: emulated, they can't tell that it is missing.
       - name: Test on a Raspberry Pi 3's processor, emulated
         if: ${{ matrix.arch == 'aarch64' }}
         run: |
-          sudo apt-get install -y --no-install-recommends qemu-user-static
+          sudo apt-get install -y --no-install-recommends qemu-user-static poppler-utils
           qemu-aarch64-static -cpu cortex-a53 target/release/prev --version
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
           cargo test --release --locked -p prev-pdf
@@ -95,6 +96,7 @@ jobs:
       - name: Test the PDF engine
         if: ${{ matrix.target }}
         run: |
+          sudo apt-get install -y --no-install-recommends poppler-utils
           scripts/fetch-render-corpus.sh "$RUNNER_TEMP/corpus"
           cargo test --release --locked -p prev-pdf --target ${{ matrix.target }}
         env:
