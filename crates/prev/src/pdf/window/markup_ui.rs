@@ -16,10 +16,12 @@ use prev_store::signatures::{Signature, SignatureStore};
 use super::{Bar, Message, PdfWindow, Sidebar, State};
 use crate::dialog;
 use crate::i18n::Describe;
+use crate::icons;
 use crate::image::editor::spawn;
+use crate::pdf::colors;
 use crate::pdf::drag_select::drag_select;
 use crate::pdf::layout;
-use crate::pdf::markup::{Shape, Tool};
+use crate::pdf::markup::{Eraser, Shape, Tool};
 use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
@@ -37,6 +39,8 @@ const REDACT_SLOT: usize = 3;
 pub enum Menu {
     Pages,
     Export,
+    Eraser,
+    Colors,
     Shapes,
     Highlight,
     Signatures,
@@ -802,6 +806,7 @@ impl PdfWindow {
                 Tool::Sketch,
             ),
             tool_button(Icon::Draw, crate::fl!("markup-tool-draw"), Tool::Draw),
+            self.eraser_menu(tool),
             menu_button(
                 shape_tool.map_or(Icon::Shapes, shape_icon),
                 crate::fl!("markup-tool-shapes"),
@@ -958,7 +963,7 @@ impl PdfWindow {
                     component::tool(
                         Icon::Undo,
                         crate::fl!("markup-undo"),
-                        history.can_undo().then(|| edit(EditMessage::Undo)),
+                        viewer.can_undo().then(|| edit(EditMessage::Undo)),
                     ),
                     component::tool(
                         Icon::Redo,
@@ -1066,10 +1071,13 @@ impl PdfWindow {
                 .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
             let mut editor_shift = (0.0, 0.0);
             let element: Element<'a, Message> = if annotation.kind == Kind::FreeText {
+                let shown = colors::annotation(viewer.colors, annotation);
+                let runs = colors::runs(viewer.colors, &edit.runs);
+                let paper = colors::page(viewer.colors);
                 let face = page_face(annotation.style.font);
                 let font = face.font;
-                let text_color = to_color(annotation.style.text_color);
-                let lines = crate::pdf::rich_editor::Lines::new(&edit.runs, font);
+                let text_color = to_color(shown.style.text_color);
+                let lines = crate::pdf::rich_editor::Lines::new(&runs, font);
                 let editor = editor
                     .key_binding(|press| {
                         // Ctrl+B and Ctrl+I style the selection, as in a
@@ -1121,7 +1129,7 @@ impl PdfWindow {
                         .style(move |theme: &Theme, _status| {
                             let scheme = Scheme::of(theme);
                             iced::widget::text_editor::Style {
-                                background: Color::WHITE.into(),
+                                background: paper.into(),
                                 border: iced::Border {
                                     color: scheme.primary,
                                     width: 2.0,
@@ -1161,6 +1169,8 @@ impl PdfWindow {
             } else {
                 (field.rect.height() * 0.65).clamp(8.0, 14.0)
             };
+            let paper = colors::page(viewer.colors);
+            let ink = colors::shown(viewer.colors, Rgb::BLACK);
             let secure = matches!(field.kind, FieldKind::Text { password: true, .. });
             let input = text_input("", &edit.value)
                 .id(self.field_input_id.clone())
@@ -1170,10 +1180,10 @@ impl PdfWindow {
                 .size(size * scale)
                 .padding([0.0, 2.0 * scale])
                 .width(field.rect.width() * scale)
-                .style(|theme: &Theme, _| {
+                .style(move |theme: &Theme, _| {
                     let scheme = Scheme::of(theme);
                     iced::widget::text_input::Style {
-                        background: Color::WHITE.into(),
+                        background: paper.into(),
                         border: iced::Border {
                             color: scheme.primary,
                             width: 2.0,
@@ -1181,7 +1191,7 @@ impl PdfWindow {
                         },
                         icon: scheme.on_surface_variant,
                         placeholder: scheme.outline,
-                        value: Color::BLACK,
+                        value: ink,
                         selection: crate::ui::faded(scheme.primary, 0.3),
                     }
                 });
@@ -1382,6 +1392,44 @@ impl PdfWindow {
             )
         ]
         .into()
+    }
+}
+
+impl PdfWindow {
+    /// The button for the erasers, and the menu to choose one from.
+    fn eraser_menu<'a>(&self, tool: Tool) -> Element<'a, Message> {
+        let entry = |label: String, eraser: Eraser| {
+            let choose = Message::Edit(EditMessage::SetTool(Tool::Eraser(eraser)));
+            Entry::item(label, choose).checked(tool == Tool::Eraser(eraser))
+        };
+        let sizes = [
+            crate::fl!("markup-eraser-small"),
+            crate::fl!("markup-eraser-medium"),
+            crate::fl!("markup-eraser-large"),
+            crate::fl!("markup-eraser-extra-large"),
+        ];
+        let mut entries = vec![Entry::heading(crate::fl!("markup-eraser-circle"))];
+        entries.extend(
+            sizes
+                .into_iter()
+                .zip(Eraser::CIRCLES)
+                .map(|(label, across)| entry(label, Eraser::Circle(across))),
+        );
+        entries.push(Entry::divider());
+        entries.push(entry(crate::fl!("markup-eraser-stroke"), Eraser::Stroke));
+        let label = match tool {
+            Tool::Eraser(Eraser::Circle(_)) => crate::fl!("markup-eraser-circle"),
+            Tool::Eraser(Eraser::Stroke) => crate::fl!("markup-eraser-stroke"),
+            _ => crate::fl!("markup-tool-eraser"),
+        };
+        icons::menu(
+            icons::Icon::Eraser,
+            label,
+            matches!(tool, Tool::Eraser(_)),
+            self.menu == Some(Menu::Eraser),
+            |open| Message::Menu(open.then_some(Menu::Eraser)),
+            entries,
+        )
     }
 }
 

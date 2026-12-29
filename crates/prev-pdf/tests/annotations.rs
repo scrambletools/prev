@@ -11,6 +11,7 @@ use prev_pdf::annotation::{
 };
 use prev_pdf::engine::{Bitmap, Document, Engine};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
+use prev_pdf::ink::{Erase, Eraser, Move};
 use prev_pdf::pdfium_engine::PdfiumEngine;
 
 fn open(bytes: &[u8]) -> (tempfile::TempDir, Box<dyn Document>) {
@@ -638,4 +639,132 @@ fn plain_text_boxes_drop_old_rich_text() {
         .unwrap();
     assert_eq!(found.contents, "Plain now");
     assert!(found.runs.is_empty());
+}
+
+fn across(erase: Erase, y: f32) -> Eraser {
+    let line = Move {
+        from: Point::new(0.0, y),
+        to: Point::new(620.0, y),
+        radius: 5.0,
+    };
+    Eraser {
+        erase,
+        moves: vec![line],
+    }
+}
+
+fn strokes(document: &dyn Document) -> Vec<Vec<Vec<Point>>> {
+    let kinds = document.annotations(0).unwrap().into_iter();
+    kinds
+        .filter_map(|annotation| match annotation.kind {
+            Kind::Ink(strokes) => Some(strokes),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A page with a drawing from another program, written out in the page's
+/// list, with a look of its own and a note, between two boxes.
+fn drawn_elsewhere() -> Vec<u8> {
+    let look = common::stream_object(
+        "/Type /XObject /Subtype /Form /BBox [100 100 300 300]",
+        b"0 0 1 rg 100 100 200 200 re f",
+    );
+    common::assemble_pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [ \
+          << /Type /Annot /Subtype /Square /Rect [100 100 300 300] /C [1 0 0] /NM (under) >> \
+          << /Type /Annot /Subtype /Ink /Rect [100 100 300 300] /C [0 0 1] /NM (drawing) \
+             /InkList [[200 110 200 290] [110 110 110 290]] /BS << /W 4 >> \
+             /Popup 5 0 R /Odd (kept) /AP << /N 4 0 R >> >> \
+          5 0 R \
+          << /Type /Annot /Subtype /Square /Rect [100 100 300 300] /C [1 0 0] /NM (over) >> ] >>"
+            .to_vec(),
+        look,
+        b"<< /Type /Annot /Subtype /Popup /Rect [300 300 400 400] >>".to_vec(),
+    ])
+}
+
+fn picture(document: &dyn Document) -> Vec<u8> {
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 400,
+    };
+    let display = document.display(0).unwrap();
+    display.render(1.0, area).unwrap().pixels
+}
+
+#[test]
+fn erasing_takes_drawn_ink_and_nothing_else() {
+    let (_dir, mut document) = open(&common::navigation_fixture());
+    for annotation in every_kind() {
+        document.add_annotation(0, &annotation, None).unwrap();
+    }
+    let others = document.annotations(0).unwrap().len() - 1;
+    // The drawing goes from 80, 300 down to 120, 340 and up to 160, 300.
+    let missed = document.erase_ink(0, &across(Erase::Part, 100.0)).unwrap();
+    assert!(missed.is_empty());
+    let before = document.erase_ink(0, &across(Erase::Part, 320.0)).unwrap();
+    assert!(!before.is_empty());
+    let left = strokes(document.as_ref());
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].len(), 3, "both arms cut in two, the bend still one");
+    let (_dir, mut document, _) = reopen(&mut document);
+    let kept = strokes(document.as_ref());
+    assert_eq!(kept[0].len(), 3);
+    for (kept, left) in kept
+        .iter()
+        .flatten()
+        .flatten()
+        .zip(left[0].iter().flatten())
+    {
+        assert!((kept.x - left.x).hypot(kept.y - left.y) < 0.01);
+    }
+    // Everything else is there still, wherever the eraser goes.
+    let mut all = across(Erase::Whole, 0.0);
+    all.moves = (0..80)
+        .flat_map(|row| across(Erase::Whole, row as f32 * 10.0).moves)
+        .collect();
+    document.erase_ink(0, &all).unwrap();
+    assert!(strokes(document.as_ref()).is_empty());
+    assert_eq!(document.annotations(0).unwrap().len(), others);
+}
+
+#[test]
+fn erasing_can_be_undone_exactly() {
+    let (_dir, mut document) = open(&drawn_elsewhere());
+    let annotations = document.annotations(0).unwrap();
+    let whole = picture(document.as_ref());
+    // Part of it, then all of it, as one swipe would.
+    let mut before = document.erase_ink(0, &across(Erase::Part, 200.0)).unwrap();
+    let cut = picture(document.as_ref());
+    assert_ne!(cut, whole);
+    assert_eq!(strokes(document.as_ref())[0].len(), 4);
+    let names = |document: &dyn Document| -> Vec<String> {
+        let annotations = document.annotations(0).unwrap().into_iter();
+        annotations.map(|annotation| annotation.id).collect()
+    };
+    assert_eq!(names(document.as_ref()), ["under", "drawing", "over"]);
+    for y in [150.0, 250.0] {
+        let more = document.erase_ink(0, &across(Erase::Whole, y)).unwrap();
+        before.extend(more);
+    }
+    assert_eq!(names(document.as_ref()), ["under", "over"]);
+    // Also once it was saved, as prev does by itself.
+    let (_dir, mut document, _) = reopen(&mut document);
+    let after = document.put_ink(0, &before).unwrap();
+    assert_eq!(document.annotations(0).unwrap(), annotations);
+    assert_eq!(picture(document.as_ref()), whole);
+    let bytes = document.save().unwrap();
+    let last = bytes.windows(5).rposition(|part| part == b"/Odd(").unwrap();
+    assert!(bytes[last..].starts_with(b"/Odd(kept)"));
+    // And erased again.
+    let again = document.put_ink(0, &after).unwrap();
+    assert_eq!(names(document.as_ref()), ["under", "over"]);
+    document.put_ink(0, &again).unwrap();
+    assert_eq!(document.annotations(0).unwrap(), annotations);
+    assert_eq!(picture(document.as_ref()), whole);
 }

@@ -50,6 +50,13 @@ markup-tool-select = Seç
 markup-tool-area = Dikdörtgen seçim
 markup-tool-sketch = Karalama
 markup-tool-draw = Çiz
+markup-tool-eraser = Silgi
+markup-eraser-circle = Yuvarlak silgi
+markup-eraser-small = Küçük
+markup-eraser-medium = Orta
+markup-eraser-large = Büyük
+markup-eraser-extra-large = Çok büyük
+markup-eraser-stroke = Çizgi silgisi
 markup-tool-shapes = Şekiller
 markup-tool-text-box = Metin kutusu
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -241,6 +248,10 @@ pdf-rotate-left = Sola döndür
 pdf-rotate-right = Sağa döndür
 pdf-inspector = Denetçi
 pdf-markup = İşaretleme
+pdf-page-colors = Sayfa renkleri
+pdf-page-colors-original = Özgün
+pdf-page-colors-paper = Kâğıt
+pdf-page-colors-dark = Koyu
 # Tooltip of the button that opens the export dialog.
 pdf-export = Dışa aktar
 pdf-settings = Ayarlar

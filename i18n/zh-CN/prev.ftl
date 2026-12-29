@@ -50,6 +50,13 @@ markup-tool-select = 选择
 markup-tool-area = 矩形选择
 markup-tool-sketch = 草绘
 markup-tool-draw = 绘制
+markup-tool-eraser = 橡皮擦
+markup-eraser-circle = 圆形橡皮擦
+markup-eraser-small = 小
+markup-eraser-medium = 中
+markup-eraser-large = 大
+markup-eraser-extra-large = 特大
+markup-eraser-stroke = 笔画橡皮擦
 markup-tool-shapes = 形状
 markup-tool-text-box = 文本框
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -238,6 +245,10 @@ pdf-rotate-left = 向左旋转
 pdf-rotate-right = 向右旋转
 pdf-inspector = 检查器
 pdf-markup = 标记
+pdf-page-colors = 页面颜色
+pdf-page-colors-original = 原始
+pdf-page-colors-paper = 纸张
+pdf-page-colors-dark = 深色
 # Tooltip of the button that opens the export dialog.
 pdf-export = 导出
 pdf-settings = 设置

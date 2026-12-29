@@ -66,7 +66,7 @@ fn send(viewer: &mut PdfViewer, message: EditMessage) {
     settle(viewer, vec![task]);
 }
 
-pub(super) fn draw(viewer: &mut PdfViewer, page: usize, strokes: Vec<Vec<Point>>) {
+pub(in crate::pdf) fn draw(viewer: &mut PdfViewer, page: usize, strokes: Vec<Vec<Point>>) {
     let points: Vec<Point> = strokes.iter().flatten().copied().collect();
     let annotation = Annotation::new(new_id(), Kind::Ink(strokes), markup::bounds(&points));
     let add = AgentEdit::Add { page, annotation };
@@ -74,7 +74,7 @@ pub(super) fn draw(viewer: &mut PdfViewer, page: usize, strokes: Vec<Vec<Point>>
 }
 
 /// The strokes of each ink annotation, as the document has them.
-pub(super) fn ink(viewer: &PdfViewer, page: usize) -> Vec<Vec<Vec<Point>>> {
+pub(in crate::pdf) fn ink(viewer: &PdfViewer, page: usize) -> Vec<Vec<Vec<Point>>> {
     let markup = block_on(viewer.handle.markup(page)).unwrap().unwrap();
     let shown = &viewer.markup[&page].annotations;
     assert_eq!(*shown, markup.annotations, "the viewer shows the document");
@@ -88,6 +88,6 @@ pub(super) fn ink(viewer: &PdfViewer, page: usize) -> Vec<Vec<Vec<Point>>> {
         .collect()
 }
 
-pub(super) fn line(y: f32) -> Vec<Point> {
+pub(in crate::pdf) fn line(y: f32) -> Vec<Point> {
     vec![Point::new(100.0, y), Point::new(300.0, y)]
 }

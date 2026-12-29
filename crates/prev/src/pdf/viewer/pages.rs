@@ -422,6 +422,8 @@ impl PdfViewer {
         changed: &HashSet<usize>,
     ) -> HashMap<usize, usize> {
         self.epoch += 1;
+        // The answers they wait for no longer come.
+        self.edit.swipes.clear();
         let mut new_of: HashMap<usize, usize> = HashMap::new();
         for (new, old) in slots.iter().enumerate() {
             if let Some(old) = old {

@@ -7,7 +7,9 @@
 
 #![allow(unsafe_code)]
 
-use std::collections::HashMap;
+mod kept;
+
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CString, c_char, c_int, c_uint, c_ulong, c_void};
 use std::path::PathBuf;
 use std::ptr;
@@ -19,6 +21,8 @@ use crate::arabic::is_rtl;
 use crate::engine::{Bitmap, Error, Result};
 use crate::geometry::PixelRect;
 use crate::object::Bytes;
+
+pub(crate) use kept::Kept;
 
 type Handle = *mut c_void;
 
@@ -121,6 +125,27 @@ api! {
     FPDFTextObj_GetFont(Handle) -> Handle;
     FPDFFont_GetAscent(Handle, f32, *mut f32) -> c_int;
     FPDFFont_GetDescent(Handle, f32, *mut f32) -> c_int;
+    FPDFPage_Flatten(Handle, c_int) -> c_int;
+    FPDFPageObj_SetIsActive(Handle, c_int) -> c_int;
+    FPDFPageObj_SetBlendMode(Handle, *const c_char);
+    FPDFPageObj_SetMatrix(Handle, *const MatrixF) -> c_int;
+    FPDFPageObj_GetFillColor(Handle, *mut c_uint, *mut c_uint, *mut c_uint, *mut c_uint) -> c_int;
+    FPDFPageObj_SetFillColor(Handle, c_uint, c_uint, c_uint, c_uint) -> c_int;
+    FPDFFormObj_CountObjects(Handle) -> c_int;
+    FPDFFormObj_GetObject(Handle, c_ulong) -> Handle;
+    FPDFPath_CountSegments(Handle) -> c_int;
+    FPDFPath_GetPathSegment(Handle, c_int) -> Handle;
+    FPDFPath_GetDrawMode(Handle, *mut c_int, *mut c_int) -> c_int;
+    FPDFPath_SetDrawMode(Handle, c_int, c_int) -> c_int;
+    FPDFPathSegment_GetPoint(Handle, *mut f32, *mut f32) -> c_int;
+    FPDFPathSegment_GetType(Handle) -> c_int;
+    FPDFImageObj_GetImagePixelSize(Handle, *mut c_uint, *mut c_uint) -> c_int;
+    FPDFImageObj_GetRenderedBitmap(Handle, Handle, Handle) -> Handle;
+    FPDFImageObj_SetBitmap(*mut Handle, c_int, Handle, Handle) -> c_int;
+    FPDFBitmap_GetWidth(Handle) -> c_int;
+    FPDFBitmap_GetHeight(Handle) -> c_int;
+    FPDFBitmap_GetStride(Handle) -> c_int;
+    FPDFBitmap_GetBuffer(Handle) -> *mut c_void;
 }
 
 // Taking turns.
@@ -277,7 +302,12 @@ pub(crate) struct File {
     raw: Handle,
     pages: usize,
     /// PDFium reads from this for as long as the file is open.
-    _bytes: Bytes,
+    bytes: Bytes,
+    password: Option<String>,
+    /// The file opened once more, to change without changing this one.
+    copy: OnceLock<Result<Arc<File>>>,
+    /// The pages of a copy whose annotations are part of them.
+    flattened: Mutex<HashSet<usize>>,
 }
 
 // SAFETY: every use of the handle waits for its turn.
@@ -321,8 +351,18 @@ impl File {
         Ok(Arc::new(Self {
             raw,
             pages: usize::try_from(pages).unwrap_or(0),
-            _bytes: bytes,
+            bytes,
+            password: password.map(ToOwned::to_owned),
+            copy: OnceLock::new(),
+            flattened: Mutex::default(),
         }))
+    }
+
+    /// The same file, open a second time.
+    fn copy(&self) -> Result<Arc<Self>> {
+        self.copy
+            .get_or_init(|| Self::open(Arc::clone(&self.bytes), self.password.as_deref()))
+            .clone()
     }
 
     pub fn pages(&self) -> usize {
@@ -354,6 +394,15 @@ pub(crate) struct Char {
     /// Where the text goes, and how large it is.
     pub direction: (f64, f64),
     pub size: f64,
+}
+
+/// What is under a page as it is drawn.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Ground {
+    White,
+    Black,
+    /// Nothing: the page is see-through.
+    Clear,
 }
 
 /// A page open in PDFium.
@@ -390,7 +439,7 @@ impl Page {
         &self,
         (width, height): (u32, u32),
         area: PixelRect,
-        transparent: bool,
+        ground: Ground,
         annotations: bool,
     ) -> Result<Bitmap> {
         const ANNOTATIONS: c_int = 0x01;
@@ -401,7 +450,8 @@ impl Page {
         const TO_BE_CONTINUED: c_int = 1;
         const DONE: c_int = 2;
 
-        let paper = if transparent { 0 } else { 0xff };
+        let paper = if ground == Ground::White { 0xff } else { 0 };
+        let transparent = ground == Ground::Clear;
         let mut pixels = vec![paper; area.width as usize * area.height as usize * 4];
         let _drawing = self.drawing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut turn = Turn::wait();

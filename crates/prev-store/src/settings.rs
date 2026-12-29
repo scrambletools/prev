@@ -59,6 +59,8 @@ pub struct Settings {
     pub vim_mode: bool,
     /// Remember recent files and where each PDF was left.
     pub remember_files: bool,
+    /// The colors PDF pages are shown in on the screen.
+    pub page_colors: PageColors,
     /// Recognize text in scanned PDFs.
     pub recognize_text: bool,
     /// The languages it is recognized in, by Tesseract's names for them,
@@ -123,6 +125,7 @@ impl Default for Settings {
             document_font: None,
             vim_mode: false,
             remember_files: true,
+            page_colors: PageColors::Original,
             recognize_text: false,
             recognize_languages: Vec::new(),
             source_share: 0.5,
@@ -238,6 +241,17 @@ pub enum Appearance {
     #[default]
     System,
     Light,
+    Dark,
+}
+
+/// How PDF pages look on the screen: as they are, dark on warm paper, or
+/// light on a dark page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageColors {
+    #[default]
+    Original,
+    Paper,
     Dark,
 }
 

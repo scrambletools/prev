@@ -1,11 +1,13 @@
 //! Reads and writes the annotations of a page.
 
 use crate::annotation::{
-    Align, Annotation, Font, Kind, LineEnd, Removed, Rgb, StampContent, Style, TextMarkup,
+    Align, Annotation, Font, InkEntry, InkState, Kind, LineEnd, Removed, Rgb, StampContent, Style,
+    TextMarkup,
 };
 use crate::appearance::{self, dash, expanded, put_look, put_rect};
 use crate::engine::{Error, Result};
 use crate::geometry::{Point, Quad, Rect};
+use crate::ink::Eraser;
 use crate::object::{Object, PageSpace, Pdf};
 use crate::rich;
 use crate::typeset::number;
@@ -598,5 +600,119 @@ pub(crate) fn restore_annotation(pdf: &Pdf, page: &Object, removed: &Removed) {
     push(page, annot.clone());
     if let Some(popup) = annot.get("Popup").filter(|popup| popup.number().is_some()) {
         push(page, popup);
+    }
+}
+
+/// The flags of an annotation that is not to be seen on screen.
+const UNSEEN: i32 = 2 | 32;
+
+/// The drawings an eraser takes from: what a pen drew, not a signature
+/// kept as such by another program.
+fn is_drawing(annot: &Object) -> bool {
+    let flags = annot.get("F").and_then(|flags| flags.int()).unwrap_or(0);
+    let signature = string_entry(annot, "Subj")
+        .is_some_and(|subject| subject.eq_ignore_ascii_case("signature"));
+    subtype(annot) == "Ink" && flags & UNSEEN == 0 && !signature
+}
+
+pub(crate) fn erase_ink(page: &Object, eraser: &Eraser) -> InkState {
+    let space = PageSpace::of(page);
+    let erased = |annot: &Object| {
+        if !is_drawing(annot) {
+            return None;
+        }
+        let mut drawing = read_annotation(annot, space);
+        let Kind::Ink(strokes) = &drawing.kind else {
+            return None;
+        };
+        let left = eraser.apply(strokes, drawing.style.line_width)?;
+        drawing.kind = Kind::Ink(left);
+        Some(drawing)
+    };
+    if !annots(page).iter().any(|annot| erased(annot).is_some()) {
+        return InkState::default();
+    }
+    number_annots(page);
+    let list: Vec<(Object, Annotation)> = annots(page)
+        .into_iter()
+        .filter_map(|annot| erased(&annot).map(|drawing| (annot, drawing)))
+        .collect();
+    let gone = |drawing: &Annotation| drawing.kind == Kind::Ink(Vec::new());
+    // The note on a drawing goes with it.
+    let notes = list
+        .iter()
+        .filter(|(_, drawing)| gone(drawing))
+        .filter_map(|(annot, _)| annot.get("Popup")?.number());
+    let drawings = list.iter().filter_map(|(annot, _)| annot.number());
+    let before = ink_state(page, drawings.chain(notes));
+    for (annot, drawing) in list {
+        if gone(&drawing) {
+            let note = annot.get("Popup").and_then(|note| note.number());
+            for number in [annot.number(), note].into_iter().flatten() {
+                unlist(page, number);
+            }
+            continue;
+        }
+        write_geometry(&annot, space, &drawing);
+        // The drawing it had stays as it is, for putting it back.
+        annot.delete("AP");
+        if let Some(look) = appearance::look(page.pdf(), &drawing) {
+            put_look(&annot, space, look);
+        }
+    }
+    before
+}
+
+pub(crate) fn put_ink(page: &Object, state: &InkState) -> InkState {
+    let pdf = page.pdf();
+    let now = ink_state(page, state.drawings.iter().map(|entry| entry.object));
+    for entry in &state.drawings {
+        unlist(page, entry.object);
+        let annot = pdf.object(entry.object);
+        for (key, _) in annot.entries() {
+            annot.delete(key);
+        }
+        for (key, value) in pdf.parse(&entry.source).entries() {
+            annot.put(key, value);
+        }
+    }
+    // From the front, so each comes to be where it was.
+    let mut listed: Vec<_> = state
+        .drawings
+        .iter()
+        .filter_map(|entry| Some((entry.place?, entry.object)))
+        .collect();
+    listed.sort_unstable();
+    for (place, object) in listed {
+        if let Some(list) = page.get("Annots") {
+            list.insert(place, pdf.object(object));
+        }
+    }
+    now
+}
+
+fn ink_state(page: &Object, objects: impl Iterator<Item = i32>) -> InkState {
+    let list = page.get("Annots").map(|list| list.items());
+    let list = list.unwrap_or_default();
+    let place = |object| list.iter().position(|annot| annot.number() == Some(object));
+    InkState {
+        drawings: objects
+            .map(|object| InkEntry {
+                object,
+                source: page.pdf().object(object).copy().source(),
+                place: place(object),
+            })
+            .collect(),
+    }
+}
+
+/// Takes an annotation off the page's list.
+fn unlist(page: &Object, object: i32) {
+    if let Some(list) = page.get("Annots") {
+        for (index, annot) in list.items().iter().enumerate().rev() {
+            if annot.number() == Some(object) {
+                list.remove(index);
+            }
+        }
     }
 }

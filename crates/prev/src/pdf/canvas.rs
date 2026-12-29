@@ -5,7 +5,7 @@
 use iced::advanced::image::{FilterMethod, Image};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::mouse::click::{self, Click};
-use iced::advanced::renderer::{self, Quad};
+use iced::advanced::renderer::{self, Headless, Quad};
 use iced::advanced::widget::{self, Tree, Widget};
 use iced::advanced::{Clipboard, Shell};
 use iced::keyboard::{self, Modifiers};
@@ -14,6 +14,7 @@ use iced::{
     Background, Border, Color, Element, Event, Length, Rectangle, Shadow, Size, Theme, window,
 };
 
+use super::colors;
 use super::layout::{Area, visible_tiles};
 use super::markup::{self, Handle, Tool};
 use super::overlay::{self, Mapping};
@@ -100,6 +101,12 @@ fn wheel_steps(delta: &ScrollDelta) -> f32 {
 }
 
 impl<Message> PageCanvas<'_, Message> {
+    /// The radius of the eraser's circle, when it is what the pointer is.
+    fn eraser(&self) -> Option<f32> {
+        let plain = self.viewer.panning() || self.viewer.command() || self.backdrop.is_some();
+        self.viewer.eraser_radius().filter(|_| !plain)
+    }
+
     /// The cursor for markup tools, annotations and form fields.
     fn editing_interaction(&self, x: f32, y: f32) -> Option<mouse::Interaction> {
         let viewer = self.viewer;
@@ -125,6 +132,8 @@ impl<Message> PageCanvas<'_, Message> {
                     None => mouse::Interaction::Crosshair,
                 });
             }
+            // The circle drawn for it is the pointer.
+            Tool::Eraser(_) => return Some(mouse::Interaction::Hidden),
             _ => return Some(mouse::Interaction::Crosshair),
         }
         // A drag keeps its pointer, wherever it goes.
@@ -212,6 +221,16 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             if view != self.viewer.view {
                 shell.publish((self.on_message)(PdfMessage::ViewChanged(view)));
             }
+        }
+
+        // The eraser's circle goes with the pointer, and away with it.
+        if self.eraser().is_some()
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)
+            )
+        {
+            shell.request_redraw();
         }
 
         let to_document = |point: iced::Point| (point.x - bounds.x, point.y - bounds.y);
@@ -357,7 +376,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         theme: &Theme,
         _style: &renderer::Style,
         layout: Layout<'_>,
-        _cursor: Cursor,
+        cursor: Cursor,
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
@@ -398,8 +417,23 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
 
         // Previews and tiles share the linear filter: iced batches images by
         // filter method, which would otherwise reorder them.
+        //
+        // Without a graphics card, iced redraws only the parts of the window
+        // that changed, but draws a shadow whole each time, so the page under
+        // one gets darker with every move of the eraser. A thin edge stands
+        // in for the shadow there.
+        let plain_edge = renderer.name() == "tiny-skia";
         for &(page, page_rect) in &pages {
-            let shadow = if self.backdrop.is_some() {
+            if plain_edge && self.backdrop.is_none() {
+                renderer.fill_quad(
+                    Quad {
+                        bounds: page_rect.expand(1.0),
+                        ..Quad::default()
+                    },
+                    Background::Color(crate::ui::Scheme::of(theme).outline_variant),
+                );
+            }
+            let shadow = if self.backdrop.is_some() || plain_edge {
                 Shadow::default()
             } else {
                 crate::ui::elevation::shadow(&crate::ui::Scheme::of(theme), 2)
@@ -420,7 +454,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     shadow,
                     snap: false,
                 },
-                Background::Color(Color::WHITE),
+                Background::Color(colors::page(viewer.colors)),
             );
             let area = viewer.layout.page_area(page).unwrap_or_default();
             let tiles: Vec<_> = visible_tiles(&area, &view, viewer.device_scale)
@@ -650,7 +684,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             && let Some(mapping) = mapping_for(*page)
             && !lifted(*page, &annotation.id)
         {
-            overlay::paint(&mut frame, annotation, &mapping, viewer.device_scale);
+            let shown = colors::annotation(viewer.colors, annotation);
+            overlay::paint(&mut frame, &shown, &mapping, viewer.device_scale);
         }
         if let Some((page, annotation)) = viewer.selected_annotation()
             && let Some(mapping) = mapping_for(page)
@@ -674,6 +709,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 handles,
                 viewer.device_scale,
             );
+        }
+        if let Some(radius) = self.eraser()
+            && let Some(position) = cursor.position_over(*viewport)
+        {
+            let (x, y) = in_view(position, viewport);
+            overlay::eraser(&mut frame, iced::Point::new(x, y), radius);
         }
         let geometry = frame.into_geometry();
         renderer.with_layer(*viewport, |renderer| {
@@ -732,7 +773,11 @@ mod tests {
     use iced::keyboard::Modifiers;
     use iced::widget::{Id, scrollable};
     use iced::{Fill, Point, Task};
+    use prev_pdf::page_colors::PageColors;
 
+    use super::super::markup::Eraser;
+    use super::super::viewer::editing::EditMessage;
+    use super::super::viewer::test_support::line;
     use super::super::viewer::{Request, test_support};
     use super::*;
     use crate::stage::{Play, Stage, wheel};
@@ -890,5 +935,177 @@ mod tests {
         let zoom_in = stage.play.update(PdfMessage::Zoom(Zoom::In));
         stage.run(vec![zoom_in]);
         assert_eq!(stage.play.viewer.layout.zoom, most);
+    }
+
+    /// The pages at their own size, one over the other, with a line drawn
+    /// across each near the edge between them, and an eraser in hand.
+    fn drawn(dir: &tempfile::TempDir, eraser: Eraser) -> Stage<Page> {
+        let mut stage = stage(dir);
+        let viewer = &mut stage.play.viewer;
+        test_support::draw(viewer, 0, vec![line(740.0), line(700.0)]);
+        test_support::draw(viewer, 1, vec![line(40.0)]);
+        send(&mut stage, PdfMessage::Zoom(Zoom::To(1.0)));
+        let bottom = stage.play.viewer.layout.page_area(0).unwrap().bottom();
+        let dy = bottom - 200.0 - corner(&stage).1;
+        send(&mut stage, PdfMessage::ScrollBy { dx: 0.0, dy });
+        let tool = EditMessage::SetTool(Tool::Eraser(eraser));
+        send(&mut stage, PdfMessage::Editing(tool));
+        stage
+    }
+
+    fn send(stage: &mut Stage<Page>, message: PdfMessage) {
+        let task = stage.play.update(message);
+        stage.run(vec![task]);
+    }
+
+    /// Moves the pointer to a place on a page.
+    fn go(stage: &mut Stage<Page>, page: usize, x: f32, y: f32) {
+        let viewer = &stage.play.viewer;
+        let place = viewer
+            .layout
+            .to_document(page, prev_pdf::geometry::Point::new(x, y));
+        let (x, y) = place.expect("on the page");
+        stage.point_at(x - viewer.view.x, y - viewer.view.y);
+    }
+
+    #[test]
+    fn a_circle_eraser_cuts_ink_as_it_goes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = drawn(&dir, Eraser::Circle(18));
+        let ink = |stage: &Stage<Page>, page| test_support::ink(&stage.play.viewer, page);
+        let before = (ink(&stage, 0), ink(&stage, 1));
+        go(&mut stage, 0, 200.0, 760.0);
+        // Moving without the button does nothing.
+        go(&mut stage, 0, 200.0, 740.0);
+        assert_eq!(ink(&stage, 0), before.0);
+        go(&mut stage, 0, 200.0, 760.0);
+        stage.press();
+        // One long move up, over the line nearest and not the other.
+        go(&mut stage, 0, 200.0, 720.0);
+        let cut = ink(&stage, 0);
+        assert_eq!(cut[0].len(), 3, "in two while the button is held");
+        // 18 pixels across at 96 pixels an inch, and the line's own width.
+        let reach = 18.0 / 2.0 * 0.75 + 1.0;
+        assert!((cut[0][0][1].x - (200.0 - reach)).abs() < 0.01);
+        assert!((cut[0][1][0].x - (200.0 + reach)).abs() < 0.01);
+        // And over the next page, in the same swipe.
+        go(&mut stage, 1, 200.0, 60.0);
+        assert_eq!(ink(&stage, 1)[0].len(), 2);
+        stage.release();
+        let after = (ink(&stage, 0), ink(&stage, 1));
+        go(&mut stage, 1, 150.0, 20.0);
+        assert_eq!(ink(&stage, 1), after.1, "the button is up");
+        // One step of Undo takes it all back, and Redo does it again.
+        for _ in 0..2 {
+            send(&mut stage, PdfMessage::Editing(EditMessage::Undo));
+            assert_eq!((ink(&stage, 0), ink(&stage, 1)), before);
+            send(&mut stage, PdfMessage::Editing(EditMessage::Redo));
+            assert_eq!((ink(&stage, 0), ink(&stage, 1)), after);
+        }
+        // A swipe that meets no ink is no step.
+        go(&mut stage, 1, 200.0, 100.0);
+        stage.press();
+        go(&mut stage, 1, 200.0, 150.0);
+        stage.release();
+        send(&mut stage, PdfMessage::Editing(EditMessage::Undo));
+        assert_eq!((ink(&stage, 0), ink(&stage, 1)), before);
+    }
+
+    #[test]
+    fn a_stroke_eraser_takes_whole_strokes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = drawn(&dir, Eraser::Stroke);
+        go(&mut stage, 0, 200.0, 760.0);
+        stage.press();
+        go(&mut stage, 0, 200.0, 720.0);
+        stage.release();
+        assert_eq!(
+            test_support::ink(&stage.play.viewer, 0),
+            [[line(700.0)]],
+            "the stroke touched, of the two drawn together"
+        );
+        go(&mut stage, 1, 200.0, 40.0);
+        stage.press();
+        stage.release();
+        assert!(test_support::ink(&stage.play.viewer, 1).is_empty());
+    }
+
+    #[test]
+    fn undo_while_erasing_takes_the_swipe_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = drawn(&dir, Eraser::Circle(36));
+        let before = test_support::ink(&stage.play.viewer, 0);
+        go(&mut stage, 0, 200.0, 740.0);
+        stage.press();
+        go(&mut stage, 0, 250.0, 740.0);
+        assert_ne!(test_support::ink(&stage.play.viewer, 0), before);
+        assert!(stage.play.viewer.can_undo());
+        send(&mut stage, PdfMessage::Editing(EditMessage::Undo));
+        assert_eq!(test_support::ink(&stage.play.viewer, 0), before);
+        // The rest of the way erases nothing more.
+        go(&mut stage, 0, 150.0, 740.0);
+        stage.release();
+        assert_eq!(test_support::ink(&stage.play.viewer, 0), before);
+        // Before the document thread has answered at all, too.
+        let viewer = &mut stage.play.viewer;
+        let (x, y) = viewer
+            .layout
+            .to_document(0, prev_pdf::geometry::Point::new(200.0, 740.0))
+            .unwrap();
+        let tasks = vec![
+            viewer.update(PdfMessage::Press { x, y, clicks: 1 }),
+            viewer.update(PdfMessage::Release { x, y }),
+            viewer.update(PdfMessage::Editing(EditMessage::Undo)),
+        ];
+        stage.run(tasks);
+        assert_eq!(test_support::ink(&stage.play.viewer, 0), before);
+        assert_eq!(test_support::ink(&stage.play.viewer, 1).len(), 1);
+    }
+
+    #[test]
+    fn the_erasers_circle_shows_on_any_page_at_any_zoom() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = drawn(&dir, Eraser::Circle(72));
+        for zoom in [1.0, 2.5] {
+            send(&mut stage, PdfMessage::Zoom(Zoom::To(zoom)));
+            stage.point_at(300.0, 200.0);
+            let picture = stage.picture(&Theme::Light, 1.0);
+            let ring = |x: u32| {
+                let row = (x - 4..x + 4).map(|x| picture.get_pixel(x, 200).0[0]);
+                (row.clone().min().unwrap(), row.max().unwrap())
+            };
+            for x in [300 - 36, 300 + 36] {
+                let (dark, light) = ring(x);
+                assert!(dark < 100 && light > 240, "{dark} to {light} at {zoom}");
+            }
+        }
+    }
+
+    #[test]
+    fn pages_change_their_colors_and_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut stage = drawn(&dir, Eraser::Stroke);
+        send(
+            &mut stage,
+            PdfMessage::Editing(EditMessage::SetTool(Tool::Select)),
+        );
+        let picture = |stage: &mut Stage<Page>| stage.picture(&Theme::Light, 1.0);
+        let own = picture(&mut stage);
+        let show = |stage: &mut Stage<Page>, colors| {
+            let task = stage.play.viewer.show_in(colors);
+            stage.run(vec![task]);
+        };
+        show(&mut stage, PageColors::Dark);
+        let dark = picture(&mut stage);
+        let mut pages = 0;
+        for (own, dark) in own.pixels().zip(dark.pixels()) {
+            if own.0 == [255; 4] {
+                pages += 1;
+                assert!(dark.0[0] < 48, "{dark:?}");
+            }
+        }
+        assert!(pages > 10_000, "{pages}");
+        show(&mut stage, PageColors::Original);
+        assert_eq!(picture(&mut stage), own);
     }
 }

@@ -46,6 +46,9 @@ For a walkthrough of every feature with more screenshots, see
   and forgets them.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
+- **Page colors:** read every PDF as it is, on warm paper or light on a
+  dark page, with pictures and highlights in their own colors. The file,
+  prints and exports stay as they are.
 - **Text in scans:** with "Recognize text in scans" on in Settings, pages
   that are pictures of paper can be searched, selected, copied and
   highlighted too, in over 100 languages. prev reads them on your
@@ -56,6 +59,8 @@ For a walkthrough of every feature with more screenshots, see
   - Sketch (strokes become rectangles, ovals and lines when they look like
     one), draw, and shapes: rectangle, rounded rectangle, oval, line,
     arrow, star, polygon, speech bubble, loupe and mask.
+  - Erase what is drawn, with a circle in four sizes or a whole stroke at
+    a time.
   - Text boxes and notes, with fonts, sizes, colors and alignment; in a
     text box, selected text can be bold, italic or a color of its own,
     saved as PDF rich text that other readers show.
@@ -145,8 +150,9 @@ For a walkthrough of every feature with more screenshots, see
     photo before the edit.
   - Inspector with the file's details, camera details, Remove Location
     Info, keywords and description.
-  - Markup with the PDF tools (draw, shapes, text, notes, signatures),
-    kept while the window is open and drawn into the image on export;
+  - Markup with the PDF tools (draw, erase, shapes, text, notes,
+    signatures), kept while the window is open and drawn into the image on
+    export;
     closing asks first if markup hasn't been exported.
   - Export to PNG, JPEG, WebP, TIFF, BMP, TGA, QOI, PPM or OpenEXR.
 - **SVG** drawings, sharp at any zoom; export them as PNG, JPEG and the

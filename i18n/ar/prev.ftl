@@ -50,6 +50,13 @@ markup-tool-select = تحديد
 markup-tool-area = تحديد مستطيل
 markup-tool-sketch = تخطيط
 markup-tool-draw = رسم
+markup-tool-eraser = ممحاة
+markup-eraser-circle = ممحاة دائرية
+markup-eraser-small = صغيرة
+markup-eraser-medium = متوسطة
+markup-eraser-large = كبيرة
+markup-eraser-extra-large = كبيرة جدًا
+markup-eraser-stroke = ممحاة الخطوط
 markup-tool-shapes = الأشكال
 markup-tool-text-box = مربع نص
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -245,6 +252,10 @@ pdf-rotate-left = تدوير إلى اليسار
 pdf-rotate-right = تدوير إلى اليمين
 pdf-inspector = المراقب
 pdf-markup = التوصيف
+pdf-page-colors = ألوان الصفحة
+pdf-page-colors-original = الأصلية
+pdf-page-colors-paper = ورقي
+pdf-page-colors-dark = داكن
 # Tooltip of the button that opens the export dialog.
 pdf-export = تصدير
 pdf-settings = الإعدادات

@@ -353,6 +353,44 @@ pub struct Removed {
     pub(crate) object: i32,
 }
 
+/// Drawings of a page as they were, or are to be again, after an eraser
+/// or its undoing changed them. Other annotations are not in it, so it can
+/// be put back whatever happened to them since.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct InkState {
+    /// Each drawing's object, with its entries as PDF syntax and its place
+    /// in the page's list, if it is on it.
+    pub(crate) drawings: Vec<InkEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InkEntry {
+    pub object: i32,
+    pub source: String,
+    pub place: Option<usize>,
+}
+
+impl InkState {
+    /// Whether no drawing changed.
+    pub fn is_empty(&self) -> bool {
+        self.drawings.is_empty()
+    }
+
+    /// Adds what `later`, taken after more was erased, has of drawings
+    /// that this has not.
+    pub fn extend(&mut self, later: InkState) {
+        for entry in later.drawings {
+            if !self
+                .drawings
+                .iter()
+                .any(|known| known.object == entry.object)
+            {
+                self.drawings.push(entry);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum FieldKind {
     Text {

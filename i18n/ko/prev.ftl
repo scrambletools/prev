@@ -59,6 +59,13 @@ markup-tool-select = 선택
 markup-tool-area = 사각형 선택
 markup-tool-sketch = 스케치
 markup-tool-draw = 그리기
+markup-tool-eraser = 지우개
+markup-eraser-circle = 원형 지우개
+markup-eraser-small = 작게
+markup-eraser-medium = 보통
+markup-eraser-large = 크게
+markup-eraser-extra-large = 아주 크게
+markup-eraser-stroke = 획 지우개
 markup-tool-shapes = 모양
 markup-tool-text-box = 텍스트 상자
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -247,6 +254,10 @@ pdf-rotate-left = 왼쪽으로 회전
 pdf-rotate-right = 오른쪽으로 회전
 pdf-inspector = 속성
 pdf-markup = 마크업
+pdf-page-colors = 페이지 색상
+pdf-page-colors-original = 원본
+pdf-page-colors-paper = 종이
+pdf-page-colors-dark = 어둡게
 # Tooltip of the button that opens the export dialog.
 pdf-export = 내보내기
 pdf-settings = 설정

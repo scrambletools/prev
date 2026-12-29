@@ -58,6 +58,13 @@ markup-tool-select = चुनें
 markup-tool-area = आयताकार चयन
 markup-tool-sketch = स्केच
 markup-tool-draw = ड्रॉ करें
+markup-tool-eraser = इरेज़र
+markup-eraser-circle = गोल इरेज़र
+markup-eraser-small = छोटा
+markup-eraser-medium = मध्यम
+markup-eraser-large = बड़ा
+markup-eraser-extra-large = बहुत बड़ा
+markup-eraser-stroke = स्ट्रोक इरेज़र
 markup-tool-shapes = आकृतियाँ
 markup-tool-text-box = टेक्स्ट बॉक्स
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -249,6 +256,10 @@ pdf-rotate-left = बाएँ घुमाएँ
 pdf-rotate-right = दाएँ घुमाएँ
 pdf-inspector = इंस्पेक्टर
 pdf-markup = मार्कअप
+pdf-page-colors = पेज के रंग
+pdf-page-colors-original = मूल
+pdf-page-colors-paper = काग़ज़
+pdf-page-colors-dark = गहरा
 # Tooltip of the button that opens the export dialog.
 pdf-export = एक्सपोर्ट करें
 pdf-settings = सेटिंग्स

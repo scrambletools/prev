@@ -50,6 +50,13 @@ markup-tool-select = انتخاب
 markup-tool-area = انتخاب مستطیلی
 markup-tool-sketch = طراحی آزاد
 markup-tool-draw = ترسیم
+markup-tool-eraser = پاک‌کن
+markup-eraser-circle = پاک‌کن دایره‌ای
+markup-eraser-small = کوچک
+markup-eraser-medium = متوسط
+markup-eraser-large = بزرگ
+markup-eraser-extra-large = خیلی بزرگ
+markup-eraser-stroke = پاک‌کن خط‌ها
 markup-tool-shapes = شکل‌ها
 markup-tool-text-box = کادر متن
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -241,6 +248,10 @@ pdf-rotate-left = چرخش به چپ
 pdf-rotate-right = چرخش به راست
 pdf-inspector = بازرس
 pdf-markup = حاشیه‌نویسی
+pdf-page-colors = رنگ‌های صفحه
+pdf-page-colors-original = اصلی
+pdf-page-colors-paper = کاغذی
+pdf-page-colors-dark = تیره
 # Tooltip of the button that opens the export dialog.
 pdf-export = صادر کردن
 pdf-settings = تنظیمات

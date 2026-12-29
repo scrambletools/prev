@@ -50,6 +50,13 @@ markup-tool-select = Sélectionner
 markup-tool-area = Sélection rectangulaire
 markup-tool-sketch = Esquisser
 markup-tool-draw = Dessiner
+markup-tool-eraser = Gomme
+markup-eraser-circle = Gomme ronde
+markup-eraser-small = Petite
+markup-eraser-medium = Moyenne
+markup-eraser-large = Grande
+markup-eraser-extra-large = Très grande
+markup-eraser-stroke = Gomme à traits
 markup-tool-shapes = Formes
 markup-tool-text-box = Zone de texte
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -241,6 +248,10 @@ pdf-rotate-left = Faire pivoter vers la gauche
 pdf-rotate-right = Faire pivoter vers la droite
 pdf-inspector = Inspecteur
 pdf-markup = Annotation
+pdf-page-colors = Couleurs de la page
+pdf-page-colors-original = D’origine
+pdf-page-colors-paper = Papier
+pdf-page-colors-dark = Sombre
 # Tooltip of the button that opens the export dialog.
 pdf-export = Exporter
 pdf-settings = Réglages

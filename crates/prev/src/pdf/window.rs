@@ -17,10 +17,12 @@ use prev_pdf::engine::{Engine, LinkTarget, OutlineItem};
 use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 use prev_store::bookmarks::{self, Bookmark, BookmarkStore};
+use prev_store::settings;
 use prev_store::versions::{Version, VersionStore};
 
 use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
+use super::colors;
 use super::layout::{Fit, ViewMode};
 use super::viewer::editing::EditMessage;
 use super::viewer::{PdfMessage, PdfViewer, Request, Way, Zoom};
@@ -174,6 +176,8 @@ pub enum Message {
     ApplyRedactions,
     /// Turns floating, auto-hiding toolbars on or off; the app handles it.
     ToggleFloatingBars,
+    /// The colors chosen to show every PDF's pages in.
+    PageColors(settings::PageColors),
     /// Opens the settings window; the app handles it.
     OpenSettings,
     /// The toolbar's open button; the app shows the file dialog.
@@ -565,10 +569,7 @@ impl PdfWindow {
     /// Whether an edit can be undone, and redone.
     pub fn can_undo(&self) -> (bool, bool) {
         match &self.state {
-            State::Ready(viewer) => (
-                viewer.edit.history.can_undo(),
-                viewer.edit.history.can_redo(),
-            ),
+            State::Ready(viewer) => (viewer.can_undo(), viewer.edit.history.can_redo()),
             _ => (false, false),
         }
     }
@@ -1109,6 +1110,7 @@ impl PdfWindow {
                 self.annotation_rendered(result, gap, page, id, moving)
             }
             Message::ToggleFloatingBars
+            | Message::PageColors(_)
             | Message::OpenSettings
             | Message::Open
             | Message::ToggleFullscreen
@@ -1154,6 +1156,10 @@ impl PdfWindow {
         {
             viewer.open_at(place);
         }
+        // An image being marked up keeps its colors.
+        if !self.image_mode {
+            viewer.colors = colors::chosen();
+        }
         self.state = State::Ready(Box::new(viewer));
         let outline = Task::perform(outline, |result| {
             Message::OutlineLoaded(flatten(result).unwrap_or_default())
@@ -1188,6 +1194,18 @@ impl PdfWindow {
             image,
             self.recognize_text(),
         ])
+    }
+
+    /// Takes up the colors pages are shown in now.
+    pub fn show_colors(&mut self) -> Task<Message> {
+        match &mut self.state {
+            State::Ready(viewer) if !self.image_mode => {
+                let shown = viewer.show_in(colors::chosen()).map(Message::Viewer);
+                let (offset, height) = self.thumbnails_view;
+                Task::batch([shown, self.thumbnails_for(offset, height)])
+            }
+            _ => Task::none(),
+        }
     }
 
     /// Takes up what scans are read in now. Images being marked up are not
@@ -1290,7 +1308,7 @@ impl PdfWindow {
             Action::SearchResults => self.update(Message::ShowSidebar(Some(Sidebar::Search))),
             Action::NotesSidebar => self.update(Message::ShowSidebar(Some(Sidebar::Notes))),
             Action::ShowMarkup => self.update(Message::ToggleMarkupBar),
-            Action::Undo if viewer.edit.history.can_undo() && viewer.edit.text.is_none() => {
+            Action::Undo if viewer.can_undo() && viewer.edit.text.is_none() => {
                 self.update(Message::Edit(EditMessage::Undo))
             }
             Action::Redo if viewer.edit.history.can_redo() && viewer.edit.text.is_none() => {
@@ -1683,6 +1701,28 @@ impl PdfWindow {
         iced::widget::stack![scroll, editors].into()
     }
 
+    /// The button for the colors pages are shown in, and its menu.
+    fn colors_menu<'a>(&self, viewer: &PdfViewer) -> Element<'a, Message> {
+        use crate::ui::dropdown::Entry;
+        use settings::PageColors as Choice;
+        let entry = |label: String, choice: Choice| {
+            Entry::item(label, Message::PageColors(choice))
+                .checked(viewer.colors == colors::of(choice))
+        };
+        crate::icons::menu(
+            crate::icons::Icon::Contrast,
+            crate::fl!("pdf-page-colors"),
+            viewer.colors != colors::of(Choice::Original),
+            self.menu == Some(Menu::Colors),
+            |open| Message::Menu(open.then_some(Menu::Colors)),
+            vec![
+                entry(crate::fl!("pdf-page-colors-original"), Choice::Original),
+                entry(crate::fl!("pdf-page-colors-paper"), Choice::Paper),
+                entry(crate::fl!("pdf-page-colors-dark"), Choice::Dark),
+            ],
+        )
+    }
+
     /// The toolbar, with groups that do not fit the window's width in a
     /// "More" menu at its end.
     fn toolbar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
@@ -1870,7 +1910,7 @@ impl PdfWindow {
                 component::tool(
                     Icon::Undo,
                     crate::fl!("pdf-undo"),
-                    history.can_undo().then(|| Message::Edit(EditMessage::Undo)),
+                    viewer.can_undo().then(|| Message::Edit(EditMessage::Undo)),
                 ),
                 component::tool(
                     Icon::Redo,
@@ -1893,8 +1933,9 @@ impl PdfWindow {
                         Some(Message::PageAction(PageAction::RotateRight)),
                     ),
                     self.pages_menu(viewer),
+                    self.colors_menu(viewer),
                 ]),
-                TOOL_WIDTH * 3.0 + 8.0,
+                TOOL_WIDTH * 4.0 + 12.0,
                 Some(2),
             ),
             (
@@ -2322,6 +2363,7 @@ fn thumbnail<'a>(
     dragged: bool,
 ) -> Element<'a, Message> {
     let height = thumbnail_height(&size, width);
+    let paper = colors::page(viewer.colors);
     let picture: Element<'a, Message> = match viewer.previews.get(&page) {
         Some(handle) => image(handle.clone())
             .width(width)
@@ -2332,8 +2374,8 @@ fn thumbnail<'a>(
         None => container(space::horizontal())
             .width(width)
             .height(height)
-            .style(|_| container::Style {
-                background: Some(Color::WHITE.into()),
+            .style(move |_| container::Style {
+                background: Some(paper.into()),
                 border: iced::border::rounded(style::THUMBNAIL_RADIUS),
                 ..container::Style::default()
             })

@@ -12,12 +12,14 @@ use std::time::Duration;
 
 use futures_channel::{mpsc as stream, oneshot};
 
-use crate::annotation::{Annotation, Field, Removed, StampContent};
+use crate::annotation::{Annotation, Field, InkState, Removed, StampContent};
 use crate::engine::{
     Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, Metadata, OutlineItem,
     PageDisplay, RemovedPage, Result,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
+use crate::ink::Eraser;
+use crate::page_colors::PageColors;
 use crate::recognize::Scan;
 use crate::text::{Snippet, TextLayout};
 
@@ -159,7 +161,22 @@ impl RenderPool {
         priority: u32,
         ticket: Ticket,
     ) -> oneshot::Receiver<Result<Bitmap>> {
-        self.submit(priority, ticket, move || display.render(scale, area))
+        self.render_in(PageColors::Original, display, scale, area, priority, ticket)
+    }
+
+    /// The same in `colors`, for the screen.
+    pub fn render_in(
+        &self,
+        colors: PageColors,
+        display: Arc<dyn PageDisplay>,
+        scale: f32,
+        area: PixelRect,
+        priority: u32,
+        ticket: Ticket,
+    ) -> oneshot::Receiver<Result<Bitmap>> {
+        self.submit(priority, ticket, move || {
+            display.render_in(colors, scale, area)
+        })
     }
 
     pub fn text(
@@ -211,7 +228,14 @@ pub enum Edit {
     Update(Annotation, Option<StampContent>),
     Remove(String),
     Restore(Removed),
-    SetField { id: i32, value: String },
+    SetField {
+        id: i32,
+        value: String,
+    },
+    /// Erases drawings as part of the swipe with this number.
+    Erase(u64, Eraser),
+    /// Puts back what a swipe erased from the page, or erases it again.
+    TurnBackErasing(u64),
 }
 
 /// A page after an edit: everything the UI shows of it, rebuilt.
@@ -223,6 +247,8 @@ pub struct Edited {
     pub fields: Vec<Field>,
     /// Set when the edit removed an annotation, to undo it with.
     pub removed: Option<Removed>,
+    /// Whether the edit changed anything; an eraser may miss.
+    pub changed: bool,
 }
 
 impl std::fmt::Debug for Edited {
@@ -538,6 +564,9 @@ struct DocumentThread {
     displays: HashMap<usize, Arc<dyn PageDisplay>>,
     recent: VecDeque<usize>,
     search: Option<ActiveSearch>,
+    /// What each swipe of an eraser changed on a page, as it was before
+    /// or, once undone, as it was after.
+    erased: HashMap<(u64, usize), InkState>,
 }
 
 impl DocumentThread {
@@ -550,6 +579,7 @@ impl DocumentThread {
             displays: HashMap::new(),
             recent: VecDeque::new(),
             search: None,
+            erased: HashMap::new(),
         }
     }
 
@@ -593,6 +623,7 @@ impl DocumentThread {
 
     fn edit(&mut self, page: usize, edit: Edit) -> Result<Edited> {
         let mut removed = None;
+        let mut changed = true;
         match &edit {
             Edit::Add(annotation, content) => {
                 self.document
@@ -605,10 +636,27 @@ impl DocumentThread {
             Edit::Remove(id) => removed = Some(self.document.remove_annotation(page, id)?),
             Edit::Restore(removed) => self.document.restore_annotation(page, removed)?,
             Edit::SetField { id, value } => self.document.set_field(page, *id, value)?,
+            Edit::Erase(swipe, eraser) => {
+                let before = self.document.erase_ink(page, eraser)?;
+                changed = !before.is_empty();
+                if changed {
+                    self.erased
+                        .entry((*swipe, page))
+                        .or_default()
+                        .extend(before);
+                }
+            }
+            Edit::TurnBackErasing(swipe) => {
+                if let Some(state) = self.erased.get_mut(&(*swipe, page)) {
+                    *state = self.document.put_ink(page, state)?;
+                }
+            }
         }
-        // The cached display shows the page as it was.
-        self.displays.remove(&page);
-        self.recent.retain(|recent| *recent != page);
+        if changed {
+            // The cached display shows the page as it was.
+            self.displays.remove(&page);
+            self.recent.retain(|recent| *recent != page);
+        }
         let display = self.display(page)?;
         let PageMarkup {
             annotations,
@@ -620,6 +668,7 @@ impl DocumentThread {
             annotations,
             fields,
             removed,
+            changed,
         })
     }
 
@@ -667,6 +716,7 @@ impl DocumentThread {
         }
         restore().map_err(Error::Write)?;
         self.document = self.open_unlocked(&self.path)?;
+        self.erased.clear();
         self.forget_pages();
         self.info()
     }
@@ -744,7 +794,11 @@ impl DocumentThread {
                 }
                 PageOutcome::Cropped(before)
             }
-            PageEdit::ApplyRedactions => PageOutcome::Redacted(self.document.apply_redactions()?),
+            PageEdit::ApplyRedactions => {
+                // It cannot be undone, nor can anything before it.
+                self.erased.clear();
+                PageOutcome::Redacted(self.document.apply_redactions()?)
+            }
         };
         Ok(Restructured {
             info: self.info()?,

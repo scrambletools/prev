@@ -12,6 +12,7 @@ pub mod drag;
 pub mod filetype;
 pub mod grab;
 pub mod i18n;
+pub mod icons;
 pub mod image;
 pub mod info;
 pub mod input;

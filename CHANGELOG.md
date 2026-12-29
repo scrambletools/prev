@@ -11,6 +11,14 @@ All notable changes to prev. Versions follow
 - File > Open Recent on macOS lists the files opened last, as does the menu
   of prev's Dock icon, even when prev isn't running. Clear Menu empties
   both and the start window's list.
+- Two erasers for what is drawn by hand on a PDF or an image. The circle
+  eraser, in four sizes, takes away the ink it goes over; the stroke eraser
+  takes each whole stroke it touches. Shapes, text and signatures stay, and
+  one swipe is one step to undo.
+- Page colors, in a PDF's toolbar, show every PDF as it is, on warm paper,
+  or light on a dark page. Pictures, highlights and boxes in a strong color
+  keep their own colors. Only the screen changes, never the file, a print
+  or an export.
 
 ### Changed
 
@@ -31,8 +39,6 @@ All notable changes to prev. Versions follow
 
 ### Removed
 
-- Work by AOE-234 in 2.6.0, which stays under that version's license: the
-  two erasers and page colors.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed

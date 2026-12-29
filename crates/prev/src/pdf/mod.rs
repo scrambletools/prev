@@ -2,6 +2,7 @@
 
 pub mod bench;
 pub mod canvas;
+pub mod colors;
 pub mod drag_select;
 pub mod export;
 pub mod history;

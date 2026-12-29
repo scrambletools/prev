@@ -1,7 +1,7 @@
 //! Draws annotations being made or moved, and the selection handles, on
 //! top of the rendered page. The page itself shows saved annotations.
 
-use iced::widget::canvas::{Frame, LineCap, LineDash, LineJoin, Path, Stroke};
+use iced::widget::canvas::{Fill, Frame, LineCap, LineDash, LineJoin, Path, Stroke, fill};
 use iced::{Color, Size};
 use prev_pdf::annotation::{Annotation, Kind, LineEnd, REDACTION_SHADE, Rgb, TextMarkup};
 use prev_pdf::geometry::{Point, Rect};
@@ -29,6 +29,25 @@ impl Mapping {
             self.point(Point::new(rect.x0, rect.y0)),
             Size::new(rect.width() * self.scale, rect.height() * self.scale),
         )
+    }
+}
+
+/// The circle an eraser reaches: a dark line in a light one, so it shows
+/// on any page. The rings are filled, not stroked: without a graphics card,
+/// iced leaves the outer half of a moved stroke behind.
+pub fn eraser(frame: &mut Frame, center: iced::Point, radius: f32) {
+    for (color, width) in [(Color::WHITE, 4.0), (Color::BLACK, 1.5)] {
+        let ring = Path::new(|builder| {
+            builder.circle(center, radius + width / 2.0);
+            builder.circle(center, (radius - width / 2.0).max(0.0));
+        });
+        frame.fill(
+            &ring,
+            Fill {
+                style: color.into(),
+                rule: fill::Rule::EvenOdd,
+            },
+        );
     }
 }
 

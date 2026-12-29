@@ -128,6 +128,8 @@ impl PageChange {
 pub enum Step {
     Annotation(usize, Box<Edit>),
     Pages(PageEdit),
+    /// Turns back what an eraser's swipe, by number, did to these pages.
+    Erasing(Vec<usize>, u64),
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +160,11 @@ pub enum Change {
         after: String,
     },
     Pages(PageChange),
+    /// What one swipe of an eraser took, which the document thread keeps.
+    Erased {
+        pages: Vec<usize>,
+        swipe: u64,
+    },
 }
 
 impl Change {
@@ -165,6 +172,7 @@ impl Change {
     pub fn forward_step(&self) -> Step {
         match self {
             Change::Pages(change) => Step::Pages(change.forward()),
+            Change::Erased { pages, swipe } => Step::Erasing(pages.clone(), *swipe),
             Change::Added { page, .. }
             | Change::Removed { page, .. }
             | Change::Updated { page, .. }
@@ -175,6 +183,7 @@ impl Change {
     pub fn backward_step(&self) -> Option<Step> {
         match self {
             Change::Pages(change) => change.backward().map(Step::Pages),
+            Change::Erased { pages, swipe } => Some(Step::Erasing(pages.clone(), *swipe)),
             Change::Added { page, .. }
             | Change::Removed { page, .. }
             | Change::Updated { page, .. }
@@ -206,7 +215,9 @@ impl Change {
                 id: *id,
                 value: after.clone(),
             },
-            Change::Pages(_) => unreachable!("page changes have page edits"),
+            Change::Pages(_) | Change::Erased { .. } => {
+                unreachable!("these have steps of their own")
+            }
         }
     }
 
@@ -229,7 +240,9 @@ impl Change {
                 id: *id,
                 value: before.clone(),
             },
-            Change::Pages(_) => unreachable!("page changes have page edits"),
+            Change::Pages(_) | Change::Erased { .. } => {
+                unreachable!("these have steps of their own")
+            }
         }
     }
 
@@ -239,7 +252,10 @@ impl Change {
             Change::Added { removed, .. } | Change::Removed { removed, .. } => {
                 *removed = Some(token)
             }
-            Change::Updated { .. } | Change::Field { .. } | Change::Pages(_) => {}
+            Change::Updated { .. }
+            | Change::Field { .. }
+            | Change::Pages(_)
+            | Change::Erased { .. } => {}
         }
     }
 }
@@ -264,6 +280,33 @@ impl History {
         self.done.push((entry, change));
         self.undone.clear();
         entry
+    }
+
+    /// An eraser's swipe changed `page`: one step, whatever pages it goes
+    /// over.
+    pub fn erased(&mut self, number: u64, on: usize) {
+        for (_, change) in &mut self.done {
+            if let Change::Erased { pages, swipe } = change
+                && *swipe == number
+            {
+                if !pages.contains(&on) {
+                    pages.push(on);
+                }
+                return;
+            }
+        }
+        self.record(Change::Erased {
+            pages: vec![on],
+            swipe: number,
+        });
+    }
+
+    /// Undoes a swipe just made, if it changed anything.
+    pub fn undo_erasing(&mut self, number: u64) -> Option<(Step, Entry)> {
+        match self.done.last()? {
+            (_, Change::Erased { swipe, .. }) if *swipe == number => self.undo(),
+            _ => None,
+        }
     }
 
     pub fn can_undo(&self) -> bool {

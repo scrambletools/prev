@@ -50,6 +50,13 @@ markup-tool-select = 選択
 markup-tool-area = 長方形で選択
 markup-tool-sketch = スケッチ
 markup-tool-draw = 描画
+markup-tool-eraser = 消しゴム
+markup-eraser-circle = 円形消しゴム
+markup-eraser-small = 小
+markup-eraser-medium = 中
+markup-eraser-large = 大
+markup-eraser-extra-large = 特大
+markup-eraser-stroke = ストローク消しゴム
 markup-tool-shapes = 図形
 markup-tool-text-box = テキストボックス
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -238,6 +245,10 @@ pdf-rotate-left = 左に回転
 pdf-rotate-right = 右に回転
 pdf-inspector = インスペクタ
 pdf-markup = マークアップ
+pdf-page-colors = ページの色
+pdf-page-colors-original = 元の色
+pdf-page-colors-paper = 紙
+pdf-page-colors-dark = ダーク
 # Tooltip of the button that opens the export dialog.
 pdf-export = 書き出す
 pdf-settings = 設定

@@ -50,6 +50,13 @@ markup-tool-select = 選取
 markup-tool-area = 矩形選取
 markup-tool-sketch = 素描
 markup-tool-draw = 繪圖
+markup-tool-eraser = 橡皮擦
+markup-eraser-circle = 圓形橡皮擦
+markup-eraser-small = 小
+markup-eraser-medium = 中
+markup-eraser-large = 大
+markup-eraser-extra-large = 特大
+markup-eraser-stroke = 筆畫橡皮擦
 markup-tool-shapes = 形狀
 markup-tool-text-box = 文字框
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -238,6 +245,10 @@ pdf-rotate-left = 向左旋轉
 pdf-rotate-right = 向右旋轉
 pdf-inspector = 檢閱器
 pdf-markup = 標示
+pdf-page-colors = 頁面顏色
+pdf-page-colors-original = 原始
+pdf-page-colors-paper = 紙張
+pdf-page-colors-dark = 深色
 # Tooltip of the button that opens the export dialog.
 pdf-export = 輸出
 pdf-settings = 設定

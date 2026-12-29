@@ -4,8 +4,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::annotation::{Annotation, Field, Removed, StampContent};
+use crate::annotation::{Annotation, Field, InkState, Removed, StampContent};
 use crate::geometry::{PixelRect, Point, Quad, Rect, Size};
+use crate::ink::Eraser;
+use crate::page_colors::PageColors;
 use crate::recognize::{Recognized, Scan};
 use crate::text::TextLayout;
 
@@ -118,6 +120,13 @@ pub trait Document {
     fn remove_annotation(&mut self, page: usize, id: &str) -> Result<Removed>;
     /// Puts a removed annotation back, exactly as it was.
     fn restore_annotation(&mut self, page: usize, removed: &Removed) -> Result<()>;
+    /// Takes away what `eraser` goes over of the page's drawings, and
+    /// those with nothing left. Returns the drawings it changed as they
+    /// were.
+    fn erase_ink(&mut self, page: usize, eraser: &Eraser) -> Result<InkState>;
+    /// Makes the drawings in `state` what they are there. Returns them as
+    /// they were, to undo that in turn.
+    fn put_ink(&mut self, page: usize, state: &InkState) -> Result<InkState>;
     fn fields(&self, page: usize) -> Result<Vec<Field>>;
     fn set_field(&mut self, page: usize, id: i32, value: &str) -> Result<()>;
     fn has_changes(&self) -> bool;
@@ -256,6 +265,12 @@ pub trait PageDisplay: Send + Sync {
     fn size(&self) -> Size;
     /// Renders `area` of the page at `scale` device pixels per point.
     fn render(&self, scale: f32, area: PixelRect) -> Result<Bitmap>;
+    /// The same in `colors`, for the screen.
+    fn render_in(&self, colors: PageColors, scale: f32, area: PixelRect) -> Result<Bitmap> {
+        let mut bitmap = self.render(scale, area)?;
+        colors.apply(&mut bitmap, None);
+        Ok(bitmap)
+    }
     /// The page's text, and what was recognized in it if it is a scan.
     fn text(&self) -> Result<TextLayout>;
     /// Every match of `needle` in that text, ignoring case, in reading

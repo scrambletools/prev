@@ -1,7 +1,7 @@
 //! A window without a screen, for tests that point, press and scroll as a
 //! person would.
 
-use iced::advanced::renderer::Headless;
+use iced::advanced::renderer::{Headless, Style};
 use iced::advanced::widget::operation::Outcome;
 use iced::futures::{StreamExt, executor::block_on, stream};
 use iced::mouse::{self, Button, Cursor, ScrollDelta};
@@ -154,5 +154,33 @@ impl<P: Play> Stage<P> {
                 _ => {}
             }
         }
+    }
+
+    /// The window as it looks, in RGBA at `scale` pixels a point.
+    pub fn picture(&mut self, theme: &iced::Theme, scale: f32) -> image::RgbaImage {
+        let size = Size::new(
+            (self.size.width * scale) as u32,
+            (self.size.height * scale) as u32,
+        );
+        let mut interface = UserInterface::build(
+            self.play.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let style = Style {
+            text_color: iced::Color::BLACK,
+        };
+        interface.draw(
+            &mut self.renderer,
+            theme,
+            &style,
+            Cursor::Available(self.pointer),
+        );
+        self.cache = interface.into_cache();
+        let pixels = self
+            .renderer
+            .screenshot(size, scale, iced::Color::from_rgb8(120, 120, 120));
+        image::RgbaImage::from_raw(size.width, size.height, pixels).expect("its size")
     }
 }

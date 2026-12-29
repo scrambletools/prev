@@ -9,6 +9,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use prev_pdf::engine::{Bitmap, Link, LinkTarget, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
+use prev_pdf::page_colors::PageColors;
 use prev_pdf::text::{Selection, Snippet, TextLayout};
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ticket};
 
@@ -19,6 +20,7 @@ pub use pages::Pick;
 use prev_pdf::worker::{Edited, PageMarkup, PageMatches, Restructured};
 
 pub mod editing;
+mod erasing;
 pub mod pages;
 mod reading;
 pub mod recognizing;
@@ -108,7 +110,7 @@ pub enum PdfMessage {
     ViewChanged(Area),
     DeviceScale(f32),
     DisplayReady(usize, Option<SharedDisplay>),
-    PreviewReady(usize, Option<Handle>),
+    PreviewReady(usize, PageColors, Option<Handle>),
     TileReady(TileKey, Option<(Handle, usize)>),
     TextReady(usize, Option<Arc<TextLayout>>),
     LinksReady(usize, Vec<Link>),
@@ -267,6 +269,8 @@ impl SearchState {
 pub struct PdfViewer {
     pub handle: DocumentHandle,
     pub info: DocumentInfo,
+    /// What the pages are shown in.
+    pub colors: PageColors,
     pool: Arc<RenderPool>,
     pub mode: ViewMode,
     pub fit: Fit,
@@ -358,6 +362,7 @@ impl PdfViewer {
         Self {
             handle,
             info,
+            colors: PageColors::Original,
             pool,
             mode: ViewMode::Continuous,
             fit,
@@ -614,7 +619,9 @@ impl PdfViewer {
                 };
                 Task::batch([copy_text, thumbnail, self.schedule()])
             }
-            PdfMessage::PreviewReady(page, handle) => {
+            // One in colors the pages no longer have.
+            PdfMessage::PreviewReady(_, colors, _) if colors != self.colors => Task::none(),
+            PdfMessage::PreviewReady(page, _, handle) => {
                 if let Some(handle) = handle {
                     self.previews.insert(page, handle);
                 } else {
@@ -645,7 +652,7 @@ impl PdfViewer {
                     self.evict_tiles();
                 }
                 self.settle_lift();
-                Task::none()
+                self.erase_more()
             }
             PdfMessage::TextReady(page, text) => {
                 match text {
@@ -725,7 +732,11 @@ impl PdfViewer {
             PdfMessage::Drag { x, y } => {
                 self.drag(x, y);
                 self.edge = self.edge_scrolls().then_some((x, y));
-                Task::batch([self.request_draft(), self.start_edge_scroll()])
+                Task::batch([
+                    self.erase_to(x, y),
+                    self.request_draft(),
+                    self.start_edge_scroll(),
+                ])
             }
             PdfMessage::EdgeScroll => {
                 self.edge_ticking = false;
@@ -733,7 +744,8 @@ impl PdfViewer {
             }
             PdfMessage::Release { x, y } => {
                 self.edge = None;
-                self.release(x, y)
+                let erased = self.stop_erasing();
+                Task::batch([erased, self.release(x, y)])
             }
             PdfMessage::Shift(shift) => {
                 self.shift = shift;
@@ -1061,9 +1073,14 @@ impl PdfViewer {
                 let ticket = Ticket::new();
                 self.tiles_in_flight
                     .insert(key, (ticket.clone(), Instant::now()));
-                let receiver =
-                    self.pool
-                        .render(Arc::clone(&display), scale, tile, 16 + order as u32, ticket);
+                let receiver = self.pool.render_in(
+                    self.colors,
+                    Arc::clone(&display),
+                    scale,
+                    tile,
+                    16 + order as u32,
+                    ticket,
+                );
                 tasks.push(self.current(receiver, move |result| {
                     PdfMessage::TileReady(key, result.ok().and_then(Result::ok).map(to_handle))
                 }));
@@ -1077,6 +1094,33 @@ impl PdfViewer {
             keep
         });
         tasks.push(self.recognize_next());
+        Task::batch(tasks)
+    }
+
+    /// Shows the pages in `colors` from now on. What the view shows stays
+    /// until its new pictures arrive; thumbnails are the caller's to ask
+    /// for again.
+    pub fn show_in(&mut self, colors: PageColors) -> Task<PdfMessage> {
+        if self.colors == colors {
+            return Task::none();
+        }
+        self.colors = colors;
+        let visible: HashSet<usize> = self.layout.visible_pages(&self.view).into_iter().collect();
+        for (_, (ticket, _)) in self.tiles_in_flight.drain() {
+            ticket.cancel();
+        }
+        self.tiles.retain(|key, _| visible.contains(&key.page));
+        self.tile_bytes = self.tiles.values().map(|(_, bytes, _)| bytes).sum();
+        self.previews.retain(|page, _| visible.contains(page));
+        self.previews_requested.clear();
+        let mut tasks = Vec::new();
+        for page in visible {
+            *self.generations.entry(page).or_insert(0) += 1;
+            if let Some(display) = self.displays.get(&page).cloned() {
+                tasks.push(self.refresh_preview(page, &display));
+            }
+        }
+        tasks.push(self.schedule());
         Task::batch(tasks)
     }
 
@@ -1123,12 +1167,19 @@ impl PdfViewer {
             width,
             height,
         };
-        let receiver = self
-            .pool
-            .render(Arc::clone(display), scale, area, priority, Ticket::new());
+        let colors = self.colors;
+        let receiver = self.pool.render_in(
+            colors,
+            Arc::clone(display),
+            scale,
+            area,
+            priority,
+            Ticket::new(),
+        );
         self.current(receiver, move |result| {
             PdfMessage::PreviewReady(
                 page,
+                colors,
                 result
                     .ok()
                     .and_then(Result::ok)

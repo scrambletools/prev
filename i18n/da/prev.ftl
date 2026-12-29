@@ -50,6 +50,13 @@ markup-tool-select = Vælg
 markup-tool-area = Rektangulær markering
 markup-tool-sketch = Skitse
 markup-tool-draw = Tegn
+markup-tool-eraser = Viskelæder
+markup-eraser-circle = Rundt viskelæder
+markup-eraser-small = Lille
+markup-eraser-medium = Mellem
+markup-eraser-large = Stor
+markup-eraser-extra-large = Ekstra stor
+markup-eraser-stroke = Stregviskelæder
 markup-tool-shapes = Figurer
 markup-tool-text-box = Tekstfelt
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -241,6 +248,10 @@ pdf-rotate-left = Roter mod venstre
 pdf-rotate-right = Roter mod højre
 pdf-inspector = Inspektør
 pdf-markup = Markering
+pdf-page-colors = Sidefarver
+pdf-page-colors-original = Oprindelige
+pdf-page-colors-paper = Papir
+pdf-page-colors-dark = Mørk
 # Tooltip of the button that opens the export dialog.
 pdf-export = Eksporter
 pdf-settings = Indstillinger

@@ -5,7 +5,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
-use crate::annotation::{Annotation, Field, Removed, StampContent};
+use crate::annotation::{Annotation, Field, InkState, Removed, StampContent};
 use crate::arabic;
 use crate::content::Operations;
 use crate::engine::{
@@ -13,10 +13,12 @@ use crate::engine::{
     PageDisplay, RemovedPage, Result, page_pixels,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
+use crate::ink::Eraser;
 use crate::lines::{self, Lines};
 use crate::object::{Bytes, Object, PageSpace, Pdf, WriteOptions};
+use crate::page_colors::PageColors;
 use crate::pdf_annotations::{self, annots, find};
-use crate::pdfium::{File, Page};
+use crate::pdfium::{File, Ground, Kept, Page};
 use crate::recognize::{Recognized, Scan};
 use crate::text::TextLayout;
 use crate::{pdf_fields, pdf_pages, redact};
@@ -130,6 +132,7 @@ impl PdfiumDocument {
                 file,
                 page: OnceLock::new(),
                 lines: OnceLock::new(),
+                kept: OnceLock::new(),
                 recognized,
             });
         }
@@ -203,6 +206,7 @@ fn copy_display(copy: &Pdf, transparent: bool) -> Result<PdfiumPage> {
         annotations: true,
         page: OnceLock::new(),
         lines: OnceLock::new(),
+        kept: OnceLock::new(),
         recognized: Recognized::default(),
     })
 }
@@ -332,6 +336,14 @@ impl Document for PdfiumDocument {
     fn restore_annotation(&mut self, page: usize, removed: &Removed) -> Result<()> {
         pdf_annotations::restore_annotation(&self.pdf, &self.pdf.page(page)?, removed);
         Ok(())
+    }
+
+    fn erase_ink(&mut self, page: usize, eraser: &Eraser) -> Result<InkState> {
+        Ok(pdf_annotations::erase_ink(&self.pdf.page(page)?, eraser))
+    }
+
+    fn put_ink(&mut self, page: usize, state: &InkState) -> Result<InkState> {
+        Ok(pdf_annotations::put_ink(&self.pdf.page(page)?, state))
     }
 
     fn fields(&self, page: usize) -> Result<Vec<Field>> {
@@ -468,6 +480,8 @@ struct PdfiumPage {
     /// Loaded when first asked for, by a thread that renders.
     page: OnceLock<Result<Page>>,
     lines: OnceLock<Result<Lines>>,
+    /// What keeps its colors on a page shown in others, if anything does.
+    kept: OnceLock<Option<Kept>>,
     recognized: Recognized,
 }
 
@@ -494,8 +508,27 @@ impl PageDisplay for PdfiumPage {
 
     fn render(&self, scale: f32, area: PixelRect) -> Result<Bitmap> {
         let size = page_pixels(self.space.size(), scale);
-        self.page()?
-            .draw(size, area, self.transparent, self.annotations)
+        let ground = if self.transparent {
+            Ground::Clear
+        } else {
+            Ground::White
+        };
+        self.page()?.draw(size, area, ground, self.annotations)
+    }
+
+    fn render_in(&self, colors: PageColors, scale: f32, area: PixelRect) -> Result<Bitmap> {
+        let mut bitmap = self.render(scale, area)?;
+        if colors == PageColors::Original {
+            return Ok(bitmap);
+        }
+        let kept = self
+            .kept
+            .get_or_init(|| Kept::find(&self.file, self.index).ok().flatten())
+            .as_ref()
+            .map(|kept| kept.draw(page_pixels(self.space.size(), scale), area))
+            .transpose()?;
+        colors.apply(&mut bitmap, kept.as_deref());
+        Ok(bitmap)
     }
 
     fn text(&self) -> Result<TextLayout> {

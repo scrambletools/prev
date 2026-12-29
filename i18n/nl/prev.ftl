@@ -50,6 +50,13 @@ markup-tool-select = Selecteren
 markup-tool-area = Rechthoekige selectie
 markup-tool-sketch = Schetsen
 markup-tool-draw = Tekenen
+markup-tool-eraser = Gum
+markup-eraser-circle = Ronde gum
+markup-eraser-small = Klein
+markup-eraser-medium = Middelgroot
+markup-eraser-large = Groot
+markup-eraser-extra-large = Extra groot
+markup-eraser-stroke = Lijnengum
 markup-tool-shapes = Vormen
 markup-tool-text-box = Tekstvak
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -241,6 +248,10 @@ pdf-rotate-left = Linksom draaien
 pdf-rotate-right = Rechtsom draaien
 pdf-inspector = Infovenster
 pdf-markup = Annotaties
+pdf-page-colors = Paginakleuren
+pdf-page-colors-original = Origineel
+pdf-page-colors-paper = Papier
+pdf-page-colors-dark = Donker
 # Tooltip of the button that opens the export dialog.
 pdf-export = Exporteren
 pdf-settings = Instellingen

@@ -159,7 +159,7 @@ fn main() -> iced::Result {
     )
     .settings(iced::Settings {
         fonts: ui::font::files()
-            .chain([std::borrow::Cow::Borrowed(prev::pdf::signature::FONT_FILE)])
+            .chain([prev::pdf::signature::FONT_FILE, prev::icons::FONT_FILE].map(Into::into))
             .collect(),
         default_font: ui::font::TEXT,
         default_text_size: ui::font::DEFAULT_SIZE.into(),

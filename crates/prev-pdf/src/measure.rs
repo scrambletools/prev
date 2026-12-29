@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::engine::{Bitmap, Error, Result};
 use crate::geometry::{PixelRect, Size};
 use crate::object::{Graft, Object, Pdf, WriteOptions};
-use crate::pdfium::{File, Page};
+use crate::pdfium::{File, Ground, Page};
 
 /// Images with more pixels than this are not taken apart.
 const MOST_PIXELS: u64 = 400_000_000;
@@ -92,5 +92,5 @@ pub(crate) fn pixels(image: &Object) -> Result<Bitmap> {
         width,
         height,
     };
-    open(size, "XObject", "Im", &copy, content)?.draw((width, height), area, false, false)
+    open(size, "XObject", "Im", &copy, content)?.draw((width, height), area, Ground::White, false)
 }

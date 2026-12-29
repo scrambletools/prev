@@ -7,11 +7,13 @@ mod content;
 pub mod engine;
 mod erase;
 pub mod geometry;
+pub mod ink;
 mod lines;
 mod measure;
 mod object;
 
 pub use pdf_pages::{PictureDocument, image_document, image_page_document, select_pages};
+pub mod page_colors;
 pub mod pages;
 mod pdf_annotations;
 mod pdf_fields;

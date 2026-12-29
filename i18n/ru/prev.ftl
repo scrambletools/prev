@@ -50,6 +50,13 @@ markup-tool-select = Выделение
 markup-tool-area = Прямоугольное выделение
 markup-tool-sketch = Набросок
 markup-tool-draw = Рисование
+markup-tool-eraser = Ластик
+markup-eraser-circle = Круглый ластик
+markup-eraser-small = Маленький
+markup-eraser-medium = Средний
+markup-eraser-large = Большой
+markup-eraser-extra-large = Очень большой
+markup-eraser-stroke = Ластик для штрихов
 markup-tool-shapes = Фигуры
 markup-tool-text-box = Текстовое поле
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -243,6 +250,10 @@ pdf-rotate-left = Повернуть влево
 pdf-rotate-right = Повернуть вправо
 pdf-inspector = Инспектор
 pdf-markup = Разметка
+pdf-page-colors = Цвета страницы
+pdf-page-colors-original = Исходные
+pdf-page-colors-paper = Бумага
+pdf-page-colors-dark = Тёмные
 # Tooltip of the button that opens the export dialog.
 pdf-export = Экспорт
 pdf-settings = Настройки

@@ -85,6 +85,30 @@ pub enum Tool {
     Note,
     /// Marks areas for redaction.
     Redact,
+    /// Takes drawn ink away.
+    Eraser(Eraser),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Eraser {
+    /// Rubs out the ink under a circle this many logical pixels across.
+    Circle(u8),
+    /// Takes every stroke it touches.
+    Stroke,
+}
+
+impl Eraser {
+    /// The circles' sizes.
+    pub const CIRCLES: [u8; 4] = [8, 18, 36, 72];
+    pub const DEFAULT: Eraser = Eraser::Circle(Self::CIRCLES[1]);
+
+    /// How far it reaches around the pointer, in logical pixels.
+    pub fn radius(self) -> f32 {
+        match self {
+            Eraser::Circle(across) => f32::from(across) / 2.0,
+            Eraser::Stroke => 4.0,
+        }
+    }
 }
 
 impl Tool {
@@ -93,7 +117,12 @@ impl Tool {
     pub fn is_sticky(self) -> bool {
         matches!(
             self,
-            Tool::Highlight(_) | Tool::Draw | Tool::Sketch | Tool::Area | Tool::Redact
+            Tool::Highlight(_)
+                | Tool::Draw
+                | Tool::Sketch
+                | Tool::Area
+                | Tool::Redact
+                | Tool::Eraser(_)
         )
     }
 }

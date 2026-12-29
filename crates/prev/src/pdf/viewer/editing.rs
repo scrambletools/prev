@@ -17,6 +17,7 @@ use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
 use prev_pdf::rich::RunChange;
 use prev_pdf::worker::{Edit, Edited, PageMarkup, Ticket};
 
+use super::erasing::Swipe;
 use super::{PdfMessage, PdfViewer, Request};
 use crate::i18n::Describe;
 use crate::pdf::history::{Change, Entry, History, Step};
@@ -148,6 +149,10 @@ pub struct Editing {
     /// The images of the annotation last clicked without moving it, kept
     /// so dragging it next starts with them ready.
     lift_kept: Option<Lift>,
+    /// The erasers' ways not done with yet, the latest last, and how many
+    /// there have been.
+    pub(super) swipes: Vec<Swipe>,
+    pub(super) swipe_count: u64,
 }
 
 /// Images for moving one annotation: the page without it over where it
@@ -320,6 +325,8 @@ impl Default for Editing {
             area: None,
             lift: None,
             lift_kept: None,
+            swipes: Vec::new(),
+            swipe_count: 0,
         }
     }
 }
@@ -461,15 +468,25 @@ pub struct Sent {
     entry: Option<Entry>,
     select: Option<String>,
     open_text: bool,
+    /// The swipe of an eraser it is part of.
+    swipe: Option<u64>,
 }
 
 impl Sent {
+    pub(super) fn erasing(page: usize, swipe: u64) -> Self {
+        Self {
+            swipe: Some(swipe),
+            ..Self::plain(page)
+        }
+    }
+
     fn plain(page: usize) -> Self {
         Self {
             page,
             entry: None,
             select: None,
             open_text: false,
+            swipe: None,
         }
     }
 }
@@ -749,6 +766,11 @@ impl PdfViewer {
                 }
                 return Some(Task::batch(tasks));
             }
+            Tool::Eraser(eraser) => {
+                self.edit.selected = None;
+                tasks.push(self.start_erasing(eraser, x, y));
+                return Some(Task::batch(tasks));
+            }
             Tool::Select => {}
         }
 
@@ -900,12 +922,14 @@ impl PdfViewer {
         let receiver = self.handle.lift(page, annotation.id.clone());
         let pool = std::sync::Arc::clone(&self.pool);
         let id = annotation.id.clone();
+        let colors = self.colors;
         self.current(
             async move {
                 let lifted = receiver.await.ok()?.ok()?;
-                let without =
-                    pool.render(Arc::clone(&lifted.without), scale, pixels, 1, Ticket::new());
-                let alone = pool.render(lifted.alone, scale, pixels, 1, Ticket::new());
+                let render =
+                    |display| pool.render_in(colors, display, scale, pixels, 1, Ticket::new());
+                let without = render(Arc::clone(&lifted.without));
+                let alone = render(lifted.alone);
                 let (without, alone) = (without.await.ok()?.ok()?, alone.await.ok()?.ok()?);
                 let handle = |bitmap: Bitmap| {
                     ImageHandle::from_rgba(bitmap.width, bitmap.height, bitmap.pixels)
@@ -1098,9 +1122,9 @@ impl PdfViewer {
             top + pixels.height as f32 / scale,
         );
         let border = LOUPE_BORDER_WIDTH * scale;
-        let receiver = self
-            .pool
-            .render(source, magnified, pixels, 1, Ticket::new());
+        let receiver =
+            self.pool
+                .render_in(self.colors, source, magnified, pixels, 1, Ticket::new());
         self.current(
             async move {
                 let mut bitmap = receiver.await.ok()?.ok()?;
@@ -1213,11 +1237,12 @@ impl PdfViewer {
         );
         let receiver = self.handle.draft(page, shaped.clone(), fresh);
         let pool = std::sync::Arc::clone(&self.pool);
+        let colors = self.colors;
         self.current(
             async move {
                 let display = receiver.await.ok()?.ok()?;
                 let bitmap = pool
-                    .render(display, scale, pixels, 1, Ticket::new())
+                    .render_in(colors, display, scale, pixels, 1, Ticket::new())
                     .await
                     .ok()?
                     .ok()?;
@@ -1714,6 +1739,7 @@ impl PdfViewer {
             entry: Some(entry),
             select: Some(annotation.id.clone()),
             open_text,
+            swipe: None,
         };
         self.send(page, Edit::Add(annotation, content), sent)
     }
@@ -1758,7 +1784,7 @@ impl PdfViewer {
     }
 
     /// Sends an undo or redo step for the change `entry`.
-    fn send_step(&mut self, step: Step, entry: Entry) -> Task<PdfMessage> {
+    pub(super) fn send_step(&mut self, step: Step, entry: Entry) -> Task<PdfMessage> {
         match step {
             Step::Annotation(page, edit) => {
                 let sent = Sent {
@@ -1767,11 +1793,17 @@ impl PdfViewer {
                 };
                 self.send(page, *edit, sent)
             }
+            Step::Erasing(pages, swipe) => Task::batch(
+                pages
+                    .into_iter()
+                    .map(|page| self.send(page, Edit::TurnBackErasing(swipe), Sent::plain(page)))
+                    .collect::<Vec<_>>(),
+            ),
             Step::Pages(edit) => self.undo_pages(edit, entry),
         }
     }
 
-    fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
+    pub(super) fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
         let receiver = self.handle.edit(page, edit);
         self.current(receiver, move |result| {
             let result = match result {
@@ -1788,6 +1820,13 @@ impl PdfViewer {
         sent: Sent,
         result: Result<Edited, String>,
     ) -> Task<PdfMessage> {
+        if let Some(swipe) = sent.swipe {
+            let changed = result.as_ref().is_ok_and(|edited| edited.changed);
+            self.erased(swipe, sent.page, changed);
+            if result.is_ok() && !changed {
+                return self.erase_more();
+            }
+        }
         let edited = match result {
             Ok(edited) => edited,
             Err(error) => {
@@ -1795,7 +1834,7 @@ impl PdfViewer {
                     "markup-change-failed",
                     error = error
                 )));
-                return Task::none();
+                return self.erase_more();
             }
         };
         let page = edited.page;
@@ -1829,13 +1868,17 @@ impl PdfViewer {
             self.edit.selected = None;
         }
         self.requests.push(Request::Changed);
-        let preview = self.refresh_preview(page, &display);
-        Task::batch([preview, self.schedule()])
+        // While an eraser moves, the thumbnail waits for it to be done.
+        let preview = match sent.swipe {
+            Some(_) => Task::none(),
+            None => self.refresh_preview(page, &display),
+        };
+        Task::batch([preview, self.schedule(), self.erase_more()])
     }
 
     /// Renders a new thumbnail for a changed page, keeping the old one
     /// until it arrives.
-    fn refresh_preview(
+    pub(super) fn refresh_preview(
         &mut self,
         page: usize,
         display: &Arc<dyn prev_pdf::engine::PageDisplay>,
@@ -2054,7 +2097,7 @@ impl PdfViewer {
             },
             EditMessage::SetTool(tool) => {
                 self.edit.drag = None;
-                let commit = self.commit_text();
+                let commit = Task::batch([self.stop_erasing(), self.commit_text()]);
                 self.edit.tool = tool;
                 if let Tool::Highlight(style) = tool
                     && self.selection.is_some()
@@ -2143,12 +2186,15 @@ impl PdfViewer {
                 self.edit.choice = None;
                 self.edit.drag = None;
                 self.edit.tool = Tool::Select;
-                Task::batch([commit, field])
+                Task::batch([commit, field, self.stop_erasing()])
             }
             EditMessage::Undo => {
                 self.edit.text = None;
                 self.edit.field = None;
                 self.edit.selected = None;
+                if let Some(task) = self.undo_erasing() {
+                    return task;
+                }
                 match self.edit.history.undo() {
                     Some((step, entry)) => self.send_step(step, entry),
                     None => Task::none(),
