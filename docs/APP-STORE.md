@@ -57,30 +57,43 @@ Once, in Scramble Tools' Apple Developer account:
    capabilities.
 2. **The app.** In [App Store Connect](https://appstoreconnect.apple.com/apps)
    add a new app: macOS, English (U.S.), bundle ID `run.prev`, SKU `prev`.
-3. **The key.** In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
-   generate a team key with the access **Admin**, which signing with
-   certificates that Apple keeps asks for. In the repository's environment
-   `release` add the secret `APP_STORE_API_KEY`, the text of the key's .p8
-   file, and the variable `APP_STORE_API_KEY_ID`, its ID. The issuer is
-   the one notarization uses (`docs/RELEASING.md`). An Admin key can manage
-   the whole account, so it belongs nowhere else.
+3. **Signing**, in one of two ways:
+   - On a Mac with Xcode, signed in to Scramble Tools' Apple account in
+     Xcode's settings.
+   - On GitHub, with a key. In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
+     generate a team key with the access **Admin**, which signing with
+     certificates that Apple keeps asks for. In the repository's
+     environment `release` add the secret `APP_STORE_API_KEY`, the text of
+     the key's .p8 file, and the variable `APP_STORE_API_KEY_ID`, its ID.
+     The issuer is the one notarization uses (`docs/RELEASING.md`). An
+     Admin key can manage the whole account, so it belongs nowhere else.
 
 There are no certificates or profiles to make: `packaging/app-store/export.sh`
 has Xcode sign with those Apple keeps for the team, which it makes and
 renews itself.
 
 The workflow App Store, run by hand with "check the setup", tells what of
-this is right and signs an empty app to try it, uploading nothing.
+this is right and tries the key by signing an empty app, uploading nothing.
 
 ## Releasing
 
 Apple's terms and the AGPL do not go together, so the store can have only
 versions after 2.6.0, which are under the MIT License.
 
-1. Run the workflow App Store by hand with "check with Apple": it builds
-   prev for both kinds of Mac in one app, signs it, and has Apple check
-   the package. "upload" sends it to App Store Connect as well, where it
-   can be tried with TestFlight. Neither submits it.
+1. Run the workflow App Store by hand. With "build" it builds prev for
+   both kinds of Mac in one app, the artifact `app-store-app`, to be signed
+   on the Mac:
+
+   ```sh
+   ditto -x -k prev.app.zip dist
+   packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
+   ```
+
+   This needs the Mac's unlocked desktop, in Terminal rather than over ssh.
+   It checks the package it makes and uploads nothing; Apple's app
+   Transporter uploads it. With the key on GitHub, the workflow's "sign",
+   "check with Apple" and "upload" do the same there. After an upload the
+   build can be tried with TestFlight. Neither way submits it.
 2. In App Store Connect choose the build for the version, answer what is
    asked, and submit it for review.
 
