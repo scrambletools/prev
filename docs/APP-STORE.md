@@ -60,7 +60,7 @@ Once, in Scramble Tools' Apple Developer account:
 3. **Signing**, in one of two ways:
    - On a Mac with Xcode, signed in to Scramble Tools' Apple account in
      Xcode's settings.
-   - On GitHub, with a key. In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
+   - On GitHub, with a key, which updates need. In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
      generate a team key with the access **Admin**, which signing with
      certificates that Apple keeps asks for. In the repository's
      environment `release` add the secret `APP_STORE_API_KEY`, the text of
@@ -75,7 +75,7 @@ renews itself.
 The workflow App Store, run by hand with "check the setup", tells what of
 this is right and tries the key by signing an empty app, uploading nothing.
 
-## Releasing
+## The first version
 
 Apple's terms and the AGPL do not go together, so the store can have only
 versions after 2.6.0, which are under the MIT License.
@@ -86,16 +86,34 @@ versions after 2.6.0, which are under the MIT License.
 
    ```sh
    ditto -x -k prev.app.zip dist
-   packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
+   packaging/app-store/export.sh --upload dist/prev.app packaging/macos/app-store.entitlements dist
    ```
 
    This needs the Mac's unlocked desktop, in Terminal rather than over ssh.
-   It checks the package it makes, and with `--upload` before the app then
-   sends it to App Store Connect; without, it uploads nothing. With the key on GitHub, the workflow's "sign",
-   "check with Apple" and "upload" do the same there. After an upload the
+   It signs the app, checks the package and sends it to App Store Connect;
+   without `--upload` nothing is sent. With the key on GitHub, the
+   workflow's "sign" and "upload" do the same there. After an upload the
    build can be tried with TestFlight. Neither way submits it.
 2. In App Store Connect choose the build for the version, answer what is
    asked, and submit it for review.
+
+## Updates
+
+Once the first version is in the store, set the repository variable
+`APP_STORE_UPDATES` to `true`. From then on publishing a release also
+builds that version for the store, uploads it and submits it for review,
+and Apple puts it out once it is approved. Until then a release sends
+nothing to Apple.
+
+- What's New is the release's summary in `data/run.prev.metainfo.xml`,
+  without the sentences that name other systems. See it with
+  `packaging/app-store/submit.py --notes X.Y.Z`.
+- The encryption answer is the one the released version has. The rest of
+  the listing stays as it is, and is changed in App Store Connect.
+- When Apple rejects a version, or a job fails, the direct download is not
+  touched. Run the failed job again when only `submit` failed. Otherwise
+  send the release again with a new build number:
+  `gh workflow run app-store.yml --ref vX.Y.Z -f package=submit`.
 
 Each upload has a higher build number, the workflow's run number, so a
 version can be uploaded again.

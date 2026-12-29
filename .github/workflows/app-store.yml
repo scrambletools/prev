@@ -1,10 +1,10 @@
 # The Mac App Store's prev (docs/APP-STORE.md). A change to what sets it
-# apart builds it and tries it in the App Sandbox; run by hand, the
-# workflow can also build the app for both kinds of Mac. A Mac signed in
-# to Scramble Tools' Apple account signs it (packaging/app-store/export.sh),
-# or the workflow does, with an App Store Connect API key with the role
-# Admin, and can then have Apple check it and upload it. An upload is not a
-# submission: that is made by hand in App Store Connect.
+# apart builds it and tries it in the App Sandbox. Publishing a release
+# builds that version for both kinds of Mac, signs it, uploads it and
+# submits it for review, once the repository variable APP_STORE_UPDATES is
+# "true". Run by hand, the workflow does as much of that as is chosen; a
+# Mac signed in to Scramble Tools' Apple account can sign and upload what
+# it builds too (packaging/app-store/export.sh).
 name: App Store
 
 on:
@@ -18,12 +18,14 @@ on:
       - crates/prev-store/src/sandbox.rs
       - crates/prev-store/src/atomic.rs
       - vendor/winit/src/platform_impl/macos/**
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       package:
         description: What to do for the store
         type: choice
-        options: [none, check the setup, build, sign, check with Apple, upload]
+        options: [none, check the setup, build, sign, upload, submit]
         default: none
       screenshots:
         description: Take the store's screenshots
@@ -120,10 +122,15 @@ jobs:
   package:
     # For both kinds of Mac in one app, signed ad hoc until export.sh signs
     # it for the store.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' && inputs.package != 'check the setup' }}
+    if: >-
+      github.event_name == 'release' && !github.event.release.prerelease && vars.APP_STORE_UPDATES == 'true'
+      || contains(fromJSON('["build", "sign", "upload", "submit"]'), inputs.package)
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - if: github.event_name == 'release' || inputs.package == 'submit'
+        name: What's New
+        run: packaging/app-store/submit.py --notes "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -148,7 +155,7 @@ jobs:
           path: dist/prev.app.zip
 
   sign:
-    if: ${{ inputs.package == 'sign' || inputs.package == 'check with Apple' || inputs.package == 'upload' }}
+    if: ${{ inputs.package != 'build' }}
     needs: package
     environment: release
     runs-on: macos-15-intel
@@ -156,7 +163,7 @@ jobs:
       - uses: actions/checkout@v4
       # Apple's terms and the AGPL do not go together, so nothing is
       # uploaded while prev is under it.
-      - if: inputs.package == 'upload'
+      - if: inputs.package != 'sign'
         name: License
         run: |
           if grep -q 'license = "AGPL' Cargo.toml; then
@@ -166,11 +173,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: app-store-app
-      - name: Sign
+      - name: Sign, and upload unless only signing
         run: |
           ditto -x -k prev.app.zip dist
-          packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
+          packaging/app-store/export.sh $UPLOAD dist/prev.app packaging/macos/app-store.entitlements dist
         env:
+          UPLOAD: ${{ (github.event_name == 'release' || inputs.package == 'upload' || inputs.package == 'submit') && '--upload' || '' }}
           API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
           API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
@@ -178,25 +186,17 @@ jobs:
         with:
           name: app-store-package
           path: dist/*.pkg
-      - if: inputs.package == 'check with Apple' || inputs.package == 'upload'
-        name: App Store Connect
+
+  submit:
+    # By itself, so that it can be run again without another upload.
+    if: ${{ github.event_name == 'release' || inputs.package == 'submit' }}
+    needs: sign
+    environment: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/app-store/submit.py "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" "$GITHUB_RUN_NUMBER"
         env:
           API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
           API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-          UPLOAD: ${{ inputs.package == 'upload' }}
-        run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          key=~/.appstoreconnect/private_keys/AuthKey_$API_KEY_ID.p8
-          case $API_KEY in
-            *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
-            *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
-          esac
-          connect=(-f dist/*.pkg -t macos --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER")
-          xcrun altool --validate-app "${connect[@]}"
-          if [ "$UPLOAD" = true ]; then
-            xcrun altool --upload-app "${connect[@]}"
-          fi
-      - if: always()
-        name: Remove the key
-        run: rm -rf ~/.appstoreconnect/private_keys

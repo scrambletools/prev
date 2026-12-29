@@ -16,7 +16,7 @@ Everything a release ships is built from this repository:
 | `packaging/flatpak/` | Flatpak manifest and the crate sources it builds from |
 | `packaging/windows/` | Windows MSI (WiX 5) and zip, made by `build.ps1`; `check-dlls.py`, which copies in the Visual C++ runtime prev.exe and heif.dll load and fails if they load any other DLL that neither ships nor comes with Windows; `install-test.ps1`; `vcpkg/`, the pinned, decode-only `heif.dll` (move its baseline to update libheif, libde265 and aom) |
 | `packaging/macos/bundle.sh` | prev.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
-| `packaging/macos/bundle.sh --app-store`, `.github/workflows/app-store.yml` | The Mac App Store's prev, made and uploaded by hand ([APP-STORE.md](APP-STORE.md)) |
+| `packaging/macos/bundle.sh --app-store`, `.github/workflows/app-store.yml` | The Mac App Store's prev, sent with each release ([APP-STORE.md](APP-STORE.md)) |
 | `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on Linux and macOS |
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
@@ -75,9 +75,11 @@ Builds without it are development builds.
    build it once with `makepkg`, commit and push. `prev-git` needs this
    only when its PKGBUILD changes.
 7. Every release also goes to prev.run's downloads, winget, the Microsoft
-   Store and Omarchy. Publishing it is enough for all of them, but check
-   that each has it (see [winget and Omarchy](#winget-and-omarchy) and
-   [Microsoft Store](#microsoft-store)).
+   Store, the Mac App Store and Omarchy. Publishing it is enough for all of
+   them, but check that each has it (see
+   [winget and Omarchy](#winget-and-omarchy),
+   [Microsoft Store](#microsoft-store) and
+   [Mac App Store](#mac-app-store)).
 8. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
@@ -148,6 +150,16 @@ To set it up, once:
 4. Set the repository variables `MSSTORE_PRODUCT_ID`, the app's id in
    Partner Center, and `MSSTORE_SELLER_ID`, the seller id in its account
    settings. Then run the workflow without `submit` to try it.
+
+## Mac App Store
+
+Publishing a release runs `.github/workflows/app-store.yml`, which builds
+the store's prev at the release's tag, uploads it and submits it for
+review, beside the disk images on the release. It does nothing on a release
+until the repository variable `APP_STORE_UPDATES` is `true`, which waits
+for the first version to be in the store. The release needs its `<release>`
+in the metainfo, whose summary is the store's What's New.
+[APP-STORE.md](APP-STORE.md) has the setup, and what to do when it fails.
 
 ## Windows code signing
 
