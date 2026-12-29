@@ -88,6 +88,27 @@ jobs:
         shell: pwsh
         run: packaging\windows\install-test.ps1 -Packages packages -Arch arm64 -HasRuntime
 
+  windows-store:
+    # The Microsoft Store's package, which no release has as a file. On the
+    # runner itself, as Windows containers install no such packages.
+    if: ${{ !inputs.release && (inputs.only == 'all' || inputs.only == 'windows') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025 }
+          - { arch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: msix-${{ matrix.arch }}
+          path: packages
+      - name: Install, start and uninstall
+        shell: powershell
+        run: packaging\windows\msix-test.ps1 -Package (Get-Item packages\*.msix).FullName
+
   linux:
     if: ${{ inputs.release || inputs.only == 'all' || inputs.only == 'linux' || inputs.only == 'flatpak' }}
     strategy:

@@ -156,10 +156,16 @@ pub fn state_dir() -> Option<PathBuf> {
     known_dir("LOCALAPPDATA").map(|dir| dir.join(APP_DIR))
 }
 
-/// `%LOCALAPPDATA%\prev\cache`.
+/// `%LOCALAPPDATA%\prev\cache`. From the Microsoft Store it is under the
+/// package's own folder, by the path other apps find its files at.
 #[cfg(windows)]
 pub fn cache_dir() -> Option<PathBuf> {
-    state_dir().map(|dir| dir.join("cache"))
+    let local = known_dir("LOCALAPPDATA")?;
+    let local = match crate::package::family_name() {
+        Some(family) => crate::package::own_local(&local, &family),
+        None => local,
+    };
+    Some(local.join(APP_DIR).join("cache"))
 }
 
 /// `$XDG_RUNTIME_DIR/prev`, for the single instance socket. macOS has

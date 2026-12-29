@@ -71,7 +71,12 @@ fn main() -> iced::Result {
                             " UTC)"
                         )
                     };
-                    println!("prev {}{build}", env!("CARGO_PKG_VERSION"));
+                    let store = if prev_store::package::active() {
+                        " from the Microsoft Store"
+                    } else {
+                        ""
+                    };
+                    println!("prev {}{build}{store}", env!("CARGO_PKG_VERSION"));
                     return Ok(());
                 }
                 Some("--mcp") => {

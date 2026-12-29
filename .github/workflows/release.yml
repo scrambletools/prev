@@ -256,6 +256,19 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
           packaging\windows\build.ps1 -Version $version -Source dist -Out packages -Arch ${{ matrix.arch }}
+      # The Microsoft Store's package, of the same files. The Store signs it.
+      # It is kept apart from the files of the release, as Windows installs
+      # no unsigned package.
+      - name: Microsoft Store package
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python packaging\windows\msix.py --source dist --out msix --arch ${{ matrix.arch }}
+          if ($LASTEXITCODE -ne 0) { throw "msix.py failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix-${{ matrix.arch }}
+          path: msix/*.msix
       - if: env.SIGNING == 'true'
         uses: azure/artifact-signing-action@v2
         with:

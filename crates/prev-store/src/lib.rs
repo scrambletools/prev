@@ -2,6 +2,7 @@
 
 pub mod atomic;
 pub mod bookmarks;
+pub mod package;
 pub mod paths;
 pub mod recent;
 pub mod sandbox;

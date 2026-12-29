@@ -543,7 +543,9 @@ mod platform {
 mod platform {
     #![allow(unsafe_code)]
 
-    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW};
+    use windows::Win32::UI::Shell::{
+        ASSOCF_NONE, ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE, AssocQueryStringW,
+    };
     use windows_core::{HSTRING, PWSTR};
 
     use super::{Failure, Outcome, Status};
@@ -558,16 +560,30 @@ mod platform {
     pub async fn move_old_defaults() {}
 
     pub async fn make_default() -> Result<Outcome, Failure> {
-        crate::portal::open_uri(PAGE.to_owned())
+        let page = match prev_store::package::app_id() {
+            Some(id) => format!(
+                "ms-settings:defaultapps?registeredAUMID={}",
+                id.replace('!', "%21")
+            ),
+            None => PAGE.to_owned(),
+        };
+        crate::portal::open_uri(page)
             .await
             .map(|()| Outcome::OpenedSettings)
             .map_err(Failure::Other)
     }
 
-    /// Counts the extensions whose default app is this prev.exe.
+    /// Counts the extensions whose default app is this prev.exe, or the
+    /// Microsoft Store's prev, which Windows knows by its id.
     pub fn status() -> Option<Status> {
         let exe = std::env::current_exe().ok()?;
         let name = exe.file_name()?.to_string_lossy().to_lowercase();
+        let id = prev_store::package::app_id();
+        let what = if id.is_some() {
+            ASSOCSTR_APPID
+        } else {
+            ASSOCSTR_EXECUTABLE
+        };
         let open = HSTRING::from("open");
         let set = crate::filetype::EXTENSIONS
             .iter()
@@ -580,7 +596,7 @@ mod platform {
                 let result = unsafe {
                     AssocQueryStringW(
                         ASSOCF_NONE,
-                        ASSOCSTR_EXECUTABLE,
+                        what,
                         &extension,
                         &open,
                         Some(PWSTR(buffer.as_mut_ptr())),
@@ -592,6 +608,9 @@ mod platform {
                 }
                 let end = buffer.iter().position(|&unit| unit == 0).unwrap_or(0);
                 let path = String::from_utf16_lossy(&buffer[..end]);
+                if let Some(id) = &id {
+                    return path.eq_ignore_ascii_case(id);
+                }
                 std::path::Path::new(&path)
                     .file_name()
                     .is_some_and(|file| file.to_string_lossy().to_lowercase() == name)
