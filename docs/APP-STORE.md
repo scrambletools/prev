@@ -90,6 +90,10 @@ Keep `store.key` safe or delete it: the .p12 files hold the same key.
 
 ## Releasing
 
+Apple's terms and the AGPL do not go together, so prev can be in the store
+only once all of it is under a license that allows this. Until then the
+workflow uploads nothing.
+
 1. Run the workflow App Store by hand with "check with Apple": it builds
    prev for both kinds of Mac in one app, signs it, and has Apple check
    the package. "upload" sends it to App Store Connect as well, where it
@@ -103,3 +107,9 @@ version can be uploaded again.
 App Store Connect asks about encryption. prev has its own standard
 encryption, besides macOS's: TLS for the assistant's providers, and AES
 and RSA in protected and signed PDFs.
+
+## Screenshots
+
+`packaging/app-store/screenshots.py` opens the documents beside it in prev
+and takes the store's screenshots, 2880x1800. The workflow App Store runs
+it on a Mac and keeps them as an artifact.

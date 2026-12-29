@@ -12,17 +12,16 @@ home folder and to Downloads, and clears the development build's
 settings.
 """
 
-import json
 import plistlib
 import re
 import shutil
 import struct
 import subprocess
 import sys
-import threading
-import time
 import zlib
 from pathlib import Path
+
+from agent import Agent, run, wait_for
 
 AGENT = "sandbox-test"
 # What the App Store turns down: symbols of the window server's private
@@ -38,68 +37,6 @@ def check(what, right, detail=""):
     print(f"{'ok  ' if right else 'FAIL'} {what}" + (f": {detail}" if detail and not right else ""), flush=True)
     if not right:
         failures.append(what)
-
-
-def run(*command, **options):
-    return subprocess.run([str(part) for part in command], capture_output=True, text=True, **options)
-
-
-def wait_for(condition, seconds=30):
-    end = time.time() + seconds
-    while time.time() < end:
-        found = condition()
-        if found:
-            return found
-        time.sleep(0.25)
-    return condition()
-
-
-class Agent:
-    """An agent connected to `prev --mcp`."""
-
-    def __init__(self):
-        self.process = subprocess.Popen(
-            [str(program), "--mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-        )
-        self.answers, self.next = {}, 0
-        threading.Thread(target=self.read, daemon=True).start()
-        self.ask("initialize", {
-            "protocolVersion": "2025-06-18",
-            "capabilities": {},
-            "clientInfo": {"name": AGENT, "version": "1"},
-        })
-        self.send({"method": "notifications/initialized"})
-
-    def read(self):
-        for line in self.process.stdout:
-            message = json.loads(line)
-            if "id" in message:
-                self.answers[message["id"]] = message
-
-    def send(self, message):
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
-        self.process.stdin.flush()
-
-    def ask(self, method, params):
-        self.next += 1
-        id = self.next
-        self.send({"id": id, "method": method, "params": params})
-        if not wait_for(lambda: id in self.answers or self.process.poll() is not None):
-            raise SystemExit(f"no answer to {method} {params}")
-        if id not in self.answers:
-            raise SystemExit(f"prev --mcp ended with {self.process.returncode}")
-        return self.answers[id]
-
-    def call(self, tool, **arguments):
-        """Whether the tool worked, and what it said."""
-        answer = self.ask("tools/call", {"name": tool, "arguments": arguments})
-        result = answer.get("result", {})
-        text = json.dumps(answer.get("error") or result, ensure_ascii=False)
-        return "error" not in answer and not result.get("isError"), text
-
-    def close(self):
-        self.process.stdin.close()
-        self.process.wait(10)
 
 
 def pdf():
@@ -169,33 +106,23 @@ picture.write_bytes(png(60, 40))
 # Files opened from Finder.
 run("open", "-a", app, document, check=True)
 run("open", "-a", app, picture, check=True)
-agent = Agent()
+agent = Agent(program, AGENT)
 
 
-def windows():
-    return agent.call("list_windows")[1]
-
-
-opened = wait_for(lambda: "document.pdf" in windows() and "picture.png" in windows())
-check("opens files from Finder", bool(opened), windows())
-
-
-def window_of(name):
-    """The number of the window showing the file named."""
-    answer = agent.ask("tools/call", {"name": "list_windows", "arguments": {}})["result"]
-    listed = answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
-    return next(w["window"] for w in listed["windows"] if name in json.dumps(w))
-
+opened = wait_for(lambda: agent.window_of("document.pdf") and agent.window_of("picture.png"))
+check("opens files from Finder", bool(opened), str(agent.windows()))
+if not opened:
+    raise SystemExit("nothing more to try")
 
 # Edits save over the file, though prev may write nothing else there.
 before = document.read_bytes()
-worked, said = agent.call("add_note", window=window_of("document.pdf"), page=1, x=50, y=100, text="A note")
+worked, said = agent.call("add_note", window=agent.window_of("document.pdf"), page=1, x=50, y=100, text="A note")
 check("adds a note", worked, said)
 check("saves the document", bool(wait_for(lambda: document.read_bytes() != before)))
 saved = document.read_bytes()
 check("saves it whole", saved.startswith(b"%PDF") and b"%%EOF" in saved[-32:])
 before = picture.read_bytes()
-worked, said = agent.call("rotate", window=window_of("picture.png"), degrees=90)
+worked, said = agent.call("rotate", window=agent.window_of("picture.png"), degrees=90)
 check("rotates the picture", worked, said)
 check("saves the picture", bool(wait_for(lambda: picture.read_bytes() != before)))
 check("saves it turned", struct.unpack(">II", picture.read_bytes()[16:24]) == (40, 60))
@@ -206,11 +133,11 @@ check("keeps versions", any("version" in str(file) for file in support.rglob("*"
 # What the user has not opened stays closed.
 worked, said = agent.call("open_file", path=str(other))
 check("cannot open other files, and says why", not worked and "App Store" in said, said)
-worked, said = agent.call("export", window=window_of("document.pdf"), path=str(folder / "out.png"))
+worked, said = agent.call("export", window=agent.window_of("document.pdf"), path=str(folder / "out.png"))
 check("cannot export elsewhere, and says why", not worked and "Downloads" in said, said)
 export = Path.home() / "Downloads/prev sandbox test.png"
 export.unlink(missing_ok=True)
-worked, said = agent.call("export", window=window_of("document.pdf"), path=str(export))
+worked, said = agent.call("export", window=agent.window_of("document.pdf"), path=str(export))
 check("exports to Downloads", worked and bool(wait_for(export.is_file)), said)
 export.unlink(missing_ok=True)
 
@@ -218,7 +145,7 @@ export.unlink(missing_ok=True)
 # agent starts it, as it is not running.
 agent.close()
 quit_prev()
-agent = Agent()
+agent = Agent(program, AGENT)
 check("an agent starts it", bool(wait_for(running, 10)))
 worked, said = agent.call("open_file", path=str(document))
 check("opens a recent file after a restart", worked, said)

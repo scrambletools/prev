@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/app-store.yml
       - packaging/macos/**
+      - packaging/app-store/**
       - scripts/fetch-tessdata.sh
       - crates/prev-store/src/sandbox.rs
       - crates/prev-store/src/atomic.rs
@@ -22,6 +23,10 @@ on:
         type: choice
         options: [none, build, check with Apple, upload]
         default: none
+      screenshots:
+        description: Take the store's screenshots
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +49,16 @@ jobs:
         run: packaging/macos/bundle.sh --app-store --arch arm64 --out target/store
       - name: Try it in the sandbox
         run: packaging/macos/sandbox-test.py target/store/prev-dev.app target/store/screen.png
+      - if: github.event_name == 'push' || inputs.screenshots
+        name: Screenshots
+        run: |
+          clang -fobjc-arc -framework Cocoa -framework CoreGraphics -o display packaging/app-store/display.m
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
+          ./display & sleep 6
+          packaging/app-store/screenshots.py target/store/prev-dev.app screenshots
+          sips -g pixelWidth -g pixelHeight screenshots/*.png
+          kill %1
       - if: failure()
         name: What the sandbox denied
         run: |
@@ -54,7 +69,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-store-sandbox-test
-          path: target/store/screen.png
+          path: |
+            target/store/screen.png
+            screenshots
           if-no-files-found: ignore
 
   package:
@@ -68,6 +85,15 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      # Apple's terms and the AGPL do not go together, so nothing is
+      # uploaded while prev is under it.
+      - if: inputs.package == 'upload'
+        name: License
+        run: |
+          if grep -q 'license = "AGPL' Cargo.toml; then
+            echo "prev is still under the AGPL; see docs/APP-STORE.md" >&2
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
