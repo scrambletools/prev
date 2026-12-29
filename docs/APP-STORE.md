@@ -90,8 +90,8 @@ versions after 2.6.0, which are under the MIT License.
    ```
 
    This needs the Mac's unlocked desktop, in Terminal rather than over ssh.
-   It checks the package it makes and uploads nothing; Apple's app
-   Transporter uploads it. With the key on GitHub, the workflow's "sign",
+   It checks the package it makes, and with `--upload` before the app then
+   sends it to App Store Connect; without, it uploads nothing. With the key on GitHub, the workflow's "sign",
    "check with Apple" and "upload" do the same there. After an upload the
    build can be tried with TestFlight. Neither way submits it.
 2. In App Store Connect choose the build for the version, answer what is

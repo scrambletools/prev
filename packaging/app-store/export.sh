@@ -1,9 +1,11 @@
 #!/bin/bash
 # Signs an app for the Mac App Store and makes the package to upload,
 # with certificates and a provisioning profile that Apple keeps and Xcode
-# asks for as it needs them. It uploads nothing.
+# asks for as it needs them. With --upload it then sends the app to App
+# Store Connect, which does not submit it for review; without, it uploads
+# nothing.
 #
-#   packaging/app-store/export.sh APP ENTITLEMENTS OUT
+#   packaging/app-store/export.sh [--upload] APP ENTITLEMENTS OUT
 #
 # It signs with the Apple account signed in to Xcode, in the Mac's desktop
 # session. Where there is none, API_KEY is an App Store Connect API key with
@@ -11,6 +13,11 @@
 # API_KEY_ID and API_ISSUER.
 set -euo pipefail
 
+upload=false
+if [ "$1" = --upload ]; then
+    upload=true
+    shift
+fi
 app=$1
 entitlements=$2
 out=$3
@@ -83,14 +90,18 @@ cat >"$work/options.plist" <<EOF
 </plist>
 EOF
 
-xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
-    -exportOptionsPlist "$work/options.plist" -allowProvisioningUpdates \
-    ${account[@]+"${account[@]}"} 2>&1 | tee "$work/log" || {
+# Exports the archive by the options in $1, to $2.
+export_archive() {
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$2" \
+        -exportOptionsPlist "$1" -allowProvisioningUpdates \
+        ${account[@]+"${account[@]}"} 2>&1 | tee "$work/log" && return
     # What Apple answered is in the logs Xcode leaves.
+    local logs
     logs=$(sed -n 's/.*Created bundle at path "\(.*\)".*/\1/p' "$work/log" | head -1)
     [ -z "$logs" ] || grep -rhiE 'error|forbidden|permission|role' "$logs" | cut -c1-400 | sort -u | head -40
     exit 1
 }
+export_archive "$work/options.plist" "$work/export"
 package=$(ls "$work"/export/*.pkg)
 
 # What is inside is the app, signed for the store and still sandboxed.
@@ -110,3 +121,10 @@ for key in $(plutil -convert json -o - "$allowed" | python3 -c 'import json, sys
 done
 cp "$package" "$out/"
 echo "$out/$(basename "$package")"
+
+if $upload; then
+    cp "$work/options.plist" "$work/upload.plist"
+    /usr/libexec/PlistBuddy -c 'Set :destination upload' "$work/upload.plist"
+    export_archive "$work/upload.plist" "$work/upload"
+    echo "uploaded $name $(of CFBundleShortVersionString) ($(of CFBundleVersion))"
+fi
