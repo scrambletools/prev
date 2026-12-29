@@ -1,8 +1,8 @@
 # The Mac App Store's prev (docs/APP-STORE.md). A change to what sets it
 # apart builds it and tries it in the App Sandbox; run by hand, the
-# workflow can also make the signed package, have Apple check it, and
-# upload it to App Store Connect. An upload is not a submission: that is
-# made by hand in App Store Connect.
+# workflow can also build the app to sign, for both kinds of Mac. A Mac
+# signed in to Scramble Tools' Apple account signs and uploads it
+# (packaging/app-store/export.sh).
 name: App Store
 
 on:
@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: What to do with the signed package
+        description: What to do for the store
         type: choice
-        options: [none, check the setup, build, check with Apple, upload]
+        options: [none, check the setup, build]
         default: none
       screenshots:
         description: Take the store's screenshots
@@ -36,46 +36,20 @@ env:
 
 jobs:
   setup:
-    # The key and the app, before a Mac is asked for.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' }}
+    # What App Store Connect has of prev, only read.
+    if: ${{ inputs.package == 'check the setup' }}
     environment: release
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: packaging/app-store/check-setup.py
         env:
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-
-  signing:
-    # Signs an empty app as prev, to try that alone.
-    if: ${{ inputs.package == 'check the setup' }}
-    environment: release
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - name: Sign an empty app
-        env:
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-        run: |
-          contents=$RUNNER_TEMP/prev.app/Contents
-          mkdir -p "$contents/MacOS"
-          echo 'int main(void) { return 0; }' >"$RUNNER_TEMP/empty.c"
-          clang -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o "$contents/MacOS/prev" "$RUNNER_TEMP/empty.c"
-          plutil -create xml1 "$contents/Info.plist"
-          for pair in CFBundleIdentifier=run.prev CFBundleExecutable=prev CFBundleName=prev \
-            CFBundlePackageType=APPL CFBundleShortVersionString=0.0.1 CFBundleVersion=1 \
-            LSMinimumSystemVersion=13.0 LSApplicationCategoryType=public.app-category.productivity; do
-            plutil -insert "${pair%%=*}" -string "${pair#*=}" "$contents/Info.plist"
-          done
-          packaging/app-store/export.sh "$RUNNER_TEMP/prev.app" \
-            packaging/macos/app-store.entitlements "$RUNNER_TEMP/signed"
 
   sandbox:
-    if: ${{ inputs.package != 'check the setup' }}
+    if: ${{ github.event_name == 'push' || inputs.package == 'none' }}
     # The development build, signed ad hoc, which macOS holds to the same
     # sandbox.
     runs-on: macos-15
@@ -116,69 +90,31 @@ jobs:
           if-no-files-found: ignore
 
   package:
-    # For both kinds of Mac in one app, signed with the certificates Apple
-    # keeps for Scramble Tools. The App Store Connect API key belongs to
-    # the environment "release".
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package != 'none' && inputs.package != 'check the setup' }}
-    needs: [setup, sandbox]
-    environment: release
-    runs-on: macos-15
+    # For both kinds of Mac in one app, signed ad hoc until export.sh signs
+    # it for the store.
+    if: ${{ inputs.package == 'build' }}
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      # Apple's terms and the AGPL do not go together, so nothing is
-      # uploaded while prev is under it.
-      - if: inputs.package == 'upload'
-        name: License
-        run: |
-          if grep -q 'license = "AGPL' Cargo.toml; then
-            echo "prev is still under the AGPL; see docs/APP-STORE.md" >&2
-            exit 1
-          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           key: app-store-universal
-      - name: Package
+      - name: App
         run: packaging/macos/bundle.sh --app-store --out dist
         env:
           PREV_PRODUCTION: '1'
           # Each upload needs a higher number than the last.
           PREV_BUILD_NUMBER: ${{ github.run_number }}
-      - name: Sign
+      - name: Both kinds of Mac
         run: |
           for file in dist/prev.app/Contents/MacOS/prev dist/prev.app/Contents/Frameworks/*.dylib; do
             lipo "$file" -verify_arch arm64 x86_64
           done
-          packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
-        env:
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+          ditto -c -k --keepParent dist/prev.app dist/prev.app.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: app-store-package
-          path: dist/*.pkg
-      - if: inputs.package == 'check with Apple' || inputs.package == 'upload'
-        name: App Store Connect
-        env:
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-          UPLOAD: ${{ inputs.package == 'upload' }}
-        run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          key=~/.appstoreconnect/private_keys/AuthKey_$API_KEY_ID.p8
-          case $API_KEY in
-            *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
-            *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
-          esac
-          connect=(-f dist/*.pkg -t macos --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER")
-          xcrun altool --validate-app "${connect[@]}"
-          if [ "$UPLOAD" = true ]; then
-            xcrun altool --upload-app "${connect[@]}"
-          fi
-      - if: always()
-        name: Remove the key
-        run: rm -rf ~/.appstoreconnect/private_keys
+          name: app-store-app
+          path: dist/prev.app.zip
