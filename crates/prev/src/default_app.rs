@@ -573,8 +573,7 @@ mod platform {
             .map_err(Failure::Other)
     }
 
-    /// Counts the extensions whose default app is this prev.exe, or the
-    /// Microsoft Store's prev, which Windows knows by its id.
+    /// Counts the extensions whose default app is this prev.
     pub fn status() -> Option<Status> {
         let exe = std::env::current_exe().ok()?;
         let name = exe.file_name()?.to_string_lossy().to_lowercase();

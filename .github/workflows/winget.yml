@@ -1,15 +1,6 @@
 name: winget
 run-name: ${{ (github.event_name == 'release' || inputs.submit) && 'Send' || 'Check' }} ${{ github.event.release.tag_name || inputs.tag }}
 
-# Sends a published release to winget: its MSIs' new manifests for
-# ScrambleTools.prev, as a pull request to microsoft/winget-pkgs. What the
-# files don't say, such as the description and file types, is carried over
-# from the manifests winget has. It writes them as an artifact, waits for
-# that version to be approved, and submits what it wrote. Running it by
-# hand only writes them, or submits them too, such as after a failure.
-#
-# Omarchy needs no workflow: its package repository watches this one's
-# releases. See docs/RELEASING.md.
 on:
   release:
     types: [published]
@@ -35,9 +26,7 @@ env:
 jobs:
   prepare:
     if: github.event_name != 'release' || !github.event.release.prerelease
-    # wingetcreate runs on Windows alone.
     runs-on: windows-latest
-    # To see that WINGET_TOKEN is there before asking for approval.
     environment: release
     steps:
       - &wingetcreate
@@ -73,7 +62,6 @@ jobs:
           if ($LASTEXITCODE) { throw "wingetcreate failed with $LASTEXITCODE" }
         env:
           GH_TOKEN: ${{ github.token }}
-          # Only for GitHub's rate limit.
           WINGET_CREATE_GITHUB_TOKEN: ${{ github.token }}
           HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
       - uses: actions/upload-artifact@v4
@@ -95,7 +83,6 @@ jobs:
   submit:
     needs: approve
     runs-on: windows-latest
-    # For WINGET_TOKEN.
     environment: release
     steps:
       - *wingetcreate

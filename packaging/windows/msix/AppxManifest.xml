@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- prev's Microsoft Store package. msix.py fills in what stands in @,
-     from identity.env, Cargo.toml, i18n and the installer's prev.wxs. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
@@ -34,7 +32,6 @@
             </uap:SupportedFileTypes>
           </uap3:FileTypeAssociation>
         </uap:Extension>
-        <!-- "prev" in a terminal, and for agents that start its MCP server. -->
         <uap3:Extension Category="windows.appExecutionAlias" Executable="prev.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="prev.exe" />

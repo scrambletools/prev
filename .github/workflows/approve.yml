@@ -1,11 +1,5 @@
 name: Approve a store release
 
-# Holds a store's workflow until prev's owner approves sending that version
-# to that store. The job waits in the environment "store-approval", whose
-# required reviewer GitHub asks. GitHub lets the job through at once while
-# the environment has no reviewer, so it also checks that this run was
-# approved, and by whom. Run by hand, it tries the approval alone and sends
-# nothing. See docs/RELEASING.md.
 on:
   workflow_dispatch:
     inputs:
@@ -36,6 +30,7 @@ jobs:
     env:
       APPROVER: scrambletoolsdev
     steps:
+      # GitHub lets the job through at once while the environment has no reviewer.
       - name: Check who approved it
         run: |
           approved=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq '

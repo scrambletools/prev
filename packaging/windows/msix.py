@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Packages a Windows build of prev for the Microsoft Store, as MSIX.
-
-  msix.py --source dist --out packages --arch x64|arm64
-  msix.py --check [VERSION PACKAGE...]
-
-The package holds the same files as the installer (see build.ps1) and is
-not signed: the Store signs it. A test signs its own copy, as
-msix-test.ps1 does. --layout stops once the package's files are laid out,
-which works on any system. --check, before packages are submitted, refuses
-the placeholders in msix/identity.env, and packages that are not prev's
-for Intel and for ARM, of that version and with that identity.
-
-Packaging needs Pillow for the icons, and makepri and makeappx from the
-Windows SDK.
-"""
+"""Packages a Windows build of prev as MSIX for the Microsoft Store."""
 
 import argparse
 import pathlib
@@ -38,7 +24,6 @@ def identity():
 
 
 def version():
-    """prev's version in the Store's four parts, the last of which it keeps for itself."""
     text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     number = re.search(r'^version = "(.*)"', text, re.M)[1]
     if not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", number):
@@ -47,13 +32,11 @@ def version():
 
 
 def file_types():
-    """The installer's file types."""
     text = (HERE / "prev.wxs").read_text(encoding="utf-8")
     return re.search(r"<\?define Extensions = (\S+) \?>", text)[1].split(";")
 
 
 def languages():
-    """prev's own languages, English first as the default."""
     found = sorted(path.name for path in (ROOT / "i18n").iterdir() if path.is_dir())
     return ["en-US"] + [tag for tag in found if tag != "en"]
 
@@ -73,7 +56,6 @@ def manifest(names, arch):
 
 
 def icon(size, canvas=None):
-    """prev's icon, from the drawing of that size if there is one, amid a clear canvas."""
     from PIL import Image
 
     drawn = ICONS / f"{size}x{size}/apps/run.prev.png"
@@ -96,17 +78,14 @@ def assets(folder):
             ("Square44x44Logo", 44, 1),
             ("Square150x150Logo", 150, 0.6),
         ):
-            # Halves round up, as Windows rounds them.
             canvas = (size * scale + 50) // 100
             icon(round(canvas * share), canvas).save(folder / f"{name}.scale-{scale}.png")
-    # The taskbar, Start's list and Explorer, without a plate behind it.
     for size in (16, 24, 32, 48, 64, 256):
         for form in ("", "_altform-unplated", "_altform-lightunplated"):
             icon(size).save(folder / f"Square44x44Logo.targetsize-{size}{form}.png")
 
 
 def tool(name):
-    """A program of the newest Windows SDK, for this computer or, on ARM, Intel ones."""
     kits = pathlib.Path(r"C:\Program Files (x86)\Windows Kits\10\bin")
     found = [path for cpu in ("x64", "arm64") for path in kits.glob(f"10.*/{cpu}/{name}.exe")]
     if not found:
@@ -121,7 +100,6 @@ def run(*command):
 
 
 def check(names, placeholder, number, packages):
-    """Stops unless the packages may be submitted as `number`."""
     if placeholder:
         sys.exit("packaging/windows/msix/identity.env has no identity from Partner Center yet")
     wanted = {(names["NAME"], names["PUBLISHER"], f"{number}.0", arch) for arch in ("x64", "arm64")}
@@ -161,10 +139,9 @@ def main():
         assets(layout / "Assets")
         if options.layout:
             return
-        # The index that picks an icon for the screen's scale.
         config = pathlib.Path(scratch, "priconfig.xml")
         run(tool("makepri"), "createconfig", "/cf", config, "/dq", "en-US", "/o")
-        # Without this, makepri splits it by scale, for bundles.
+        # makepri would otherwise split the index by scale, for bundles.
         text = config.read_text(encoding="utf-8")
         config.write_text(re.sub(r"<packaging>.*?</packaging>", "", text, flags=re.S), encoding="utf-8")
         run(tool("makepri"), "new", "/pr", layout, "/cf", config, "/mn", layout / MANIFEST,

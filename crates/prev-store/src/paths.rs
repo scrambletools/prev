@@ -156,8 +156,7 @@ pub fn state_dir() -> Option<PathBuf> {
     known_dir("LOCALAPPDATA").map(|dir| dir.join(APP_DIR))
 }
 
-/// `%LOCALAPPDATA%\prev\cache`. From the Microsoft Store it is under the
-/// package's own folder, by the path other apps find its files at.
+/// `%LOCALAPPDATA%\prev\cache`, or its like in the package's own folder, where other apps find it.
 #[cfg(windows)]
 pub fn cache_dir() -> Option<PathBuf> {
     let local = known_dir("LOCALAPPDATA")?;

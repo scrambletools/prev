@@ -87,8 +87,6 @@ jobs:
         run: packaging\windows\install-test.ps1 -Packages packages -Arch arm64 -HasRuntime
 
   windows-store:
-    # The Microsoft Store's package, which no release has as a file. On the
-    # runner itself, as Windows containers install no such packages.
     if: ${{ !inputs.release && (inputs.only == 'all' || inputs.only == 'windows') }}
     strategy:
       fail-fast: false

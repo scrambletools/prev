@@ -43,8 +43,6 @@ pub fn updater() -> Updater {
         };
         return Updater::example(APP, &format!("{release}.{}", patch + 1), appimage);
     }
-    // The Microsoft Store updates what it installs, too; its package holds
-    // the same prev.exe as the installer.
     Updater::new(App {
         production: APP.production && !prev_store::package::active(),
         ..APP

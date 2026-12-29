@@ -1,12 +1,3 @@
-# Installs prev's Microsoft Store package and checks that it works as the
-# Store will install it: it starts, knows it is packaged, answers to
-# "prev" in a terminal, opens files, and uninstalls. Run on a machine that
-# is thrown away, by .github/workflows/install-test.yml:
-#
-#   msix-test.ps1 -Package prev-3.0.0-x64.msix
-#
-# The Store signs the package when it is submitted. Here a copy is signed
-# with a certificate made for the test, which this machine then trusts.
 param([Parameter(Mandatory)] [string] $Package)
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +26,6 @@ if (-not $installed) { throw 'The package is not installed' }
 $id = "$($installed.PackageFamilyName)!prev"
 Write-Host "Installed as $($installed.PackageFullName)"
 
-# The name in a terminal, which also tells that prev knows it is packaged.
 $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\prev.exe'
 $out = Join-Path $env:TEMP 'version.txt'
 cmd /c "`"$alias`" --version > `"$out`""
@@ -44,8 +34,6 @@ $version = (Get-Content -Raw $out).Trim()
 Write-Host $version
 if ($version -notmatch '^prev \d.* from the Microsoft Store$') { throw 'prev does not know it is packaged' }
 
-# Agents start the MCP server by the same name, and talk to it on its
-# standard input and output.
 $ask = Join-Path $env:TEMP 'initialize.json'
 $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
 [IO.File]::WriteAllText($ask, "$hello`n")
@@ -54,8 +42,6 @@ $answer = Get-Content -Raw $out
 if ($answer -notmatch '"serverInfo"') { throw "prev --mcp answered: $answer" }
 Write-Host 'prev --mcp answers'
 
-# Windows knows prev for a file type that nothing else here opens, by the
-# id the settings count default apps with.
 Add-Type -Namespace Shell -Name Assoc -MemberDefinition @'
 [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
 public static extern int AssocQueryStringW(int flags, int what, string type, string verb, System.Text.StringBuilder text, ref uint length);
@@ -66,8 +52,6 @@ $result = [Shell.Assoc]::AssocQueryStringW(0, 21, '.qoi', 'open', $text, [ref] $
 Write-Host ('.qoi opens with "{0}" (0x{1:X8})' -f $text, $result)
 if ("$text" -ne $id) { throw "Windows does not open .qoi with $id" }
 
-# From the Start menu, then a file from Explorer, which goes to the prev
-# that runs.
 function Wait-Window([string] $title) {
     foreach ($try in 1..30) {
         $running = @(Get-Process prev -ErrorAction SilentlyContinue)
@@ -81,13 +65,11 @@ Start-Process "shell:AppsFolder\$id"
 Wait-Window '*prev*'
 Write-Host 'prev opens from the Start menu'
 $picture = Join-Path $env:TEMP 'opened.qoi'
-# One gray pixel.
 [IO.File]::WriteAllBytes($picture, [byte[]] (0x71, 0x6F, 0x69, 0x66, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0xFE, 128, 128, 128, 0, 0, 0, 0, 0, 0, 0, 1))
 Invoke-Item $picture
 Wait-Window '*opened.qoi*'
 Write-Host 'prev opens a file'
 
-# New files under AppData go to the package's folder.
 $data = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalCache"
 Get-ChildItem $data -Recurse -File | ForEach-Object { Write-Host "  kept: $($_.FullName.Substring($data.Length))" }
 
