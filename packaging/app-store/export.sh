@@ -5,9 +5,10 @@
 #
 #   packaging/app-store/export.sh APP ENTITLEMENTS OUT
 #
-# API_KEY is an App Store Connect API key, the text of its .p8 file or that
-# in base64, with API_KEY_ID and API_ISSUER. Signing this way takes a key
-# with the role Admin.
+# It signs with the Apple account signed in to Xcode, in the Mac's desktop
+# session. Where there is none, API_KEY is an App Store Connect API key with
+# the role Admin, the text of its .p8 file or that in base64, with
+# API_KEY_ID and API_ISSUER.
 set -euo pipefail
 
 app=$1
@@ -15,12 +16,17 @@ entitlements=$2
 out=$3
 team=8EN7PJ4532
 work=$(mktemp -d)
-key="$work/key.p8"
-trap 'rm -f "$key"' EXIT
-case $API_KEY in
-    *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
-    *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
-esac
+account=()
+if [ -n "${API_KEY:-}" ]; then
+    key="$work/key.p8"
+    trap 'rm -f "$key"' EXIT
+    case $API_KEY in
+        *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
+        *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
+    esac
+    account=(-authenticationKeyPath "$key" -authenticationKeyID "$API_KEY_ID"
+        -authenticationKeyIssuerID "$API_ISSUER")
+fi
 name=$(basename "$app" .app)
 
 # An archive as Xcode makes it, around the app.
@@ -79,9 +85,7 @@ EOF
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
     -exportOptionsPlist "$work/options.plist" -allowProvisioningUpdates \
-    -authenticationKeyPath "$key" \
-    -authenticationKeyID "$API_KEY_ID" \
-    -authenticationKeyIssuerID "$API_ISSUER" 2>&1 | tee "$work/log" || {
+    ${account[@]+"${account[@]}"} 2>&1 | tee "$work/log" || {
     # What Apple answered is in the logs Xcode leaves.
     logs=$(sed -n 's/.*Created bundle at path "\(.*\)".*/\1/p' "$work/log" | head -1)
     [ -z "$logs" ] || grep -rhiE 'error|forbidden|permission|role' "$logs" | cut -c1-400 | sort -u | head -40
