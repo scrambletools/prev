@@ -90,7 +90,7 @@ Builds without it are development builds.
 
 ## Approving a store release
 
-No version goes public in a store until prev's owner approves that version
+No version is submitted to a store until prev's owner approves that version
 for that store. Everything before that runs by itself.
 
 - **winget** publishes what it is sent once its own checks pass, so the
@@ -99,9 +99,10 @@ for that store. Everything before that runs by itself.
   review of the environment `store-approval`, by email and on the run's
   page: Review deployments, `store-approval`, Approve and deploy. The run
   goes no further when it is rejected or left for 30 days.
-- **The Mac App Store** holds a version that has passed Apple's review until
-  the owner presses Release This Version in App Store Connect (see
-  [Mac App Store](#mac-app-store)).
+- **The Mac App Store** gets the version uploaded and prepared in App Store
+  Connect, and it is submitted for Apple's review only once approved in the
+  same way. Apple then holds a version that has passed until the owner
+  presses Release This Version (see [Mac App Store](#mac-app-store)).
 - **Omarchy** follows the releases here, so approving a release's
   publishing, in step 5, approves it for Omarchy too.
 
@@ -227,11 +228,12 @@ To set the listing up, once:
 ## Mac App Store
 
 Publishing a release runs `.github/workflows/app-store.yml`, which builds
-the store's prev at the release's tag, uploads it and submits it for
-review, beside the disk images on the release. The version goes public only
-when the owner approves it by pressing **Release This Version** in App
-Store Connect, once Apple's review is done. The workflow does nothing on a release
-until the repository variable `APP_STORE_UPDATES` is `true`, which waits
+the store's prev at the release's tag, uploads it and prepares the version
+in App Store Connect, beside the disk images on the release. It is submitted
+for Apple's review once the owner has
+[approved the version](#approving-a-store-release), and goes public when the
+owner presses **Release This Version** in App Store Connect after that
+review. The workflow does nothing on a release until the repository variable `APP_STORE_UPDATES` is `true`, which waits
 for the first version to be in the store. The release needs its `<release>`
 in the metainfo, whose summary is the store's What's New.
 [APP-STORE.md](APP-STORE.md) has the setup, and what to do when it fails.

@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Submits an uploaded build to the Mac App Store as an update.
+"""Prepares an uploaded build as an update in the Mac App Store, and submits it.
 
-    packaging/app-store/submit.py VERSION BUILD
+    packaging/app-store/submit.py --prepare VERSION BUILD
+    packaging/app-store/submit.py --submit VERSION BUILD
     packaging/app-store/submit.py --notes VERSION
 
-It waits until Apple has processed the build, makes the version in App
-Store Connect with the release's summary from the AppStream metadata as
+--prepare waits until Apple has processed the build, makes the version in
+App Store Connect with the release's summary from the AppStream metadata as
 What's New, answers the question on encryption as for the version people
-have now, and submits it for review. It never puts a version out: Apple
-holds an approved one until somebody presses Release This Version in App
-Store Connect.
+have now, and chooses the build. Nothing is submitted.
+
+--submit sends that version to Apple's review, which needs the approval of
+prev's owner first; the workflow App Store waits for it. It fails when the
+version has another build than the approved one. It never puts a version
+out: Apple holds one that passed until somebody presses Release This
+Version in App Store Connect.
+
 The first version is submitted by hand, as only that settles the answers
 an update keeps. Everything is safe to do again after a failure.
 
@@ -96,18 +102,37 @@ def declare(build, released):
             )
 
 
-def submit(version, build):
-    news = notes(version)
+def look(version):
+    """The app, this version and another unreleased one, if App Store Connect
+    has them, and the one people have."""
     app = next(each["id"] for each in get(f"apps?filter[bundleId]={BUNDLE}")["data"] if each["attributes"]["bundleId"] == BUNDLE)
     versions = get(f"apps/{app}/appStoreVersions?filter[platform]=MAC_OS&limit=200")["data"]
     released = next((each for each in versions if state(each) in RELEASED), None)
     if not released:
         raise SystemExit("no version is in the store yet; submit the first one by hand in App Store Connect")
     this = next((each for each in versions if each["attributes"]["versionString"] == version), None)
+    other = next((each for each in versions if each is not this and state(each) not in RELEASED), None)
+    return app, this, other, released
+
+
+def done(version, this):
     if this and state(this) in RELEASED | SUBMITTED:
         print(f"{version} is submitted already: {state(this)}")
+        return True
+    return False
+
+
+def held_back(one):
+    """Fails unless people get this version only once it is released by hand."""
+    if get(f"appStoreVersions/{one}")["data"]["attributes"].get("releaseType") != "MANUAL":
+        raise SystemExit("App Store Connect would release this version by itself, so it was not submitted")
+
+
+def prepare(version, build):
+    news = notes(version)
+    app, this, other, released = look(version)
+    if done(version, this):
         return
-    other = next((each for each in versions if each is not this and state(each) not in RELEASED), None)
     if other and state(other) not in EDITABLE:
         raise SystemExit(f"{other['attributes']['versionString']} is still {state(other)}; run this job again after it")
 
@@ -127,13 +152,26 @@ def submit(version, build):
         }
         this = call("POST", "appStoreVersions", {"data": body})["data"]
     one = this["id"]
-    # People get a version only once it is released by hand.
-    if get(f"appStoreVersions/{one}")["data"]["attributes"].get("releaseType") != "MANUAL":
-        raise SystemExit("App Store Connect would release this version by itself, so it was not submitted")
+    held_back(one)
     for each in get(f"appStoreVersions/{one}/appStoreVersionLocalizations")["data"]:
         body = {"type": "appStoreVersionLocalizations", "id": each["id"], "attributes": {"whatsNew": news}}
         call("PATCH", f"appStoreVersionLocalizations/{each['id']}", {"data": body})
     call("PATCH", f"appStoreVersions/{one}/relationships/build", link("builds", ready["id"]))
+    print(f"prepared {version} ({build}); it is not submitted")
+
+
+def submit(version, build):
+    app, this, _, _ = look(version)
+    if done(version, this):
+        return
+    if not this or state(this) not in EDITABLE:
+        raise SystemExit(f"{version} is not prepared in App Store Connect")
+    one = this["id"]
+    # Only what was approved: another run may have prepared another build.
+    chosen = (get(f"appStoreVersions/{one}/build").get("data") or {}).get("attributes", {}).get("version")
+    if chosen != build:
+        raise SystemExit(f"{version} has build {chosen} in App Store Connect, not {build}, so it was not submitted")
+    held_back(one)
 
     waiting = get(f"reviewSubmissions?filter[app]={app}&filter[platform]=MAC_OS&filter[state]=READY_FOR_REVIEW")["data"]
     if waiting:
@@ -165,7 +203,9 @@ if __name__ == "__main__":
         match sys.argv[1:]:
             case ["--notes", version]:
                 print(notes(version))
-            case [version, build]:
+            case ["--prepare", version, build]:
+                prepare(version, build)
+            case ["--submit", version, build]:
                 submit(version, build)
             case _:
                 raise SystemExit(__doc__)

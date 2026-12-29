@@ -102,15 +102,23 @@ versions after 2.6.0, which are under the MIT License.
 
 Once the first version is in the store, set the repository variable
 `APP_STORE_UPDATES` to `true`. From then on publishing a release also
-builds that version for the store, uploads it and submits it for review,
-and Apple's mail says when it is approved. Until then a release sends
-nothing to Apple.
+builds that version for the store, uploads it and prepares it in App Store
+Connect: the version, its What's New and its build. Until then a release
+sends nothing to Apple.
 
-**No version goes public by itself.** Apple holds an approved one as
-"Pending Developer Release" until Scramble Tools' owner has approved that
-version and presses **Release This Version** on its page in App Store
-Connect. Nothing here presses it, and `submit.py` refuses to submit a
-version that Apple would release by itself.
+Two things are left to prev's owner, for every version:
+
+1. **Approve it for Apple's review.** The run then waits for a review of
+   the environment `store-approval` on GitHub
+   ([Approving a store release](RELEASING.md#approving-a-store-release)).
+   The prepared version can be looked at in App Store Connect first. Once
+   approved, that very build is submitted; if the version has another build
+   by then, or the environment has no reviewer, nothing is.
+2. **Release it.** Apple holds a version that passed as "Pending Developer
+   Release", and says so by mail, until the owner presses **Release This
+   Version** on its page in App Store Connect. Nothing here presses it, and
+   `submit.py` refuses to submit a version that Apple would release by
+   itself.
 
 - What's New is the release's summary in `data/run.prev.metainfo.xml`,
   without the sentences that name other systems. See it with
@@ -118,9 +126,10 @@ version that Apple would release by itself.
 - The encryption answer is the one the released version has. The rest of
   the listing stays as it is, and is changed in App Store Connect.
 - When Apple rejects a version, or a job fails, the direct download is not
-  touched. Run the failed job again when only `submit` failed. Otherwise
-  send the release again with a new build number:
-  `gh workflow run app-store.yml --ref vX.Y.Z -f package=submit`.
+  touched. Run the failed job again when only `prepare` or `submit`
+  failed. Otherwise send the release again with a new build number:
+  `gh workflow run app-store.yml --ref vX.Y.Z -f package=submit`, which
+  waits for approval too; `package=prepare` stops before that.
 
 Each upload has a higher build number, the workflow's run number, so a
 version can be uploaded again.

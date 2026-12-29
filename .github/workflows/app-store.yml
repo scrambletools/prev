@@ -1,10 +1,12 @@
 # The Mac App Store's prev (docs/APP-STORE.md). A change to what sets it
 # apart builds it and tries it in the App Sandbox. Publishing a release
 # builds that version for both kinds of Mac, signs it, uploads it and
-# submits it for review, once the repository variable APP_STORE_UPDATES is
-# "true"; it goes public only when released by hand in App Store Connect. Run by hand, the workflow does as much of that as is chosen; a
-# Mac signed in to Scramble Tools' Apple account can sign and upload what
-# it builds too (packaging/app-store/export.sh).
+# prepares it in App Store Connect, once the repository variable
+# APP_STORE_UPDATES is "true". It is submitted for review only when prev's
+# owner approves it (approve.yml), and goes public only when released by
+# hand in App Store Connect. Run by hand, the workflow does as much of that
+# as is chosen; a Mac signed in to Scramble Tools' Apple account can sign
+# and upload what it builds too (packaging/app-store/export.sh).
 name: App Store
 
 on:
@@ -25,7 +27,7 @@ on:
       package:
         description: What to do for the store
         type: choice
-        options: [none, check the setup, build, sign, upload, submit]
+        options: [none, check the setup, build, sign, upload, prepare, submit]
         default: none
       screenshots:
         description: Take the store's screenshots
@@ -124,11 +126,11 @@ jobs:
     # it for the store.
     if: >-
       github.event_name == 'release' && !github.event.release.prerelease && vars.APP_STORE_UPDATES == 'true'
-      || contains(fromJSON('["build", "sign", "upload", "submit"]'), inputs.package)
+      || contains(fromJSON('["build", "sign", "upload", "prepare", "submit"]'), inputs.package)
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - if: github.event_name == 'release' || inputs.package == 'submit'
+      - if: github.event_name == 'release' || inputs.package == 'prepare' || inputs.package == 'submit'
         name: What's New
         run: packaging/app-store/submit.py --notes "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
       - uses: dtolnay/rust-toolchain@stable
@@ -178,7 +180,7 @@ jobs:
           ditto -x -k prev.app.zip dist
           packaging/app-store/export.sh $UPLOAD dist/prev.app packaging/macos/app-store.entitlements dist
         env:
-          UPLOAD: ${{ (github.event_name == 'release' || inputs.package == 'upload' || inputs.package == 'submit') && '--upload' || '' }}
+          UPLOAD: ${{ (github.event_name == 'release' || inputs.package == 'upload' || inputs.package == 'prepare' || inputs.package == 'submit') && '--upload' || '' }}
           API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
           API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
@@ -187,16 +189,44 @@ jobs:
           name: app-store-package
           path: dist/*.pkg
 
-  submit:
+  prepare:
     # By itself, so that it can be run again without another upload.
-    if: ${{ github.event_name == 'release' || inputs.package == 'submit' }}
+    if: ${{ github.event_name == 'release' || inputs.package == 'prepare' || inputs.package == 'submit' }}
     needs: sign
+    environment: release
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: sed -n 's/^version = "\(.*\)"/version=\1/p' Cargo.toml | head -1 >>"$GITHUB_OUTPUT"
+      - run: packaging/app-store/submit.py --prepare "$VERSION" "$GITHUB_RUN_NUMBER"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+
+  approve:
+    if: ${{ github.event_name == 'release' || inputs.package == 'submit' }}
+    needs: prepare
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approve.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }} (build ${{ github.run_number }})
+      store: Apple's review for the Mac App Store
+
+  submit:
+    needs: [prepare, approve]
     environment: release
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: packaging/app-store/submit.py "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" "$GITHUB_RUN_NUMBER"
+      - run: packaging/app-store/submit.py --submit "$VERSION" "$GITHUB_RUN_NUMBER"
         env:
+          VERSION: ${{ needs.prepare.outputs.version }}
           API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
           API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
