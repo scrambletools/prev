@@ -88,11 +88,10 @@ jobs:
           PREV_TESSDATA: ${{ runner.temp }}/tessdata
           PREV_TESSDATA_REQUIRED: 1
       # Photos of several makes, developed by macOS itself.
-      - if: matrix.arch == 'arm64'
-        name: Camera RAW
+      - name: Camera RAW
         run: |
           scripts/fetch-raw-samples.sh "$RUNNER_TEMP/raw"
-          cargo test --release -p prev-image --test raw_samples -- --nocapture
+          cargo test --release -p prev-image --test raw_samples ${{ matrix.arch == 'x86_64' && '--target x86_64-apple-darwin' || '' }} -- --nocapture
         env:
           PREV_RAW_SAMPLES: ${{ runner.temp }}/raw
           PREV_RAW_SAMPLES_REQUIRED: 1
