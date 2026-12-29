@@ -53,6 +53,21 @@ pub struct TextEdit {
 }
 
 impl TextEdit {
+    /// Whether any of the selected text, or of all of it when none is
+    /// selected, has a color other than the box's.
+    pub fn has_own_color(&self) -> bool {
+        let range = crate::pdf::rich_editor::selection(&self.content);
+        let mut start = 0;
+        self.runs.iter().any(|run| {
+            let end = start + run.text.len();
+            let inside = range
+                .as_ref()
+                .is_none_or(|range| start < range.end && range.start < end);
+            start = end;
+            inside && run.color.is_some()
+        })
+    }
+
     fn restyle(&mut self, range: std::ops::Range<usize>, change: RunChange) {
         self.runs = prev_pdf::rich::restyle(&self.runs, &self.content.text(), range, change);
     }
@@ -2564,5 +2579,33 @@ mod tests {
             assert_eq!(annotation.style.text_color, BLUE);
             assert!(annotation.runs.is_empty());
         });
+    }
+
+    #[test]
+    fn text_with_its_own_color_goes_back_to_the_boxs() {
+        let own = |viewer: &PdfViewer| viewer.edit.text.as_ref().unwrap().has_own_color();
+        let reset = EditMessage::TextRun(RunChange::Color(None));
+        for select in [true, false] {
+            typing("hello world", |viewer| {
+                assert!(!own(viewer));
+                act(viewer, text_editor::Action::SelectWord);
+                send(viewer, EditMessage::TextRun(RunChange::Color(Some(BLUE))));
+                assert!(own(viewer));
+                // Before the word: nothing of "hello" is colored.
+                let to_start = text_editor::Motion::DocumentStart;
+                act(viewer, text_editor::Action::Move(to_start));
+                assert!(own(viewer), "some of the text, with none selected");
+                act(viewer, text_editor::Action::SelectWord);
+                assert!(!own(viewer));
+                if select {
+                    act(viewer, text_editor::Action::SelectAll);
+                } else {
+                    act(viewer, text_editor::Action::Move(to_start));
+                }
+                send(viewer, reset.clone());
+                assert!(!own(viewer));
+                assert!(typed(viewer).runs.is_empty());
+            });
+        }
     }
 }

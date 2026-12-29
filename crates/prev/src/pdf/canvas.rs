@@ -396,11 +396,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         let view = visible_area(bounds, viewport);
         let scale = viewer.render_scale();
         let points_to_pixels = scale / viewer.device_scale;
-        let palette = theme.extended_palette();
-        let selection_color = Color {
-            a: 0.35,
-            ..palette.primary.base.color
-        };
+        let selection_color = colors::selection_on(theme, colors::page(viewer.colors));
 
         let pages: Vec<(usize, Rectangle)> = viewer
             .layout
@@ -571,7 +567,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 if let Some((pointed_page, rect, _)) = viewer.pointed
                     && pointed_page == page
                 {
-                    let accent = theme.palette().primary;
+                    let accent = colors::accent(theme, viewer.colors);
                     // Room around the area, and a shadow that sets the
                     // outline off on light and dark pages alike.
                     let bounds = to_screen(rect).expand(6.0);
@@ -644,7 +640,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         // Annotations being made or moved, and the selection, as vector
         // geometry above everything else.
         use iced::advanced::graphics::geometry::Renderer as _;
-        let accent = crate::ui::Scheme::of(theme).primary;
+        let accent = colors::accent(theme, viewer.colors);
         let mut frame = iced::widget::canvas::Frame::new(renderer, viewport.size());
         let mapping_for = |page: usize| {
             let (_, page_rect) = pages.iter().find(|(visible, _)| *visible == page)?;

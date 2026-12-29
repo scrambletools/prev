@@ -78,6 +78,10 @@ All notable changes to prev. Versions follow
 - Selecting text in a text box with the mouse stopped as soon as the
   pointer left the line, and a drag begun just beside the text closed the
   box.
+- Selected text could hardly be seen on a white page in a dark theme, in
+  the page as well as in text boxes, notes and form fields.
+- The button that gives text back its box's color is dimmed when the text
+  has no color of its own.
 
 ## [2.6.0] - 2026-12-27
 

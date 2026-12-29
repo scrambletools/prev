@@ -228,12 +228,34 @@ fn page_face(font: Font) -> Face {
     }
 }
 
+/// The swatch that takes text's own color away, dimmed without a message.
+fn reset_swatch<'a>(message: Option<Message>) -> Element<'a, Message> {
+    let ring = container(space().width(20).height(20)).style(|theme: &Theme| {
+        iced::widget::container::Style {
+            border: iced::Border {
+                color: Scheme::of(theme).outline_variant,
+                width: 1.0,
+                radius: shape::FULL.into(),
+            },
+            ..Default::default()
+        }
+    });
+    let cross = container(icon::icon(Icon::Close, 16)).center(20);
+    button::custom(ButtonKind::Standard, stack![ring, cross])
+        .size(button::Size::ExtraSmall)
+        .unpadded()
+        .width(component::SWATCH_WIDTH)
+        .on_press_maybe(message)
+        .into()
+}
+
 /// The height of the bar over a text box being typed in.
 const TEXT_RUN_BAR_HEIGHT: f32 = 40.0;
 
 /// Bold, italic and colors for the selected text of the box being typed
-/// in; a swatch without a color gives the text back the box's own.
-fn text_run_bar<'a>() -> Element<'a, Message> {
+/// in; a swatch without a color gives the text back the box's own, if it
+/// is `colored` otherwise.
+fn text_run_bar<'a>(colored: bool) -> Element<'a, Message> {
     let change = |change| edit(EditMessage::TextRun(change));
     // Tooltips go above: below, they would cover the text.
     let tool = |glyph, label, message| {
@@ -252,7 +274,7 @@ fn text_run_bar<'a>() -> Element<'a, Message> {
         ),
         component::toolbar_divider(),
         component::tip_above(
-            component::swatch(None, false, change(RunChange::Color(None))),
+            reset_swatch(colored.then(|| change(RunChange::Color(None)))),
             crate::fl!("markup-text-box-color"),
         ),
     ]
@@ -1131,19 +1153,21 @@ impl PdfWindow {
                             iced::widget::text_editor::Style {
                                 background: paper.into(),
                                 border: iced::Border {
-                                    color: scheme.primary,
+                                    color: colors::accent_on(theme, paper),
                                     width: 2.0,
                                     radius: 2.0.into(),
                                 },
                                 placeholder: scheme.outline,
                                 value: text_color,
-                                selection: crate::ui::faded(scheme.primary, 0.3),
+                                selection: colors::selection_on(theme, paper),
                             }
                         }),
                 ))
                 .width((annotation.rect.width() * scale - 2.0 * inset).max(0.0) + 2.0 * EDITOR_PAD);
                 editor_shift = (inset - EDITOR_PAD, inset - EDITOR_PAD + drop);
-                column![text_run_bar(), field].spacing(4).into()
+                column![text_run_bar(edit.has_own_color()), field]
+                    .spacing(4)
+                    .into()
             } else {
                 note_card(editor, edit.page, annotation)
             };
@@ -1185,14 +1209,14 @@ impl PdfWindow {
                     iced::widget::text_input::Style {
                         background: paper.into(),
                         border: iced::Border {
-                            color: scheme.primary,
+                            color: colors::accent_on(theme, paper),
                             width: 2.0,
                             radius: 2.0.into(),
                         },
                         icon: scheme.on_surface_variant,
                         placeholder: scheme.outline,
                         value: ink,
-                        selection: crate::ui::faded(scheme.primary, 0.3),
+                        selection: colors::selection_on(theme, paper),
                     }
                 });
             let input = container(input)
@@ -1529,13 +1553,12 @@ fn note_card<'a>(
                     .size(14)
                     .placeholder(crate::fl!("markup-note-placeholder"))
                     .style(move |theme: &Theme, _status| {
-                        let scheme = Scheme::of(theme);
                         iced::widget::text_editor::Style {
                             background: Color::TRANSPARENT.into(),
                             border: iced::Border::default(),
                             placeholder: Color::from_rgb(0.5, 0.5, 0.4),
                             value: Color::from_rgb(0.1, 0.1, 0.1),
-                            selection: crate::ui::faded(scheme.primary, 0.3),
+                            selection: colors::selection_on(theme, yellow),
                         }
                     })
             ),
