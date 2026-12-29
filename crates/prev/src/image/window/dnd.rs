@@ -127,6 +127,7 @@ impl ImageWindow {
         if self.items.len() == first {
             return Task::none();
         }
+        crate::recents::opened(&self.items[first].path);
         self.sidebar = true;
         self.select(first)
     }

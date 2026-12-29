@@ -1325,6 +1325,14 @@ impl ImageWindow {
         self.placement().map_or(1.0, |placement| placement.zoom)
     }
 
+    /// Shows the image at `path`, if the window has it.
+    pub fn show(&mut self, path: &Path) -> Task<Message> {
+        match self.items.iter().position(|item| item.path == path) {
+            Some(index) => self.select(index),
+            None => Task::none(),
+        }
+    }
+
     fn select(&mut self, index: usize) -> Task<Message> {
         if index >= self.items.len() || index == self.current {
             return Task::none();

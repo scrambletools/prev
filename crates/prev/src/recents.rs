@@ -1,14 +1,29 @@
 //! Recent files and where each PDF was left, unless the settings turn that off.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use prev_store::recent::{self, Place, RecentStore};
-use prev_store::sandbox;
+use prev_store::{paths, sandbox};
 
 use crate::filetype::{self, FileKind};
 
 static REMEMBERING: AtomicBool = AtomicBool::new(true);
+
+type Handler = Box<dyn Fn() + Send + Sync>;
+static CHANGED: OnceLock<Handler> = OnceLock::new();
+
+/// Calls `handler`, on any thread, whenever the list of files changed.
+pub fn on_change(handler: impl Fn() + Send + Sync + 'static) {
+    let _ = CHANGED.set(Box::new(handler));
+}
+
+fn changed() {
+    if let Some(handler) = CHANGED.get() {
+        handler();
+    }
+}
 
 /// A file for the start window's list.
 #[derive(Debug, Clone)]
@@ -29,9 +44,24 @@ pub fn remembering() -> bool {
     REMEMBERING.load(Ordering::Relaxed)
 }
 
-/// Puts `path` at the top of the recent files.
+/// Whether the file at `path`, with its links resolved, is there only for
+/// a while: in the system's temporary folder, or where prev writes files
+/// for dragging out.
+fn passes_soon(path: &Path) -> bool {
+    let shared = cfg!(unix).then(|| PathBuf::from("/tmp"));
+    [
+        Some(std::env::temp_dir()),
+        shared,
+        Some(crate::drag::folder()),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|folder| path.starts_with(paths::canonical(&folder)))
+}
+
+/// Puts `path` at the top of the recent files, unless it will not last.
 pub fn opened(path: &Path) {
-    if !remembering() {
+    if !remembering() || passes_soon(path) {
         return;
     }
     let path = path.to_path_buf();
@@ -41,6 +71,7 @@ pub fn opened(path: &Path) {
             let moved = store.opened(&path);
             store.keep_access(&path, access) || moved
         });
+        changed();
     });
 }
 
@@ -70,7 +101,8 @@ pub fn latest(count: usize) -> Vec<Recent> {
                 .and_then(sandbox::regain)
                 .unwrap_or_else(|| path.to_path_buf());
             let kind = filetype::detect_path(&path).ok()??;
-            Some(Recent { path, kind })
+            // Versions before this one listed such files.
+            (!passes_soon(&path)).then_some(Recent { path, kind })
         })
         .take(count)
         .collect()
@@ -94,6 +126,7 @@ pub fn clear() {
         *store = RecentStore::default();
         known
     });
+    changed();
 }
 
 fn change(change: impl FnOnce(&mut RecentStore) -> bool) {
@@ -101,5 +134,23 @@ fn change(change: impl FnOnce(&mut RecentStore) -> bool) {
         && let Err(error) = recent::update(&path, change)
     {
         eprintln!("prev: could not keep the recent files: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_that_go_away_are_not_remembered() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.pdf");
+        std::fs::write(&file, b"%PDF-1.7").unwrap();
+        assert!(passes_soon(&paths::canonical(&file)));
+        let dragged = crate::drag::folder().join("a.png");
+        assert!(passes_soon(&paths::canonical(&dragged)));
+        assert!(!passes_soon(&paths::canonical(Path::new(env!(
+            "CARGO_MANIFEST_DIR"
+        )))));
     }
 }

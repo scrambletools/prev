@@ -516,4 +516,23 @@ mod tests {
         }
         assert_eq!(stage.play.zoomed(), super::super::view::MAX_ZOOM);
     }
+
+    #[test]
+    fn a_window_shows_the_image_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = ["a.png", "b.png", "c.png"].map(|name| dir.path().join(name));
+        for path in &paths {
+            image::RgbImage::new(4, 4).save(path).unwrap();
+        }
+        let files = paths
+            .iter()
+            .map(|path| (path.clone(), Source::Raster(ImageFormat::Png)));
+        let (mut window, _) = ImageWindow::open(files.collect());
+        for path in paths.iter().rev() {
+            let _ = window.show(path);
+            assert_eq!(window.current_path(), path);
+        }
+        let _ = window.show(&dir.path().join("other.png"));
+        assert_eq!(window.current_path(), paths[0]);
+    }
 }

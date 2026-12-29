@@ -17,7 +17,10 @@ pub(crate) enum External {
     OpenPaths(Vec<PathBuf>),
     /// A menu bar item was chosen.
     #[cfg(target_os = "macos")]
-    Menu(prev::shortcuts::Action),
+    Menu(prev::menu_macos::Chosen),
+    /// Files were added to the recent ones, or all were forgotten.
+    #[cfg(target_os = "macos")]
+    RecentChanged,
     OmarchyThemeChanged,
     Drag(prev::dnd::DragEvent),
     /// A request on the control channel, for `prev --mcp` and other
@@ -132,7 +135,9 @@ fn main() -> iced::Result {
             send(&files, External::OpenPaths(paths))
         });
         let menu = sender.clone();
-        prev::menu_macos::set_handler(move |action| send(&menu, External::Menu(action)));
+        prev::menu_macos::set_handler(move |chosen| send(&menu, External::Menu(chosen)));
+        let recent = sender.clone();
+        prev::recents::on_change(move || send(&recent, External::RecentChanged));
     }
 
     let omarchy_dir = omarchy::current_theme_dir();

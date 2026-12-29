@@ -41,8 +41,9 @@ For a walkthrough of every feature with more screenshots, see
 - **Sidebar:** page thumbnails, table of contents and bookmarks, resizable
   by dragging its edge.
 - **Picks up where you left off:** a PDF opens at the page, zoom and
-  layout you left it at, and the start window lists recent files. One
-  switch in Settings turns this off and forgets them.
+  layout you left it at, and the start window lists recent files, except
+  those in the temporary folder. One switch in Settings turns this off
+  and forgets them.
 - **Search** with every match highlighted, next/previous navigation, and
   a sidebar list of the matches by page, each with the words around it.
 - **Text in scans:** with "Recognize text in scans" on in Settings, pages
@@ -327,6 +328,8 @@ Every package has every feature. Some depend on where prev runs:
     signatures, version history and bookmarks beside it.
   - Shortcuts use ⌘ where Linux and Windows use Ctrl, and the menus are
     in the menu bar.
+  - File > Open Recent and the menu of prev's Dock icon list the files
+    opened last, the Dock's also while prev isn't running.
   - Command, as well as Shift, moves pages dragged out, as in Finder.
   - HEIC, AVIF and camera RAW are read by macOS itself. RAW files open
     from [the cameras Apple supports](https://support.apple.com/127493),

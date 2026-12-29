@@ -13,6 +13,8 @@ use prev::dnd::DragEvent;
 use prev::filetype::{self, FileKind};
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, MarkdownWindow};
+#[cfg(target_os = "macos")]
+use prev::menu_macos::Chosen;
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use prev::recents::{self, Recent};
 use prev::shortcuts::{self, Action};
@@ -386,6 +388,9 @@ pub enum Message {
     RecentFiles(Vec<Recent>),
     OpenRecent(TabId, PathBuf),
     ClearRecent,
+    /// The files for the menu bar and the Dock.
+    #[cfg(target_os = "macos")]
+    MenuRecentFiles(Vec<Recent>),
     RememberFilesToggled(bool),
     OpenInTabsToggled(bool),
     /// Settings: text recognition and its languages.
@@ -468,6 +473,8 @@ impl Prev {
         prev.reload_omarchy();
         let recognition = prev.start_recognition();
         let task = prev.open_paths(paths);
+        #[cfg(target_os = "macos")]
+        let task = Task::batch([task, load_menu_recent()]);
         let system = iced::system::theme().map(Message::SystemTheme);
         // The portal's own answer, in case it came after iced stopped
         // waiting for it.
@@ -544,11 +551,17 @@ impl Prev {
             .collect();
         let mut tasks = Vec::new();
         let mut images = Vec::new();
+        let mut forward = Vec::new();
         for path in paths {
             let path = prev_store::paths::canonical(&path);
             if let Some(id) = self.tab_showing(&path) {
                 recents::opened(&path);
-                tasks.push(self.bring_forward(id));
+                // Of several in one window, the first is shown.
+                if !forward.contains(&id) {
+                    forward.push(id);
+                    tasks.push(self.bring_forward(id));
+                    tasks.push(self.with_images(id, |images| images.show(&path)));
+                }
                 continue;
             }
             let kind = filetype::detect_path(&path);
@@ -895,12 +908,29 @@ impl Prev {
             Message::External(External::Control(call)) => self.control(call),
             Message::External(External::Assistant(id, heard)) => self.panel_heard(id, heard),
             #[cfg(target_os = "macos")]
-            Message::External(External::Menu(action)) => match (self.focused_window(), action) {
-                (Some(id), action) => self.shortcut(id, action),
-                (None, Action::Quit) => quit(),
-                (None, Action::Open) => Task::perform(dialog::open_files(), Message::OpenChosen),
-                (None, _) => Task::none(),
-            },
+            Message::External(External::Menu(Chosen::Action(action))) => {
+                match (self.focused_window(), action) {
+                    (Some(id), action) => self.shortcut(id, action),
+                    (None, Action::Quit) => quit(),
+                    (None, Action::Open) => {
+                        Task::perform(dialog::open_files(), Message::OpenChosen)
+                    }
+                    (None, _) => Task::none(),
+                }
+            }
+            #[cfg(target_os = "macos")]
+            Message::External(External::Menu(Chosen::Recent(path))) => self.open_paths(vec![path]),
+            #[cfg(target_os = "macos")]
+            Message::External(External::Menu(Chosen::ClearRecent)) => {
+                self.update_inner(Message::ClearRecent)
+            }
+            #[cfg(target_os = "macos")]
+            Message::External(External::RecentChanged) => load_menu_recent(),
+            #[cfg(target_os = "macos")]
+            Message::MenuRecentFiles(files) => {
+                prev::menu_macos::show_recent(files);
+                Task::none()
+            }
             // Logging out may give a window no chance to close, so its place is kept here too.
             Message::WindowUnfocused(id) => {
                 let places: Vec<_> = self
@@ -2421,6 +2451,15 @@ fn load_recent() -> Task<Message> {
     Task::perform(
         prev::image::editor::spawn(|| recents::latest(RECENT_SHOWN)),
         |files| Message::RecentFiles(files.unwrap_or_default()),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn load_menu_recent() -> Task<Message> {
+    let count = prev::menu_macos::recent_count();
+    Task::perform(
+        prev::image::editor::spawn(move || recents::latest(count)),
+        |files| Message::MenuRecentFiles(files.unwrap_or_default()),
     )
 }
 

@@ -8,46 +8,75 @@
 //! `copy:` and the like; prev's window does not, so the keys reach its
 //! text fields, pages and images as before. Items show the shortcuts in
 //! effect, the settings' `[keys]` included.
+//!
+//! The recent files are prev's own list, under File > Open Recent. The
+//! Dock shows them too, from the copy AppKit keeps for it.
+
+#![allow(unsafe_code)]
 
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use iced::keyboard::key::Named;
 use muda::accelerator::{Accelerator, Code, Modifiers};
 use muda::{AboutMetadata, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use objc2::MainThreadMarker;
+use objc2_app_kit::NSDocumentController;
+use objc2_foundation::NSURL;
 
+use crate::recents::Recent;
 use crate::shortcuts::{self, Action};
+
+/// What was chosen in the menu bar.
+#[derive(Debug, Clone)]
+pub enum Chosen {
+    Action(Action),
+    /// A file under File > Open Recent.
+    Recent(PathBuf),
+    ClearRecent,
+}
 
 thread_local! {
     /// The menu bar in use; AppKit only borrows it.
     static MENU: RefCell<Option<Menu>> = const { RefCell::new(None) };
     /// The item that closes what is in front: a tab, or a window with one.
     static CLOSE: RefCell<Option<MenuItem>> = const { RefCell::new(None) };
+    /// File > Open Recent, and the files it lists, newest first.
+    static RECENT: RefCell<Option<Submenu>> = const { RefCell::new(None) };
+    static RECENT_FILES: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
 }
 
-type Handler = Box<dyn Fn(Action) + Send>;
+type Handler = Box<dyn Fn(Chosen) + Send>;
 static HANDLER: Mutex<Option<Handler>> = Mutex::new(None);
 
-/// Calls `handler` with the action of each menu item chosen.
-pub fn set_handler(handler: impl Fn(Action) + Send + 'static) {
+/// Calls `handler` with what each menu item chosen stands for.
+pub fn set_handler(handler: impl Fn(Chosen) + Send + 'static) {
     *HANDLER.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(handler));
     MenuEvent::set_event_handler(Some(|event: MenuEvent| {
         if event.id.as_ref() == PRIVACY {
             crate::portal::open_url(PRIVACY_POLICY);
             return;
         }
-        let Some(action) = ACTIONS
-            .iter()
-            .find(|(id, _)| *id == event.id.as_ref())
-            .map(|(_, action)| *action)
-        else {
+        let id = event.id.as_ref();
+        let chosen = if let Some(path) = id.strip_prefix(RECENT_FILE) {
+            Chosen::Recent(PathBuf::from(path))
+        } else if id == CLEAR_RECENT {
+            Chosen::ClearRecent
+        } else if let Some((_, action)) = ACTIONS.iter().find(|(known, _)| *known == id) {
+            Chosen::Action(*action)
+        } else {
             return;
         };
         if let Some(handler) = &*HANDLER.lock().unwrap_or_else(|e| e.into_inner()) {
-            handler(action);
+            handler(chosen);
         }
     }));
 }
+
+/// The ids of the files under Open Recent are this and their path.
+const RECENT_FILE: &str = "recent:";
+const CLEAR_RECENT: &str = "clear-recent";
 
 /// The item for the privacy policy, which the Mac App Store asks each app
 /// to link to.
@@ -283,6 +312,95 @@ pub fn name_close(tab: bool) {
     });
 }
 
+/// How many files the system has apps list, as set in System Settings.
+pub fn recent_count() -> usize {
+    MainThreadMarker::new().map_or(0, |mtm| {
+        NSDocumentController::sharedDocumentController(mtm).maximumRecentDocumentCount()
+    })
+}
+
+/// Lists `files`, newest first, under File > Open Recent and in the menu
+/// of the Dock icon. Called on the main thread.
+pub fn show_recent(files: Vec<Recent>) {
+    let files: Vec<PathBuf> = files.into_iter().map(|file| file.path).collect();
+    show_in_dock(&files);
+    RECENT_FILES.with(|slot| *slot.borrow_mut() = files);
+    RECENT.with(|slot| {
+        if let Some(menu) = &*slot.borrow() {
+            while menu.remove_at(0).is_some() {}
+            if let Err(error) = fill_recent(menu) {
+                eprintln!("prev: could not list the recent files: {error}");
+            }
+        }
+    });
+}
+
+/// Gives `files` to the system, which shows them in the Dock icon's menu,
+/// also while prev is not running.
+fn show_in_dock(files: &[PathBuf]) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let controller = NSDocumentController::sharedDocumentController(mtm);
+    let listed: Vec<PathBuf> = controller
+        .recentDocumentURLs()
+        .iter()
+        .filter_map(|url| url.to_file_path())
+        .collect();
+    if listed == files {
+        return;
+    }
+    // A file the list has moves to the top when it is told again. One it
+    // should no longer have can only go with all the others.
+    if listed.iter().any(|path| !files.contains(path)) {
+        // SAFETY: the sender may be left out.
+        unsafe { controller.clearRecentDocuments(None) };
+    }
+    for path in files.iter().rev() {
+        if let Some(url) = NSURL::from_file_path(path) {
+            controller.noteNewRecentDocumentURL(&url);
+        }
+    }
+}
+
+fn fill_recent(menu: &Submenu) -> muda::Result<()> {
+    RECENT_FILES.with(|slot| {
+        let files = slot.borrow();
+        for (path, name) in files.iter().zip(names(&files)) {
+            let id = format!("{RECENT_FILE}{}", path.display());
+            // The menu would take a single & as marking a letter.
+            menu.append(&MenuItem::with_id(id, name.replace('&', "&&"), true, None))?;
+        }
+        if !files.is_empty() {
+            menu.append(&PredefinedMenuItem::separator())?;
+        }
+        let label = crate::fl!("menu-clear-recent");
+        menu.append(&MenuItem::with_id(
+            CLEAR_RECENT,
+            label,
+            !files.is_empty(),
+            None,
+        ))
+    })
+}
+
+/// The names to list `files` by, with their folder where two have the
+/// same.
+fn names(files: &[PathBuf]) -> Vec<String> {
+    let name = |path: &Path| path.file_name().map(|name| name.display().to_string());
+    files
+        .iter()
+        .map(|path| {
+            let own = name(path).unwrap_or_else(|| path.display().to_string());
+            let shared = files.iter().filter(|other| name(other) == name(path));
+            match path.parent().and_then(name) {
+                Some(folder) if shared.count() > 1 => format!("{own} \u{2014} {folder}"),
+                _ => own,
+            }
+        })
+        .collect()
+}
+
 fn build() -> muda::Result<Menu> {
     use crate::fl;
     let separator = PredefinedMenuItem::separator;
@@ -317,12 +435,16 @@ fn build() -> muda::Result<Menu> {
     }
     let close = item("close", fl!("menu-close"));
     CLOSE.with(|slot| *slot.borrow_mut() = Some(close.clone()));
+    let recent = Submenu::new(fl!("menu-open-recent"), true);
+    fill_recent(&recent)?;
+    RECENT.with(|slot| *slot.borrow_mut() = Some(recent.clone()));
     let file = Submenu::with_items(
         fl!("menu-file"),
         true,
         &[
             &item("new-tab", fl!("tab-new")),
             &item("open", fl!("menu-open")),
+            &recent,
             &close,
             &separator(),
             &item("export", fl!("menu-export")),
@@ -437,4 +559,18 @@ fn build() -> muda::Result<Menu> {
     }
     window.set_as_windows_menu_for_nsapp();
     Ok(menu)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_with_the_same_name_show_their_folder() {
+        let files = ["/a/one.pdf", "/b/two.pdf", "/c/one.pdf"].map(PathBuf::from);
+        assert_eq!(
+            names(&files),
+            ["one.pdf \u{2014} a", "two.pdf", "one.pdf \u{2014} c"]
+        );
+    }
 }

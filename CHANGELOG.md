@@ -8,6 +8,9 @@ All notable changes to prev. Versions follow
 ### Added
 
 - Pinch on a Mac's trackpad to zoom a PDF or an image around the pointer.
+- File > Open Recent on macOS lists the files opened last, as does the menu
+  of prev's Dock icon, even when prev isn't running. Clear Menu empties
+  both and the start window's list.
 
 ### Changed
 
@@ -29,7 +32,7 @@ All notable changes to prev. Versions follow
 ### Removed
 
 - Work by AOE-234 in 2.6.0, which stays under that version's license: the
-  two erasers, page colors, and Open Recent and the Dock's list on macOS.
+  two erasers and page colors.
 - The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
@@ -50,6 +53,10 @@ All notable changes to prev. Versions follow
   the drag ends with the mouse button, whichever key is let go first.
 - Scrolling with two fingers moves the page as far as the fingers on Retina
   displays and scaled Wayland desktops. It went up to twice as far.
+- Files in the system's temporary folder, and those prev writes for
+  dragging out, no longer show among the recent files.
+- Opening an image that is already open in a window with several shows that
+  image, and not only the window.
 - Redaction left hidden data in the saved file. These now go too when they
   are under a mark: form fields with their values, notes, the text screen
   readers use, text in repeating patterns and soft masks, and drawings and
