@@ -1,0 +1,59 @@
+# Temporary: finds out why macOS opens the Nikon Z6III's RAW only at times.
+name: RAW probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/raw-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+        copy: [1, 2]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Probe
+        run: |
+          base=https://github.com/scrambletools/prev/releases/download/raw-samples
+          curl -fsSL --retry 3 -O "$base/Nikon-Z6III.NEF" -O "$base/Sony-a7III.ARW"
+          cat >probe.swift <<'S'
+          import CoreImage
+          import Foundation
+          for name in ["Nikon-Z6III.NEF", "Sony-a7III.ARW"] {
+            let data = try! Data(contentsOf: URL(fileURLWithPath: name))
+            let types: [String?] = name.hasPrefix("N")
+              ? ["com.nikon.raw-image", "com.nikon.nrw-raw-image", nil] : ["com.sony.arw-raw-image", nil]
+            for type in types {
+              guard let filter = CIRAWFilter(imageData: data, identifierHint: type) else {
+                print(name, type ?? "-", "no filter"); continue
+              }
+              let version = (filter.value(forKey: "decoderVersion") as? String) ?? "nil"
+              print(name, type ?? "-", "decoder", version, "size", filter.nativeSize,
+                "output", filter.outputImage.map { "\($0.extent)" } ?? "nil")
+            }
+            let url = CIRAWFilter(imageURL: URL(fileURLWithPath: name))
+            print(name, "by URL", url?.nativeSize ?? .zero, url?.outputImage.map { "\($0.extent)" } ?? "nil")
+          }
+          let models = CIRAWFilter.supportedCameraModels
+          print("models", models.count, models.filter { $0.contains("Z6") || $0.contains("Z 6") })
+          S
+          swiftc -O probe.swift -o probe
+          state() {
+            date -u
+            find /System/Library/CoreServices/RawCamera.bundle /System/Library/AssetsV2 /Library/CoreServices -maxdepth 2 -iname '*raw*' -exec ls -ld {} + 2>/dev/null || true
+            defaults read /System/Library/CoreServices/RawCamera.bundle/Contents/Info CFBundleVersion || true
+          }
+          state
+          for try in 1 2 3 4 5 6 7 8; do
+            echo "== try $try $(date -u +%T)"
+            ./probe || echo "exit $?"
+            sips -g pixelWidth -g pixelHeight Nikon-Z6III.NEF || true
+            sleep 40
+          done
+          state
+          sudo log show --last 8m --style compact --predicate 'process == "probe" OR eventMessage CONTAINS[c] "rawcamera"' | cut -c1-300 | tail -n 150
