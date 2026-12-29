@@ -164,6 +164,19 @@ fn fixture(
     second: &str,
     more: Vec<Vec<u8>>,
 ) -> Vec<u8> {
+    fixture_in(FONT, content, resources, page, catalog, second, more)
+}
+
+/// The same with a font of its own.
+fn fixture_in(
+    font: &str,
+    content: &str,
+    resources: &str,
+    page: &str,
+    catalog: &str,
+    second: &str,
+    more: Vec<Vec<u8>>,
+) -> Vec<u8> {
     let mut objects = vec![
         object(&format!("<< /Type /Catalog /Pages 2 0 R {catalog} >>")),
         object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"),
@@ -178,7 +191,7 @@ fn fixture(
         stream_object("", content.as_bytes()),
         stream_object("", second.as_bytes()),
         object(&format!("<< /Font << /F 8 0 R >> {resources} >>")),
-        object(FONT),
+        object(font),
         object("null"),
     ];
     objects.extend(more);
@@ -791,4 +804,146 @@ fn black_boxes_grow_only_where_they_would_tell_something() {
     let between = text(&[(101.0 - width("a "), 600.0, "a secret word")]);
     let found = redact(&between, 101.0, end);
     assert!(near(found, (101.0, end)), "{found:?}");
+}
+
+/// Digits are all as wide as each other in it.
+const ROBOTO: &[u8] = include_bytes!("../../../site/RobotoFlex.ttf");
+
+/// A page that shows `before`, `secret` and `after`, each on a line, in an
+/// embedded font, and the first of them on the second page too. It is a font
+/// of up to 256 letters or, when `is_large`, one of many.
+fn embedded(before: &str, secret: &str, after: &str, is_large: bool) -> Vec<u8> {
+    use skrifa::MetadataProvider;
+    let font = skrifa::FontRef::new(ROBOTO).unwrap();
+    let glyph = |letter: char| font.charmap().map(letter).unwrap();
+    let metrics = font.glyph_metrics(
+        skrifa::instance::Size::new(1000.0),
+        skrifa::instance::LocationRef::default(),
+    );
+    let wide = |letter: char| metrics.advance_width(glyph(letter)).unwrap().round();
+    let shown = |words: &str| -> String {
+        match is_large {
+            true => {
+                let codes = words
+                    .chars()
+                    .map(|letter| format!("{:04x}", glyph(letter).to_u32()));
+                format!("<{}>", codes.collect::<String>())
+            }
+            false => format!("({words})"),
+        }
+    };
+    let line = |y: i32, words: &str| format!("BT /F 14 Tf 72 {y} Td {} Tj ET\n", shown(words));
+    let content = line(650, before) + &line(600, secret) + &line(200, after);
+    let mut letters: Vec<char> = [before, secret, after].concat().chars().collect();
+    letters.sort_unstable();
+    letters.dedup();
+    let length = if is_large { 4 } else { 2 };
+    let code = |letter: char| match is_large {
+        true => glyph(letter).to_u32(),
+        false => letter as u32,
+    };
+    let map: String = letters
+        .iter()
+        .map(|letter| format!("<{:0length$X}> <{:04X}>\n", code(*letter), *letter as u32))
+        .collect();
+    let map = format!(
+        "begincmap 1 begincodespacerange <{}> <{}> endcodespacerange\n\
+{} beginbfchar\n{map}endbfchar\nendcmap",
+        "0".repeat(length),
+        "F".repeat(length),
+        letters.len()
+    );
+    let widths: String = match is_large {
+        true => {
+            let one = |letter: &char| format!("{} [{}] ", code(*letter), wide(*letter));
+            letters.iter().map(one).collect()
+        }
+        false => ('!'..='z')
+            .map(|letter| format!("{} ", wide(letter)))
+            .collect(),
+    };
+    let font = match is_large {
+        true => "<< /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Roboto /Encoding /Identity-H \
+/DescendantFonts [14 0 R] /ToUnicode 13 0 R >>"
+            .to_owned(),
+        false => format!(
+            "<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+Roboto /FirstChar 33 \
+/LastChar 122 /Widths [{widths}] /Encoding /WinAnsiEncoding /FontDescriptor 11 0 R \
+/ToUnicode 13 0 R >>"
+        ),
+    };
+    fixture_in(
+        &font,
+        &content,
+        "",
+        "",
+        "",
+        &line(600, before),
+        vec![
+            object("null"),
+            object(
+                "<< /Type /FontDescriptor /FontName /ABCDEF+Roboto /Flags 32 /Ascent 900 \
+/Descent -200 /CapHeight 700 /ItalicAngle 0 /StemV 80 /FontBBox [0 -200 1000 900] \
+/FontFile2 12 0 R /CIDSet 15 0 R >>",
+            ),
+            stream_object(&format!("/Length1 {}", ROBOTO.len()), ROBOTO),
+            stream_object("", map.as_bytes()),
+            object(&format!(
+                "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /ABCDEF+Roboto /CIDSystemInfo \
+<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 11 0 R \
+/CIDToGIDMap /Identity /W [{widths}] >>"
+            )),
+            stream_object("", b"QSET"),
+        ],
+    )
+}
+
+#[test]
+fn an_embedded_font_does_not_tell_which_letters_are_gone() {
+    use skrifa::MetadataProvider;
+    for is_large in [false, true] {
+        let redact = |secret: &str| {
+            let pdf = embedded("Account 80", secret, "Total 8", is_large);
+            redact(&pdf, &[[60.0, 590.0, 400.0, 620.0]])
+        };
+        let one = redact("135-792");
+        assert!(one.text[0].contains("Account 80") && one.text[0].contains("Total 8"));
+        assert!(one.text[1].contains("Account 80"));
+        assert!(!one.text[0].contains('9'));
+        // The same length in other digits leaves the same file.
+        assert_eq!(
+            everything(&one),
+            everything(&redact("641-357")),
+            "{is_large}"
+        );
+        one.assert_gone(&["QSET"]);
+
+        // No other letter is left in the font.
+        let programs = one.document.objects.values().filter_map(|object| {
+            let stream = object.as_stream().ok()?;
+            let data = stream.get_plain_content().ok()?;
+            data.starts_with(&[0, 1, 0, 0]).then_some(data)
+        });
+        let programs: Vec<Vec<u8>> = programs.collect();
+        assert_eq!(programs.len(), 1);
+        let font = skrifa::FontRef::new(&programs[0]).unwrap();
+        let before = skrifa::FontRef::new(ROBOTO).unwrap();
+        let drawn = |letter: char| {
+            let glyph = before.charmap().map(letter).unwrap();
+            let outline = font.outline_glyphs().get(glyph).unwrap();
+            let mut pen = skrifa::outline::pen::SvgPen::new();
+            outline
+                .draw(skrifa::instance::Size::unscaled(), &mut pen)
+                .unwrap();
+            !pen.to_string().is_empty()
+        };
+        assert!("Acount80Tal".chars().all(drawn));
+        assert!(!"1234567-9QZ".chars().any(drawn));
+        assert!(font.charmap().map('8').is_some());
+        assert!(
+            "1234567-9"
+                .chars()
+                .all(|digit| font.charmap().map(digit).is_none())
+        );
+    }
 }

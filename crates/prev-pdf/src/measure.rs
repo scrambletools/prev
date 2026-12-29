@@ -94,3 +94,30 @@ pub(crate) fn pixels(image: &Object) -> Result<Bitmap> {
     };
     open(size, "XObject", "Im", &copy, content)?.draw((width, height), area, Ground::White, false)
 }
+
+/// How the letters of some codes in `font` look, as pixels in rows.
+pub(crate) fn letters(font: &Object, codes: &[&[u8]]) -> Result<Vec<u8>> {
+    /// Letters in a row, and the room for each.
+    const ROW: usize = 32;
+    const ROOM: usize = 48;
+    let rows = codes.len().div_ceil(ROW).max(1);
+    let (width, height) = ((ROW * ROOM) as u32, (rows * ROOM) as u32);
+    let mut content = String::from("BT /F 24 Tf\n");
+    for (at, code) in codes.iter().enumerate() {
+        let (x, y) = (at % ROW * ROOM + 12, at / ROW * ROOM + 14);
+        let code: String = code.iter().map(|byte| format!("{byte:02x}")).collect();
+        let _ = writeln!(content, "1 0 0 1 {x} {y} Tm <{code}> Tj");
+    }
+    content.push_str("ET");
+    let size = Size::new(width as f32, height as f32);
+    let area = PixelRect {
+        x: 0,
+        y: 0,
+        width,
+        height,
+    };
+    let page = open(size, "Font", "F", font, content)?;
+    Ok(page
+        .draw((width, height), area, Ground::White, false)?
+        .pixels)
+}

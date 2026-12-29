@@ -170,6 +170,11 @@ engine, and `prev-pdf` calls its C interface (`tesseract.rs`).
   is therefore placed anew, and `tidy.rs` drops what draws nothing any more,
   such as positions, clips and letter spacing. Tests redact two files that
   differ only in the removed words and compare every byte that is left.
+- `fonts.rs` takes letters nothing shows any more out of embedded fonts:
+  their outlines, names, widths and Unicode. Each font is drawn before and
+  after, and keeps its program when any letter left looks different. Fonts a
+  form is typed in, and those read through a CJK or embedded character map,
+  keep theirs too.
 - Not redacted: bookmarks, document information, attached files, and the
   part of a vector drawing under a mark that does not cover all of it.
 - Annotations go through an engine-neutral model; each carries an `/NM`

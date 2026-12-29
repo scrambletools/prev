@@ -18,6 +18,7 @@ use std::fmt::Write;
 use crate::content::{Edits, Entry, Operand, Operation, Operations};
 use crate::engine::Result;
 use crate::erase::{Erased, Letter, What, erase, shown};
+use crate::fonts;
 use crate::object::{Object, Pdf};
 use crate::pdf_annotations::annots;
 use crate::pdf_pages::draw_over;
@@ -73,8 +74,19 @@ pub(crate) fn apply(pdf: &Pdf) -> Result<usize> {
     if applied > 0 {
         silence_structure(pdf, &pages, &gone.objects);
         gone.erase(pdf)?;
+        let mut taken = fonts::Codes::new();
+        for outcome in pages.into_values() {
+            add_codes(&mut taken, outcome.taken);
+        }
+        fonts::trim(pdf, &taken)?;
     }
     Ok(applied)
+}
+
+fn add_codes(to: &mut fonts::Codes, from: fonts::Codes) {
+    for (font, codes) in from {
+        to.entry(font).or_default().extend(codes);
+    }
 }
 
 fn name(object: &Object, key: &str) -> Vec<u8> {
@@ -102,7 +114,7 @@ pub(crate) fn resource(resources: &Object, category: &str, name: &[u8]) -> Optio
 }
 
 /// The page's content, its streams joined.
-fn page_content(page: &Object) -> Result<Vec<u8>> {
+pub(crate) fn page_content(page: &Object) -> Result<Vec<u8>> {
     let Some(contents) = page.get("Contents") else {
         return Ok(Vec::new());
     };
@@ -117,7 +129,7 @@ fn page_content(page: &Object) -> Result<Vec<u8>> {
     Ok(joined)
 }
 
-fn page_resources(page: &Object) -> Object {
+pub(crate) fn page_resources(page: &Object) -> Object {
     page.get_inheritable("Resources")
         .filter(Object::is_dict)
         .unwrap_or_else(|| page.pdf().dict())
@@ -503,6 +515,8 @@ struct Outcome {
     touched: HashSet<(Option<i32>, i32)>,
     /// The form drawings that take the place of others.
     replaced: HashMap<i32, i32>,
+    /// The codes taken out of its text, by font.
+    taken: fonts::Codes,
 }
 
 /// Follows the state of a content stream, as far as redaction needs it.
@@ -537,6 +551,8 @@ struct Prepared {
 
 struct Preparer<'a> {
     pdf: &'a Pdf,
+    /// The codes taken out of patterns and soft masks.
+    taken: fonts::Codes,
     marked: Vec<Marked>,
     /// The form drawings and patterns being read, against loops.
     inside: Vec<i32>,
@@ -1093,6 +1109,7 @@ impl Preparer<'_> {
         self.inside.pop();
         let (content, resources) = prepared?.changed.unwrap_or((content, resources));
         let erased = erase(self.pdf, &content, &resources, marks, what)?;
+        add_codes(&mut self.taken, erased.taken);
         let (content, resources) = erased.changed.unwrap_or((content, resources));
         Ok(self.copy_stream(object, content, resources))
     }
@@ -1175,20 +1192,26 @@ fn redact_page(pdf: &Pdf, page: &Object, marks: &Marks) -> Result<Outcome> {
         .map_or(EVERYWHERE, Area::of);
     let mut preparer = Preparer {
         pdf,
+        taken: fonts::Codes::new(),
         marked: Vec::new(),
         inside: Vec::new(),
     };
     let prepared = preparer.prepare(&content, &resources, &marks.areas, clip, None)?;
     let marked = preparer.marked;
+    let mut taken = preparer.taken;
     let (content, resources) = prepared.changed.unwrap_or((content, resources));
     let erased = erase(pdf, &content, &resources, &marks.areas, ALL)?;
     let boxes = black_boxes(&marks.areas, &erased);
+    add_codes(&mut taken, erased.taken);
     let (mut content, resources) = erased.changed.unwrap_or((content, resources));
     let mut finisher = Finisher {
         marked: &marked,
         found: HashSet::new(),
         seen: HashSet::new(),
-        outcome: Outcome::default(),
+        outcome: Outcome {
+            taken,
+            ..Outcome::default()
+        },
     };
     if let Some(finished) = finisher.finish(&content, &resources, None)?.0 {
         content = finished;

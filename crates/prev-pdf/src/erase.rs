@@ -13,6 +13,7 @@ use std::ops::Range;
 use crate::appearance::add_image;
 use crate::content::{Edits, Operand, Operation, Operations};
 use crate::engine::{Bitmap, Error, Result};
+use crate::fonts;
 use crate::measure;
 use crate::object::{Object, Pdf, packed};
 use crate::redact::{Area, Matrix, Resources, resource};
@@ -158,7 +159,7 @@ impl Codes {
 
 /// A font, as far as it takes to know where its letters are, for text of
 /// size 1.
-struct Font {
+pub(crate) struct Font {
     object: Object,
     codes: Codes,
     /// How far each code moves on, across and up.
@@ -174,7 +175,7 @@ struct Font {
 }
 
 impl Font {
-    fn of(object: &Object) -> Self {
+    pub fn of(object: &Object) -> Self {
         let kind = object.get("Subtype").and_then(|kind| kind.name());
         let mut font = Self {
             object: object.clone(),
@@ -326,7 +327,7 @@ impl Font {
         }
     }
 
-    fn split<'a>(&self, mut text: &'a [u8]) -> Vec<&'a [u8]> {
+    pub fn split<'a>(&self, mut text: &'a [u8]) -> Vec<&'a [u8]> {
         let mut codes = Vec::new();
         while !text.is_empty() {
             let (code, rest) = text.split_at(self.codes.length(text));
@@ -458,6 +459,8 @@ pub(crate) struct Erased {
     /// The letters taken out, and those left that are not spaces.
     pub removed: Vec<Letter>,
     pub kept: Vec<Letter>,
+    /// The codes taken out, by font.
+    pub taken: fonts::Codes,
 }
 
 /// The part of the graphics state that says where things are.
@@ -483,6 +486,7 @@ struct Eraser<'a> {
     inside: Vec<i32>,
     removed: Vec<Letter>,
     kept: Vec<Letter>,
+    taken: fonts::Codes,
     /// Where the last letter taken out ended, until another one is kept.
     after: Option<(f64, f64)>,
 }
@@ -535,6 +539,7 @@ pub(crate) fn erase(
         inside: Vec::new(),
         removed: Vec::new(),
         kept: Vec::new(),
+        taken: fonts::Codes::new(),
         after: None,
     };
     let state = State {
@@ -552,6 +557,7 @@ pub(crate) fn erase(
         changed: changed.map(|(content, resources, _)| (content, resources)),
         removed: eraser.removed,
         kept: eraser.kept,
+        taken: eraser.taken,
     })
 }
 
@@ -943,6 +949,10 @@ impl Eraser<'_> {
                         if follows || is_hit(self.marks, letter.area) {
                             removed = true;
                             self.after = Some(end);
+                            if let Some(font) = font.object.number() {
+                                let taken = self.taken.entry(font).or_default();
+                                taken.insert(code.to_vec());
+                            }
                             if !follows {
                                 self.removed.push(letter);
                             }

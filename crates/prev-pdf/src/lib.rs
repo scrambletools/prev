@@ -6,6 +6,7 @@ mod arabic;
 mod content;
 pub mod engine;
 mod erase;
+mod fonts;
 pub mod geometry;
 pub mod ink;
 mod lines;
