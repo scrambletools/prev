@@ -1,7 +1,5 @@
-# Temporary: finds out why macOS opens the Nikon Z6III's RAW only at times.
 name: RAW probe
 on:
-  workflow_dispatch:
   push:
     branches: [main]
     paths: [.github/workflows/raw-probe.yml]
@@ -13,47 +11,38 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel]
-        copy: [1, 2]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - name: Probe
+      - uses: actions/checkout@v4
+      - name: Probe in the App Sandbox
         run: |
-          base=https://github.com/scrambletools/prev/releases/download/raw-samples
-          curl -fsSL --retry 3 -O "$base/Nikon-Z6III.NEF" -O "$base/Sony-a7III.ARW"
+          curl -fsSL --retry 3 -O https://github.com/scrambletools/prev/releases/download/raw-samples/Nikon-Z6III.NEF
           cat >probe.swift <<'S'
           import CoreImage
           import Foundation
-          for name in ["Nikon-Z6III.NEF", "Sony-a7III.ARW"] {
-            let data = try! Data(contentsOf: URL(fileURLWithPath: name))
-            let types: [String?] = name.hasPrefix("N")
-              ? ["com.nikon.raw-image", "com.nikon.nrw-raw-image", nil] : ["com.sony.arw-raw-image", nil]
-            for type in types {
-              guard let filter = CIRAWFilter(imageData: data, identifierHint: type) else {
-                print(name, type ?? "-", "no filter"); continue
-              }
-              let version = (filter.value(forKey: "decoderVersion") as? String) ?? "nil"
-              print(name, type ?? "-", "decoder", version, "size", filter.nativeSize,
-                "output", filter.outputImage.map { "\($0.extent)" } ?? "nil")
-            }
-            let url = CIRAWFilter(imageURL: URL(fileURLWithPath: name))
-            print(name, "by URL", url?.nativeSize ?? .zero, url?.outputImage.map { "\($0.extent)" } ?? "nil")
+          setvbuf(stdout, nil, _IOLBF, 0)
+          print("home", NSHomeDirectory())
+          let data = FileHandle.standardInput.readDataToEndOfFile()
+          for attempt in 1...12 {
+            let start = Date()
+            let filter = CIRAWFilter(imageData: data, identifierHint: "com.nikon.raw-image")
+            print("sandboxed, same process", attempt, start, data.count, filter?.nativeSize ?? .zero, Date().timeIntervalSince(start))
+            if (filter?.nativeSize.width ?? 0) > 0 { exit(0) }
+            sleep(20)
           }
-          let models = CIRAWFilter.supportedCameraModels
-          print("models", models.count, models.filter { $0.contains("Z6") || $0.contains("Z 6") })
+          exit(1)
           S
-          swiftc -O probe.swift -o probe
-          state() {
-            date -u
-            find /System/Library/CoreServices/RawCamera.bundle /System/Library/AssetsV2 /Library/CoreServices -maxdepth 2 -iname '*raw*' -exec ls -ld {} + 2>/dev/null || true
-            defaults read /System/Library/CoreServices/RawCamera.bundle/Contents/Info CFBundleVersion || true
-          }
-          state
-          for try in 1 2 3 4 5 6 7 8; do
-            echo "== try $try $(date -u +%T)"
-            ./probe || echo "exit $?"
-            sips -g pixelWidth -g pixelHeight Nikon-Z6III.NEF || true
-            sleep 40
-          done
-          state
-          sudo log show --last 8m --style compact --predicate 'process == "probe" OR eventMessage CONTAINS[c] "rawcamera"' | cut -c1-300 | tail -n 150
+          mkdir -p Probe.app/Contents/MacOS
+          swiftc -O probe.swift -o Probe.app/Contents/MacOS/probe
+          plutil -create xml1 Probe.app/Contents/Info.plist
+          plutil -insert CFBundleIdentifier -string run.prev.probe Probe.app/Contents/Info.plist
+          plutil -insert CFBundleExecutable -string probe Probe.app/Contents/Info.plist
+          plutil -insert CFBundlePackageType -string APPL Probe.app/Contents/Info.plist
+          codesign --force --sign - --entitlements packaging/macos/app-store.entitlements Probe.app
+          ls -d /System/Library/AssetsV2/*RawCamera* || true
+          Probe.app/Contents/MacOS/probe <Nikon-Z6III.NEF || echo "sandboxed: failed"
+          sudo log show --last 6m --style compact --predicate 'eventMessage CONTAINS[c] "rawcamera" OR (process == "sandboxd" AND eventMessage CONTAINS "probe") OR (sender == "Sandbox" AND eventMessage CONTAINS "probe")' | cut -c1-300 | tail -n 80
+          sips -g pixelWidth Nikon-Z6III.NEF
+          sleep 60
+          sips -g pixelWidth Nikon-Z6III.NEF
