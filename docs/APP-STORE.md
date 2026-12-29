@@ -110,5 +110,6 @@ and RSA in protected and signed PDFs.
 ## Screenshots
 
 `packaging/app-store/screenshots.py` opens the documents beside it in prev
-and takes the store's screenshots, 2880x1800. The workflow App Store runs
-it on a Mac and keeps them as an artifact.
+and takes the store's screenshots, 2880x1800. The workflow App Store,
+run by hand with "Take the store's screenshots", takes them on a Mac and
+keeps them as an artifact.

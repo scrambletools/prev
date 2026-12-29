@@ -3,13 +3,15 @@
 on a Mac nobody else uses:
 
     clang -fobjc-arc -framework Cocoa -o display packaging/app-store/display.m
-    ./display & packaging/app-store/screenshots.py target/store/prev-dev.app OUT
+    ./display packaging/app-store/background.png &
+    packaging/app-store/screenshots.py target/store/prev.app OUT
 
 `display` adds a screen as sharp as a MacBook's, which GitHub's Macs lack.
 Off a Mac, given prev's program, it shows the same on the X display, to
 try the scenes.
 """
 
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -29,8 +31,10 @@ NAME = "screenshots"
 # Its own settings and a signature, in its container.
 run(program, "--version")
 if MAC:
-    support = Path.home() / "Library/Containers/run.prev.dev/Data/Library/Application Support/prev-dev"
-    settings, signatures = support / "prev-dev.toml", support / "signatures"
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    container = Path.home() / "Library/Containers" / info["CFBundleIdentifier"]
+    support = container / "Data/Library/Application Support" / info["CFBundleName"]
+    settings, signatures = support / f'{info["CFBundleName"]}.toml', support / "signatures"
 else:
     settings = Path.home() / ".config/prev-dev.toml"
     signatures = Path.home() / ".local/share/prev-dev/signatures"

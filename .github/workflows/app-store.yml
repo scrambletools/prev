@@ -49,14 +49,15 @@ jobs:
         run: packaging/macos/bundle.sh --app-store --arch arm64 --out target/store
       - name: Try it in the sandbox
         run: packaging/macos/sandbox-test.py target/store/prev-dev.app target/store/screen.png
-      - if: github.event_name == 'push' || inputs.screenshots
+      - if: inputs.screenshots
         name: Screenshots
         run: |
           clang -fobjc-arc -framework Cocoa -framework CoreGraphics -o display packaging/app-store/display.m
           defaults write com.apple.dock autohide -bool true
           killall Dock
-          ./display & sleep 6
-          packaging/app-store/screenshots.py target/store/prev-dev.app screenshots
+          ./display "$PWD/packaging/app-store/background.png" & sleep 8
+          PREV_PRODUCTION=1 packaging/macos/bundle.sh --app-store --arch arm64 --out target/store
+          packaging/app-store/screenshots.py target/store/prev.app screenshots
           sips -g pixelWidth -g pixelHeight screenshots/*.png
           kill %1
       - if: failure()

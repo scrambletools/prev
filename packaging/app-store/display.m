@@ -1,5 +1,6 @@
 // A screen of 1440x900 points, two pixels each, as a MacBook's, that
-// exists while this runs and becomes the main one. For taking screenshots
+// exists while this runs and becomes the main one, with the picture given
+// as its background. For taking screenshots
 // on a Mac without such a screen, as GitHub's are; no part of prev.
 // CoreGraphics does not document the classes.
 #import <Cocoa/Cocoa.h>
@@ -23,7 +24,7 @@
 - (BOOL)applySettings:(CGVirtualDisplaySettings *)settings;
 @end
 
-int main(void) {
+int main(int count, char **arguments) {
     @autoreleasepool {
         CGDirectDisplayID old = CGMainDisplayID();
         CGVirtualDisplayDescriptor *descriptor = [CGVirtualDisplayDescriptor new];
@@ -54,6 +55,14 @@ int main(void) {
                CGDisplayModeGetWidth(mode), CGDisplayModeGetHeight(mode),
                CGDisplayModeGetPixelWidth(mode), CGDisplayModeGetPixelHeight(mode), error);
         fflush(stdout);
+        if (count > 1) {
+            NSURL *picture = [NSURL fileURLWithFileSystemRepresentation:arguments[1] isDirectory:NO relativeToURL:nil];
+            for (NSScreen *screen in NSScreen.screens) {
+                NSError *problem = nil;
+                if (![NSWorkspace.sharedWorkspace setDesktopImageURL:picture forScreen:screen options:@{} error:&problem])
+                    fprintf(stderr, "no background: %s\n", problem.localizedDescription.UTF8String);
+            }
+        }
         dispatch_main();
     }
 }
