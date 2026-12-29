@@ -22,7 +22,6 @@ use prev_store::versions::{Version, VersionStore};
 use super::bench::{self, Bench, Step};
 use super::canvas::PageCanvas;
 use super::layout::{Fit, ViewMode};
-use super::paper::{self, PageColor};
 use super::viewer::editing::EditMessage;
 use super::viewer::{PdfMessage, PdfViewer, Request, Way, Zoom};
 
@@ -37,7 +36,6 @@ use crate::portal;
 use crate::shortcuts::Action;
 use crate::ui::button::{self, Kind};
 use crate::ui::component::{self, Backdrop};
-use crate::ui::dropdown::{self, Entry};
 use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 pub use markup_ui::{LoadedSignature, Menu, SignatureTab};
@@ -116,8 +114,6 @@ pub enum Message {
     PageInputChanged(String),
     PageInputSubmitted,
     ModeSelected(ModeChoice),
-    /// Chooses the color of every PDF's pages; handled by the app.
-    PageColor(PageColor),
     ToggleBookmark(usize),
     OutlineLoaded(Vec<OutlineItem>),
     BenchIdleDone,
@@ -685,19 +681,6 @@ impl PdfWindow {
         }
     }
 
-    /// Shows the pages in `color`; an image marked up here keeps its own.
-    pub fn set_page_color(&mut self, color: PageColor) -> Task<Message> {
-        if self.image_mode {
-            return Task::none();
-        }
-        let State::Ready(viewer) = &mut self.state else {
-            return Task::none();
-        };
-        let pages = viewer.set_page_color(color).map(Message::Viewer);
-        let (offset, height) = self.thumbnails_view;
-        Task::batch([pages, self.thumbnails_for(offset, height.max(1000.0))])
-    }
-
     pub fn set_device_scale(&mut self, scale: f32) -> Task<Message> {
         self.device_scale = scale;
         self.viewer_update(PdfMessage::DeviceScale(scale))
@@ -1124,7 +1107,6 @@ impl PdfWindow {
                 self.annotation_rendered(result, gap, page, id, moving)
             }
             Message::ToggleFloatingBars
-            | Message::PageColor(_)
             | Message::OpenSettings
             | Message::Open
             | Message::ToggleFullscreen
@@ -1169,9 +1151,6 @@ impl PdfWindow {
             && let Some(place) = crate::recents::place(&self.path)
         {
             viewer.open_at(place);
-        }
-        if !self.image_mode {
-            viewer.page_color = paper::chosen();
         }
         self.state = State::Ready(Box::new(viewer));
         let outline = Task::perform(outline, |result| {
@@ -1877,11 +1856,7 @@ impl PdfWindow {
                 TOOL_WIDTH * 3.0 + 8.0,
                 Some(1),
             ),
-            (
-                component::group([modes, self.page_color_menu(viewer)]),
-                3.0 * 32.0 + 4.0 + TOOL_WIDTH + 4.0,
-                Some(0),
-            ),
+            (modes, 3.0 * 32.0 + 4.0, Some(0)),
         ];
         // Undo and redo, unless the markup bar shows its own; their room
         // stays, so the bar does not shift as the markup bar comes and goes.
@@ -2083,26 +2058,6 @@ impl PdfWindow {
         }
         // The bar fills the toolbar's height; keep the buttons in its middle.
         container(bar).height(Fill).align_y(Center).into()
-    }
-
-    /// The colors to show pages in, with the one in use checked.
-    fn page_color_menu<'a>(&self, viewer: &PdfViewer) -> Element<'a, Message> {
-        let entries = paper::COLORS
-            .iter()
-            .map(|color| {
-                Entry::item(paper::label(*color), Message::PageColor(*color))
-                    .checked(viewer.page_color == *color)
-            })
-            .collect();
-        dropdown::icon_menu(Icon::DarkMode, entries)
-            .check_marks()
-            .size(button::Size::Small)
-            .selected(viewer.page_color != PageColor::Original)
-            .tip(crate::fl!("pdf-page-color"))
-            .open(self.menu == Some(Menu::PageColor), |open| {
-                Message::Menu(open.then_some(Menu::PageColor))
-            })
-            .into()
     }
 
     fn toggle_inspector(&mut self) -> Task<Message> {
@@ -2376,7 +2331,7 @@ fn thumbnail<'a>(
             .width(width)
             .height(height)
             .style(|_| container::Style {
-                background: Some(paper::page(viewer.page_color).into()),
+                background: Some(Color::WHITE.into()),
                 border: iced::border::rounded(style::THUMBNAIL_RADIUS),
                 ..container::Style::default()
             })

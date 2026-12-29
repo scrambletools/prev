@@ -15,14 +15,11 @@ use prev_pdf::engine::{Bitmap, PageDisplay};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect};
 use prev_pdf::worker::{Edit, Edited, PageMarkup, Ticket};
 
-use super::erasing::{Erasing, Swipe};
 use super::{PdfMessage, PdfViewer, Request};
 use crate::i18n::Describe;
-use crate::pdf::eraser;
 use crate::pdf::history::{Change, Entry, History, Step};
 use crate::pdf::layout;
-use crate::pdf::markup::{self, Eraser, Handle, Shape, Tool};
-use crate::pdf::paper;
+use crate::pdf::markup::{self, Handle, Shape, Tool};
 
 /// Preview's default markup colors.
 pub const RED: Rgb = Rgb::new(0.93, 0.16, 0.14);
@@ -82,10 +79,7 @@ pub(super) enum Drag {
     },
     /// A press on selected text or a chosen area, which becomes a drag to
     /// other windows and apps once the pointer moves.
-    Out {
-        start: (f32, f32),
-        out: Outgoing,
-    },
+    Out { start: (f32, f32), out: Outgoing },
     /// A handle of the chosen area, reshaping it as the pointer moves.
     Area {
         page: usize,
@@ -93,7 +87,6 @@ pub(super) enum Drag {
         handle: Handle,
         from: Point,
     },
-    Erase(Swipe),
 }
 
 /// What a drag out of the document carries.
@@ -120,9 +113,6 @@ pub struct Editing {
     /// Style for new text boxes.
     pub text_style: Style,
     pub markup_color: Rgb,
-    /// The circle eraser's diameter in page points.
-    pub eraser_size: f32,
-    pub(super) erasing: Erasing,
     pub selected: Option<(usize, String)>,
     pub(super) drag: Option<Drag>,
     pub history: History,
@@ -301,8 +291,6 @@ impl Default for Editing {
                 ..Style::default()
             },
             markup_color: HIGHLIGHT_YELLOW,
-            eraser_size: eraser::DEFAULT_SIZE,
-            erasing: Erasing::default(),
             selected: None,
             drag: None,
             history: History::default(),
@@ -359,8 +347,6 @@ pub enum EditMessage {
     SetTool(Tool),
     Style(StyleChange),
     MarkupColor(Rgb),
-    /// The circle eraser's diameter in page points, which chooses it too.
-    EraserSize(f32),
     Delete,
     Deselect,
     Undo,
@@ -400,22 +386,6 @@ pub enum EditMessage {
     /// A change an agent asks for, made as the markup tools make it, so
     /// it is one step of Undo.
     Agent(Box<AgentEdit>),
-}
-
-impl EditMessage {
-    /// Whether it may change the document or the tool, rather than bring
-    /// an answer.
-    fn interrupts(&self) -> bool {
-        !matches!(
-            self,
-            EditMessage::LoupeRendered(_)
-                | EditMessage::Copied(_)
-                | EditMessage::Lifted(..)
-                | EditMessage::LiftUploaded(..)
-                | EditMessage::Drafted(_)
-                | EditMessage::DraftUploaded(..)
-        )
-    }
 }
 
 /// A change to an annotation that an agent asks for.
@@ -471,8 +441,6 @@ pub struct Sent {
     entry: Option<Entry>,
     select: Option<String>,
     open_text: bool,
-    /// The annotation an eraser changed.
-    erased: Option<String>,
 }
 
 impl Sent {
@@ -482,22 +450,13 @@ impl Sent {
             entry: None,
             select: None,
             open_text: false,
-            erased: None,
-        }
-    }
-
-    pub(super) fn erased(page: usize, entry: Option<Entry>, id: String) -> Self {
-        Self {
-            entry,
-            erased: Some(id),
-            ..Self::plain(page)
         }
     }
 }
 
 impl PdfViewer {
     /// Points per logical pixel at the current zoom.
-    pub(super) fn points_per_pixel(&self) -> f32 {
+    fn points_per_pixel(&self) -> f32 {
         1.0 / layout::points_to_pixels(self.layout.zoom)
     }
 
@@ -588,7 +547,7 @@ impl PdfViewer {
                 start,
                 current,
             } => Some((*page, redaction(markup::normalized(*start, *current)))),
-            Drag::Create { .. } | Drag::Out { .. } | Drag::Area { .. } | Drag::Erase(_) => None,
+            Drag::Create { .. } | Drag::Out { .. } | Drag::Area { .. } => None,
             Drag::Move {
                 page,
                 original,
@@ -716,10 +675,6 @@ impl PdfViewer {
                     points: vec![point],
                     sketch: self.edit.tool == Tool::Sketch,
                 });
-                return Some(Task::batch(tasks));
-            }
-            Tool::Eraser(eraser) => {
-                tasks.push(self.start_erasing(eraser, x, y));
                 return Some(Task::batch(tasks));
             }
             Tool::Shape(shape) => {
@@ -924,17 +879,13 @@ impl PdfViewer {
         }
         let receiver = self.handle.lift(page, annotation.id.clone());
         let pool = std::sync::Arc::clone(&self.pool);
-        let color = self.page_color;
         let id = annotation.id.clone();
         self.current(
             async move {
                 let lifted = receiver.await.ok()?.ok()?;
-                let render = |display| {
-                    let shown = paper::on_screen(display, color);
-                    pool.render(shown, scale, pixels, 1, Ticket::new())
-                };
-                let without = render(Arc::clone(&lifted.without));
-                let alone = render(lifted.alone);
+                let without =
+                    pool.render(Arc::clone(&lifted.without), scale, pixels, 1, Ticket::new());
+                let alone = pool.render(lifted.alone, scale, pixels, 1, Ticket::new());
                 let (without, alone) = (without.await.ok()?.ok()?, alone.await.ok()?.ok()?);
                 let handle = |bitmap: Bitmap| {
                     ImageHandle::from_rgba(bitmap.width, bitmap.height, bitmap.pixels)
@@ -1002,7 +953,7 @@ impl PdfViewer {
         match &self.edit.drag {
             Some(Drag::Stroke { .. } | Drag::Create { .. } | Drag::Area { .. }) => true,
             Some(Drag::Move { .. }) => self.moving(),
-            Some(Drag::Out { .. } | Drag::Erase(_)) | None => false,
+            Some(Drag::Out { .. }) | None => false,
         }
     }
 
@@ -1127,7 +1078,6 @@ impl PdfViewer {
             top + pixels.height as f32 / scale,
         );
         let border = LOUPE_BORDER_WIDTH * scale;
-        let source = paper::on_screen(source, self.page_color);
         let receiver = self
             .pool
             .render(source, magnified, pixels, 1, Ticket::new());
@@ -1242,19 +1192,12 @@ impl PdfViewer {
             (pixels.y + pixels.height as i32) as f32 / scale,
         );
         let receiver = self.handle.draft(page, shaped.clone(), fresh);
-        let color = self.page_color;
         let pool = std::sync::Arc::clone(&self.pool);
         self.current(
             async move {
                 let display = receiver.await.ok()?.ok()?;
                 let bitmap = pool
-                    .render(
-                        paper::on_screen(display, color),
-                        scale,
-                        pixels,
-                        1,
-                        Ticket::new(),
-                    )
+                    .render(display, scale, pixels, 1, Ticket::new())
                     .await
                     .ok()?
                     .ok()?;
@@ -1307,8 +1250,7 @@ impl PdfViewer {
             Drag::Stroke { page, .. } | Drag::Create { page, .. } | Drag::Move { page, .. } => {
                 *page
             }
-            // `erase_to` follows the pointer for the eraser.
-            Drag::Area { .. } | Drag::Erase(_) => return true,
+            Drag::Area { .. } => return true,
             Drag::Out { start, out } => {
                 // Past a small move, the drag leaves for other windows.
                 if (x - start.0).abs() + (y - start.1).abs() > 4.0 {
@@ -1324,16 +1266,12 @@ impl PdfViewer {
         match drag {
             Drag::Stroke { points, .. } => points.push(point),
             Drag::Create { current, .. } | Drag::Move { current, .. } => *current = point,
-            Drag::Out { .. } | Drag::Area { .. } | Drag::Erase(_) => {}
+            Drag::Out { .. } | Drag::Area { .. } => {}
         }
         true
     }
 
-    pub(super) fn editing_release(&mut self, x: f32, y: f32) -> Option<Task<PdfMessage>> {
-        if self.is_erasing() {
-            let erased = self.erase_to(x, y);
-            return Some(Task::batch([erased, self.finish_erasing()]));
-        }
+    pub(super) fn editing_release(&mut self, _x: f32, _y: f32) -> Option<Task<PdfMessage>> {
         let Some(drag) = self.edit.drag.take() else {
             if let Tool::Highlight(style) = self.edit.tool {
                 self.press = None;
@@ -1351,7 +1289,7 @@ impl PdfViewer {
                 self.selection = None;
                 Task::none()
             }
-            Drag::Out { .. } | Drag::Area { .. } | Drag::Erase(_) => Task::none(),
+            Drag::Out { .. } | Drag::Area { .. } => Task::none(),
             Drag::Stroke {
                 page,
                 points,
@@ -1731,7 +1669,6 @@ impl PdfViewer {
             entry: Some(entry),
             select: Some(annotation.id.clone()),
             open_text,
-            erased: None,
         };
         self.send(page, Edit::Add(annotation, content), sent)
     }
@@ -1775,15 +1712,6 @@ impl PdfViewer {
         self.send(page, Edit::Remove(id), sent)
     }
 
-    /// Sends the steps of an undo or redo.
-    fn send_steps(&mut self, steps: Vec<(Step, Entry)>) -> Task<PdfMessage> {
-        let sent: Vec<_> = steps
-            .into_iter()
-            .map(|(step, entry)| self.send_step(step, entry))
-            .collect();
-        Task::batch(sent)
-    }
-
     /// Sends an undo or redo step for the change `entry`.
     fn send_step(&mut self, step: Step, entry: Entry) -> Task<PdfMessage> {
         match step {
@@ -1798,7 +1726,7 @@ impl PdfViewer {
         }
     }
 
-    pub(super) fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
+    fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
         let receiver = self.handle.edit(page, edit);
         self.current(receiver, move |result| {
             let result = match result {
@@ -1822,27 +1750,20 @@ impl PdfViewer {
                     "markup-change-failed",
                     error = error
                 )));
-                // The page may still have what the eraser took off it.
-                return match sent.erased {
-                    Some(id) => self.erase_failed(sent.page, id, sent.entry),
-                    None => Task::none(),
-                };
+                return Task::none();
             }
         };
         let page = edited.page;
-        let erased = match sent.erased {
-            Some(id) => self.erase_answered(page, id),
-            None => Task::none(),
-        };
         let display = Arc::clone(&edited.display);
         self.displays.insert(page, Arc::clone(&display));
         *self.generations.entry(page).or_insert(0) += 1;
-        let mut markup = PageMarkup {
-            annotations: edited.annotations,
-            fields: edited.fields,
-        };
-        self.edit.erasing.apply(page, &mut markup);
-        self.markup.insert(page, markup);
+        self.markup.insert(
+            page,
+            PageMarkup {
+                annotations: edited.annotations,
+                fields: edited.fields,
+            },
+        );
         if let (Some(token), Some(entry)) = (edited.removed, sent.entry) {
             self.edit.history.removed(entry, token);
         }
@@ -1864,7 +1785,7 @@ impl PdfViewer {
         }
         self.requests.push(Request::Changed);
         let preview = self.refresh_preview(page, &display);
-        Task::batch([erased, preview, self.schedule()])
+        Task::batch([preview, self.schedule()])
     }
 
     /// Renders a new thumbnail for a changed page, keeping the old one
@@ -2068,17 +1989,6 @@ impl PdfViewer {
     }
 
     pub(super) fn editing(&mut self, message: EditMessage) -> Task<PdfMessage> {
-        // A key pressed with the eraser held down ends the swipe first, so
-        // changes stay in order.
-        let erased = if self.is_erasing() && message.interrupts() {
-            self.finish_erasing()
-        } else {
-            Task::none()
-        };
-        Task::batch([erased, self.edit(message)])
-    }
-
-    fn edit(&mut self, message: EditMessage) -> Task<PdfMessage> {
         match message {
             EditMessage::Agent(edit) => match *edit {
                 AgentEdit::Add { page, annotation } => self.add(page, annotation, None, false),
@@ -2155,10 +2065,6 @@ impl PdfViewer {
                 after.style.color = Some(color);
                 self.change(page, before, after, None, None)
             }
-            EditMessage::EraserSize(size) => {
-                self.edit.eraser_size = size;
-                self.edit(EditMessage::SetTool(Tool::Eraser(Eraser::Circle)))
-            }
             EditMessage::Delete => {
                 let Some((page, annotation)) = self
                     .selected_annotation()
@@ -2184,15 +2090,19 @@ impl PdfViewer {
                 self.edit.text = None;
                 self.edit.field = None;
                 self.edit.selected = None;
-                let steps = self.edit.history.undo();
-                self.send_steps(steps)
+                match self.edit.history.undo() {
+                    Some((step, entry)) => self.send_step(step, entry),
+                    None => Task::none(),
+                }
             }
             EditMessage::Redo => {
                 self.edit.text = None;
                 self.edit.field = None;
                 self.edit.selected = None;
-                let steps = self.edit.history.redo();
-                self.send_steps(steps)
+                match self.edit.history.redo() {
+                    Some((step, entry)) => self.send_step(step, entry),
+                    None => Task::none(),
+                }
             }
             EditMessage::TextAction(action) => {
                 if let Some(edit) = self.edit.text.as_mut() {

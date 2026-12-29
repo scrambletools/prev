@@ -13,16 +13,16 @@ use prev_pdf::text::{Selection, Snippet, TextLayout};
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, RenderPool, SearchEvent, Ticket};
 
 use super::layout::{self, Area, Fit, Layout, ViewMode};
-use super::paper::{self, PageColor};
 
 pub use pages::Pick;
 use prev_pdf::worker::{Edited, PageMarkup, PageMatches, Restructured};
 
 pub mod editing;
-mod erasing;
 pub mod pages;
 mod reading;
 pub mod recognizing;
+#[cfg(test)]
+mod test_support;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
 pub use trail::Way;
@@ -61,7 +61,6 @@ pub struct TileKey {
     /// Bumped each time the page changes, so older tiles can stand in
     /// until the new ones arrive.
     pub generation: u32,
-    pub color: PageColor,
     /// Device pixels per point, times 1000.
     pub scale: u32,
     pub x: i32,
@@ -108,7 +107,7 @@ pub enum PdfMessage {
     ViewChanged(Area),
     DeviceScale(f32),
     DisplayReady(usize, Option<SharedDisplay>),
-    PreviewReady(usize, PageColor, Option<Handle>),
+    PreviewReady(usize, Option<Handle>),
     TileReady(TileKey, Option<(Handle, usize)>),
     TextReady(usize, Option<Arc<TextLayout>>),
     LinksReady(usize, Vec<Link>),
@@ -276,7 +275,6 @@ pub struct PdfViewer {
     displays_requested: HashSet<usize>,
     pub previews: HashMap<usize, Handle>,
     previews_requested: HashSet<usize>,
-    pub page_color: PageColor,
     /// Sidebar thumbnails waiting for their page to load.
     thumbnails_waiting: HashSet<usize>,
     tiles: HashMap<TileKey, (Handle, usize, u64)>,
@@ -366,7 +364,6 @@ impl PdfViewer {
             displays_requested: HashSet::new(),
             previews: HashMap::new(),
             previews_requested: HashSet::new(),
-            page_color: PageColor::Original,
             thumbnails_waiting: HashSet::new(),
             tiles: HashMap::new(),
             tile_bytes: 0,
@@ -467,10 +464,7 @@ impl PdfViewer {
             .tiles
             .iter()
             .filter(|(key, _)| {
-                key.page == page
-                    && key.generation == generation
-                    && key.color == self.page_color
-                    && key.scale != scale
+                key.page == page && key.generation == generation && key.scale != scale
             })
             .filter_map(|(key, (handle, _, _))| {
                 let Handle::Rgba { width, height, .. } = handle else {
@@ -506,7 +500,6 @@ impl PdfViewer {
         TileKey {
             page,
             generation: self.generation(page),
-            color: self.page_color,
             scale: scale_key(self.render_scale()),
             x: tile.x,
             y: tile.y,
@@ -535,17 +528,6 @@ impl PdfViewer {
             .cloned()
             .flatten()
             .unwrap_or_else(|| (page + 1).to_string())
-    }
-
-    /// Shows the pages in `color`, drawing those in view anew.
-    pub fn set_page_color(&mut self, color: PageColor) -> Task<PdfMessage> {
-        if self.page_color == color {
-            return Task::none();
-        }
-        self.page_color = color;
-        self.previews.clear();
-        self.previews_requested.clear();
-        self.schedule()
     }
 
     fn relayout(&mut self) {
@@ -627,8 +609,7 @@ impl PdfViewer {
                 };
                 Task::batch([copy_text, thumbnail, self.schedule()])
             }
-            PdfMessage::PreviewReady(_, color, _) if color != self.page_color => Task::none(),
-            PdfMessage::PreviewReady(page, _, handle) => {
+            PdfMessage::PreviewReady(page, handle) => {
                 if let Some(handle) = handle {
                     self.previews.insert(page, handle);
                 } else {
@@ -724,11 +705,7 @@ impl PdfViewer {
             PdfMessage::Drag { x, y } => {
                 self.drag(x, y);
                 self.edge = self.edge_scrolls().then_some((x, y));
-                Task::batch([
-                    self.erase_to(x, y),
-                    self.request_draft(),
-                    self.start_edge_scroll(),
-                ])
+                Task::batch([self.request_draft(), self.start_edge_scroll()])
             }
             PdfMessage::EdgeScroll => {
                 self.edge_ticking = false;
@@ -1065,10 +1042,9 @@ impl PdfViewer {
                 let ticket = Ticket::new();
                 self.tiles_in_flight
                     .insert(key, (ticket.clone(), Instant::now()));
-                let shown = paper::on_screen(Arc::clone(&display), self.page_color);
-                let receiver = self
-                    .pool
-                    .render(shown, scale, tile, 16 + order as u32, ticket);
+                let receiver =
+                    self.pool
+                        .render(Arc::clone(&display), scale, tile, 16 + order as u32, ticket);
                 tasks.push(self.current(receiver, move |result| {
                     PdfMessage::TileReady(key, result.ok().and_then(Result::ok).map(to_handle))
                 }));
@@ -1105,12 +1081,9 @@ impl PdfViewer {
     fn has_stand_ins(&self, page: usize) -> bool {
         let generation = self.generation(page);
         let scale = scale_key(self.render_scale());
-        self.tiles.keys().any(|key| {
-            key.page == page
-                && key.generation == generation
-                && key.color == self.page_color
-                && key.scale != scale
-        })
+        self.tiles
+            .keys()
+            .any(|key| key.page == page && key.generation == generation && key.scale != scale)
     }
 
     fn request_preview(
@@ -1131,15 +1104,12 @@ impl PdfViewer {
             width,
             height,
         };
-        let color = self.page_color;
-        let shown = paper::on_screen(Arc::clone(display), color);
         let receiver = self
             .pool
-            .render(shown, scale, area, priority, Ticket::new());
+            .render(Arc::clone(display), scale, area, priority, Ticket::new());
         self.current(receiver, move |result| {
             PdfMessage::PreviewReady(
                 page,
-                color,
                 result
                     .ok()
                     .and_then(Result::ok)

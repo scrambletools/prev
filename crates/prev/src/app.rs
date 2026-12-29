@@ -459,7 +459,6 @@ impl Prev {
         };
         let models = prev.load_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
-        prev::pdf::paper::choose(prev.settings.page_color);
         ui::shape::set_surface(prev.settings.corner_radius);
         ui::component::set_floating_transparency(prev.settings.overlay_transparency);
         prev.apply_motion();
@@ -548,25 +547,11 @@ impl Prev {
         for path in paths {
             let path = prev_store::paths::canonical(&path);
             if let Some(id) = self.tab_showing(&path) {
-                #[cfg(target_os = "macos")]
-                prev::recents_macos::note(&path);
                 recents::opened(&path);
                 tasks.push(self.bring_forward(id));
-                let index = self
-                    .images_mut(id)
-                    .and_then(|images| images.paths().position(|shown| shown == path));
-                if let Some(index) = index {
-                    tasks.push(self.with_images(id, |images| {
-                        images.update(image_window::Message::Select(index))
-                    }));
-                }
                 continue;
             }
             let kind = filetype::detect_path(&path);
-            #[cfg(target_os = "macos")]
-            if matches!(kind, Ok(Some(_))) {
-                prev::recents_macos::note(&path);
-            }
             // Images opened together are one entry.
             let another_image =
                 !images.is_empty() && matches!(kind, Ok(Some(FileKind::Image(_) | FileKind::Svg)));
@@ -1039,16 +1024,6 @@ impl Prev {
             | Message::Markdown(_, markdown::Message::ToggleFloatingBars) => {
                 let enabled = !self.settings.auto_hide_toolbar;
                 self.update(Message::AutoHideToolbarToggled(enabled))
-            }
-            Message::Pdf(_, pdf_window::Message::PageColor(color)) => {
-                self.settings.page_color = color;
-                prev::pdf::paper::choose(color);
-                self.save_settings();
-                let tabs: Vec<TabId> = self.tabs.keys().copied().collect();
-                Task::batch(
-                    tabs.into_iter()
-                        .map(|id| self.with_pdf(id, |pdf| pdf.set_page_color(color))),
-                )
             }
             Message::Pdf(id, pdf_window::Message::OpenSettings)
             | Message::Image(id, image_window::Message::OpenSettings)

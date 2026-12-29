@@ -5,7 +5,7 @@ mod common;
 use std::path::PathBuf;
 
 use prev_pdf::annotation::{Annotation, Kind, new_id};
-use prev_pdf::engine::{Document, Engine, Error, Kept, LinkTarget};
+use prev_pdf::engine::{Document, Engine, Error, LinkTarget};
 use prev_pdf::geometry::{PixelRect, Point, Quad, Rect, Size};
 use prev_pdf::pdfium_engine::PdfiumEngine;
 
@@ -279,78 +279,6 @@ fn fast_page_sizes_match_loaded_pages() {
             );
         }
     }
-}
-
-#[test]
-fn a_damaged_or_shorter_file_does_not_pass_as_saved() {
-    let engine = PdfiumEngine;
-    let bytes = common::assemble_pdf(&[
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>".to_vec(),
-    ]);
-    assert!(engine.opens(&bytes, None, 1));
-    assert!(!engine.opens(&bytes, None, 2));
-    assert!(!engine.opens(&bytes[..20], None, 1));
-    assert!(!engine.opens(b"", None, 1));
-}
-
-#[test]
-fn pictures_colored_boxes_and_highlights_keep_their_colors() {
-    let picture = common::stream_object(
-        "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceRGB",
-        &[200, 30, 40, 90, 60, 30, 20, 90, 200, 120, 130, 60],
-    );
-    // A line across white, as a scan or a signature.
-    let mut line = vec![255; 100 * 100];
-    line[4900..5000].fill(0);
-    let drawing = common::stream_object(
-        "/Type /XObject /Subtype /Image /Width 100 /Height 100 /BitsPerComponent 8 /ColorSpace /DeviceGray",
-        &line,
-    );
-    let contents = "BT /F1 12 Tf 20 170 Td (Plain text) Tj ET
-q 0 0 1 rg 20 120 60 20 re f Q
-q 0 0 1 rg 20 115 60 1 re f Q
-q 0.2 g 100 120 60 20 re f Q
-q 40 0 0 40 20 60 cm /Picture Do Q
-q 100 60 20 40 re W n 80 0 0 40 100 60 cm /Picture Do Q
-q 40 0 0 40 140 60 cm /Drawing Do Q
-q /Multiply gs 1 0.9 0 rg 20 20 m 80 20 l 85 25 80 30 80 30 c 20 30 l f Q";
-    let pdf = common::assemble_pdf(&[
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << \
-/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> \
-/ExtGState << /Multiply << /BM /Multiply >> >> \
-/XObject << /Picture 5 0 R /Drawing 6 0 R >> >> >>"
-            .to_vec(),
-        common::stream_object("", contents.as_bytes()),
-        picture,
-        drawing,
-    ]);
-    let dir = tempfile::tempdir().unwrap();
-    let document = PdfiumEngine
-        .open(&write_fixture(&dir, "colors.pdf", &pdf))
-        .unwrap();
-    let display = document.display(0).unwrap();
-    let kept: Vec<_> = display
-        .kept_areas()
-        .iter()
-        .map(|kept| {
-            let rect = kept.rect;
-            let corners = [rect.x0, rect.y0, rect.x1, rect.y1];
-            (kept.kind, corners.map(|side| side.round() as i32))
-        })
-        .collect();
-    assert_eq!(
-        kept,
-        [
-            (Kept::Fill, [20, 60, 80, 80]),
-            (Kept::Picture, [20, 100, 60, 140]),
-            (Kept::Picture, [100, 100, 120, 140]),
-            (Kept::Highlight, [20, 170, 85, 180]),
-        ]
-    );
 }
 
 /// Objects added to a damaged file that numbers one as high as it can go

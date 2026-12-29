@@ -15,11 +15,10 @@ use iced::{
 };
 
 use super::layout::{Area, visible_tiles};
-use super::markup::{self, Eraser, Handle, Tool};
+use super::markup::{self, Handle, Tool};
 use super::overlay::{self, Mapping};
-use super::paper;
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
-use prev_pdf::annotation::{FieldKind, Kind, Rgb};
+use prev_pdf::annotation::{FieldKind, Kind};
 
 const LINE_SCROLL_ZOOM: f32 = 1.1;
 
@@ -48,15 +47,10 @@ impl<'a, Message> PageCanvas<'a, Message> {
 #[derive(Default)]
 struct State {
     pressed: bool,
-    /// Where a pan last had the pointer, in window coordinates.
+    /// Where a pan last had the pointer, in window coordinates; set by the
+    /// first move, as the cursor the press comes with is offset by the
+    /// scroll position. Whether a pan is under way is the viewer's.
     pan_from: Option<iced::Point>,
-    /// Where the pointer last moved to, in window coordinates, unlike the cursor a press comes with.
-    pointer: Option<iced::Point>,
-    pinch: crate::pinch::PinchZoom,
-    /// What this canvas last told the viewer, whose copies are a message behind; `None` when new.
-    panning: Option<bool>,
-    command: Option<bool>,
-    shift: Option<bool>,
     last_click: Option<Click>,
     modifiers: Modifiers,
     reported_view: Option<Area>,
@@ -98,8 +92,6 @@ impl<Message> PageCanvas<'_, Message> {
         match viewer.edit.tool {
             Tool::Select => {}
             Tool::Highlight(_) => return Some(mouse::Interaction::Text),
-            // The circle is drawn in place of the pointer.
-            Tool::Eraser(Eraser::Circle) => return Some(mouse::Interaction::Hidden),
             Tool::Area => {
                 let handle = viewer
                     .dragged_handle()
@@ -206,55 +198,33 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         }
 
         let to_document = |point: iced::Point| (point.x - bounds.x, point.y - bounds.y);
-        let panning = state.panning.unwrap_or(self.viewer.panning());
-        state.pinch.track(event, cursor.is_over(*viewport));
-        let pointer = state.pointer;
-        match event {
-            Event::Mouse(mouse::Event::CursorMoved { position }) => {
-                state.pointer = Some(*position);
-            }
-            Event::Mouse(mouse::Event::CursorLeft) | Event::Window(window::Event::Rescaled(_)) => {
-                state.pointer = None;
-            }
-            _ => {}
-        }
-        // The circle eraser is drawn where the pointer is.
-        if self.viewer.eraser_radius().is_some()
-            && matches!(
-                event,
-                Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)
-            )
-        {
-            shell.request_redraw();
-        }
         match event {
             Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
-                if modifiers.shift() != state.shift.unwrap_or(self.viewer.shift()) {
+                // Always sent: this widget's state is new whenever the
+                // layout around it changes, so it cannot tell what changed.
+                if modifiers.shift() != self.viewer.shift() {
                     shell.publish((self.on_message)(PdfMessage::Shift(modifiers.shift())));
                 }
                 // With the command key, a drag pans and the pointer stays
                 // the plain arrow over text.
-                if modifiers.command() != state.command.unwrap_or(self.viewer.command()) {
+                if modifiers.command() != self.viewer.command() {
                     shell.publish((self.on_message)(PdfMessage::Command(modifiers.command())));
                 }
-                state.shift = Some(modifiers.shift());
-                state.command = Some(modifiers.command());
                 state.modifiers = *modifiers
             }
             // With the command key (Ctrl, ⌘ on macOS), dragging moves the
             // view around whatever tool is chosen. The middle button
             // scrolls as in a browser, which the scrollable does.
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
-                if state.command.unwrap_or(self.viewer.command()) =>
+                if self.viewer.command() =>
             {
                 if cursor.position_over(*viewport).is_some() {
-                    state.pan_from = pointer;
-                    state.panning = Some(true);
+                    state.pan_from = None;
                     shell.publish((self.on_message)(PdfMessage::Panning(true)));
                     shell.capture_event();
                 }
             }
-            Event::Mouse(mouse::Event::CursorMoved { position }) if panning => {
+            Event::Mouse(mouse::Event::CursorMoved { position }) if self.viewer.panning() => {
                 if let Some(from) = state.pan_from.replace(*position) {
                     // The content moves under the pointer, so scroll against it.
                     let (dx, dy) = (from.x - position.x, from.y - position.y);
@@ -264,9 +234,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     shell.capture_event();
                 }
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if panning => {
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                if self.viewer.panning() =>
+            {
                 state.pan_from = None;
-                state.panning = Some(false);
                 shell.publish((self.on_message)(PdfMessage::Panning(false)));
                 shell.capture_event();
             }
@@ -306,10 +277,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 state.pressed = false;
                 let (x, y) = cursor.land().position().map_or((0.0, 0.0), to_document);
                 shell.publish((self.on_message)(PdfMessage::Release { x, y }));
-            }
-            // A wheel or touchpad brushed during a pan would zoom and throw the view.
-            Event::Mouse(mouse::Event::WheelScrolled { .. }) if panning => {
-                shell.capture_event();
             }
             Event::Mouse(mouse::Event::WheelScrolled { delta }) if state.modifiers.command() => {
                 let Some(position) = cursor.position_over(*viewport) else {
@@ -368,7 +335,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         theme: &Theme,
         _style: &renderer::Style,
         layout: Layout<'_>,
-        cursor: Cursor,
+        _cursor: Cursor,
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
@@ -389,10 +356,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
         let scale = viewer.render_scale();
         let points_to_pixels = scale / viewer.device_scale;
         let palette = theme.extended_palette();
-        // Like ink, the accent may be too dark for a dark page.
-        let accent = palette.primary.base.color;
-        let accent = Rgb::new(accent.r, accent.g, accent.b);
-        let selection_color = overlay::color(paper::ink(accent, viewer.page_color), 0.35);
+        let selection_color = Color {
+            a: 0.35,
+            ..palette.primary.base.color
+        };
 
         let pages: Vec<(usize, Rectangle)> = viewer
             .layout
@@ -431,7 +398,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     shadow,
                     snap: false,
                 },
-                Background::Color(paper::page(viewer.page_color)),
+                Background::Color(Color::WHITE),
             );
             let area = viewer.layout.page_area(page).unwrap_or_default();
             let tiles: Vec<_> = visible_tiles(&area, &view, viewer.device_scale)
@@ -661,13 +628,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             && let Some(mapping) = mapping_for(*page)
             && !lifted(*page, &annotation.id)
         {
-            overlay::paint(
-                &mut frame,
-                annotation,
-                &mapping,
-                viewer.page_color,
-                viewer.device_scale,
-            );
+            overlay::paint(&mut frame, annotation, &mapping, viewer.device_scale);
         }
         if let Some((page, annotation)) = viewer.selected_annotation()
             && let Some(mapping) = mapping_for(page)
@@ -690,18 +651,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 accent,
                 handles,
                 viewer.device_scale,
-            );
-        }
-        if let Some(radius) = viewer.eraser_radius()
-            && !(viewer.panning() || viewer.command())
-            && let Some(position) = cursor.position_over(*viewport)
-        {
-            overlay::eraser(
-                &mut frame,
-                iced::Point::new(position.x - viewport.x, position.y - viewport.y),
-                radius * points_to_pixels,
-                viewer.is_erasing(),
-                accent,
             );
         }
         let geometry = frame.into_geometry();

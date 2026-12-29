@@ -55,8 +55,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Creates documents. Shared between threads.
 pub trait Engine: Send + Sync + 'static {
     fn open(&self, path: &Path) -> Result<Box<dyn Document>>;
-    /// Whether `bytes` open, with `password` if they need one, and have `pages` pages.
-    fn opens(&self, bytes: &[u8], password: Option<&str>, pages: usize) -> bool;
 }
 
 /// An open document. Not `Send`: it lives on its document thread.
@@ -253,28 +251,6 @@ pub trait PageDisplay: Send + Sync {
     /// Every match of `needle` in that text, ignoring case, in reading
     /// order.
     fn search(&self, needle: &str) -> Result<Vec<Quad>>;
-    /// The areas whose own colors matter when the page is shown in others.
-    fn kept_areas(&self) -> &[KeptArea] {
-        &[]
-    }
-}
-
-/// An area of a page, in points, that keeps its colors when the page is
-/// shown in others.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KeptArea {
-    pub rect: Rect,
-    pub kind: Kept,
-}
-
-/// Why an area keeps its colors; the later wins where areas overlap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Kept {
-    /// Color laid over text, whose bounds hold some bare page too.
-    Highlight,
-    /// A box in a strong color, often with text on it.
-    Fill,
-    Picture,
 }
 
 /// An RGBA image, 8 bits per channel, not premultiplied.

@@ -9,7 +9,6 @@ use img_parts::{DynImage, ImageEXIF};
 const DC: &str = "http://purl.org/dc/elements/1.1/";
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const EXIF_NS: &str = "http://ns.adobe.com/exif/1.0/";
-const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Details {
@@ -324,8 +323,7 @@ pub fn remove_location(file: Vec<u8>) -> Result<Vec<u8>, MetadataError> {
     if let Ok(Some(mut image)) = DynImage::from_bytes(Bytes::from(out.clone())) {
         if let Some(exif) = image.exif() {
             let mut exif = exif.to_vec();
-            let in_xmp = remove_embedded_xmp_location(&mut exif);
-            if crate::exif_edit::remove_gps(&mut exif).map_err(failed)? || in_xmp {
+            if crate::exif_edit::remove_gps(&mut exif).map_err(failed)? {
                 image.set_exif(Some(Bytes::from(exif)));
                 out = image.encoder().bytes().to_vec();
             }
@@ -333,52 +331,17 @@ pub fn remove_location(file: Vec<u8>) -> Result<Vec<u8>, MetadataError> {
     } else if out.starts_with(b"II*\0") || out.starts_with(b"MM\0*") {
         // A TIFF file is itself the structure EXIF uses.
         crate::exif_edit::remove_gps(&mut out).map_err(failed)?;
-        remove_embedded_xmp_location(&mut out);
-        return Ok(out);
     } else {
         return Err(MetadataError::LocationUnsupported);
     }
     if let Some(packet) = crate::xmp::extract(&out) {
         let text = String::from_utf8_lossy(&packet).into_owned();
-        let cleaned = without_xmp_location(&text);
+        let cleaned = remove_xmp_properties(&text, EXIF_NS, |name| name.starts_with("GPS"));
         if cleaned != text {
             out = crate::xmp::embed(out, cleaned.as_bytes());
         }
     }
     Ok(crate::xmp::normalize_jpeg(out))
-}
-
-fn without_xmp_location(text: &str) -> String {
-    remove_xmp_properties(text, EXIF_NS, |name| name.starts_with("GPS"))
-}
-
-/// Removes the location from XMP kept inside a TIFF structure, in place; returns whether it had one.
-fn remove_embedded_xmp_location(tiff: &mut [u8]) -> bool {
-    let Some(packet) = crate::exif_edit::xmp_packet(tiff) else {
-        return false;
-    };
-    let Ok(text) = std::str::from_utf8(packet) else {
-        return false;
-    };
-    let text = text.trim_end_matches('\0');
-    let cleaned = without_xmp_location(text);
-    if cleaned == text {
-        return false;
-    }
-    packet.fill(b' ');
-    packet[..cleaned.len()].copy_from_slice(cleaned.as_bytes());
-    true
-}
-
-/// An XMP packet without previews of the picture; `None` if they can't be taken out.
-pub(crate) fn without_previews(packet: Vec<u8>) -> Option<Vec<u8>> {
-    let holds_previews = |text: &str| text.contains("Thumbnails");
-    let text = String::from_utf8_lossy(&packet);
-    if !holds_previews(&text) {
-        return Some(packet);
-    }
-    let cleaned = remove_xmp_properties(&text, XMP_NS, |name| name == "Thumbnails");
-    (!holds_previews(&cleaned)).then(|| cleaned.into_bytes())
 }
 
 /// Deletes properties of namespace `namespace` whose local name matches,

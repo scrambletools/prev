@@ -186,12 +186,10 @@ pub fn carry_metadata(original: &[u8], encoded: Vec<u8>) -> Vec<u8> {
     target.set_exif(source.exif().map(|exif| {
         let mut exif = exif.to_vec();
         crate::exif_edit::reset_orientation(&mut exif);
-        crate::exif_edit::remove_preview(&mut exif);
         Bytes::from(exif)
     }));
     let mut out = target.encoder().bytes().to_vec();
-    if let Some(packet) = crate::xmp::extract(original).and_then(crate::metadata::without_previews)
-    {
+    if let Some(packet) = crate::xmp::extract(original) {
         out = crate::xmp::embed(out, &packet);
     }
     crate::xmp::normalize_jpeg(out)
@@ -337,38 +335,6 @@ mod tests {
             Some(&b"<x:xmpmeta/>"[..])
         );
         assert!(decode(&saved, ImageFormat::Jpeg).is_ok());
-    }
-
-    #[test]
-    fn an_edited_photo_loses_the_previews_of_the_original() {
-        use crate::exif_edit::fixture::{PREVIEW, with_preview};
-        let packet = br#"<meta xmlns:p="http://ns.adobe.com/xap/1.0/" p:Rating="3"><p:Thumbnails>as it was</p:Thumbnails></meta>"#;
-        let mut jpeg = DynImage::from_bytes(Bytes::from(original_jpeg()))
-            .unwrap()
-            .unwrap();
-        jpeg.set_exif(Some(Bytes::from(with_preview(6))));
-        let original = crate::xmp::embed(jpeg.encoder().bytes().to_vec(), packet);
-        let holds = |file: &[u8], bytes: &[u8]| file.windows(bytes.len()).any(|part| part == bytes);
-        assert!(holds(&original, PREVIEW));
-        for format in [
-            SaveFormat::Jpeg { quality: 90 },
-            SaveFormat::Png,
-            SaveFormat::WebP,
-        ] {
-            let saved = carry_metadata(&original, encode(&frame(), format).unwrap());
-            assert!(!holds(&saved, PREVIEW), "{format:?}");
-            assert!(!holds(&saved, b"as it was"), "{format:?}");
-            let xmp = String::from_utf8(crate::xmp::extract(&saved).unwrap()).unwrap();
-            assert!(xmp.contains("Rating"), "{format:?}");
-            let exif = exif::Reader::new()
-                .read_from_container(&mut Cursor::new(&saved))
-                .unwrap();
-            assert!(exif.get_field(exif::Tag::Make, exif::In::PRIMARY).is_some());
-            assert!(
-                exif.fields()
-                    .all(|field| field.ifd_num == exif::In::PRIMARY)
-            );
-        }
     }
 
     #[test]

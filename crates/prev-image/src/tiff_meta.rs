@@ -119,10 +119,6 @@ mod tests {
     /// A small TIFF with a make, an EXIF exposure time, GPS, an ICC profile
     /// stand-in, XMP and a sideways orientation.
     fn original() -> Vec<u8> {
-        original_with(b"<x:xmpmeta/>")
-    }
-
-    fn original_with(packet: &[u8]) -> Vec<u8> {
         let pixels = vec![200u8; 4 * 3 * 3];
         let fields = [
             Field {
@@ -188,7 +184,7 @@ mod tests {
             Field {
                 tag: Tag(Context::Tiff, XMP),
                 ifd_num: In::PRIMARY,
-                value: Value::Byte(packet.to_vec()),
+                value: Value::Byte(b"<x:xmpmeta/>".to_vec()),
             },
         ];
         let strips: [&[u8]; 1] = [&pixels];
@@ -240,16 +236,6 @@ mod tests {
         let image = image::load_from_memory(&carried).unwrap().into_rgba8();
         assert_eq!(image.dimensions(), (3, 4));
         assert_eq!(image.get_pixel(1, 1).0, [10, 20, 30, 255]);
-    }
-
-    #[test]
-    fn removing_the_location_clears_a_tiffs_xmp_too() {
-        let packet = br#"<meta xmlns:e="http://ns.adobe.com/exif/1.0/" e:GPSLatitude="52,30.0N" e:GPSLongitude="13,24.0E" e:Contrast="1"/>"#;
-        let cleaned = crate::metadata::remove_location(original_with(packet)).unwrap();
-        assert_eq!(crate::metadata::read(&cleaned).location, None);
-        let text = String::from_utf8(xmp(&cleaned).unwrap()).unwrap();
-        assert!(!text.contains("GPS") && text.contains("Contrast"), "{text}");
-        assert!(image::load_from_memory(&cleaned).is_ok());
     }
 
     #[test]

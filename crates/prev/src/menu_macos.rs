@@ -262,11 +262,6 @@ pub fn install() {
         Ok(menu) => {
             menu.init_for_nsapp();
             MENU.with(|slot| *slot.borrow_mut() = Some(menu));
-            crate::recents_macos::install_menu(
-                &crate::fl!("menu-open-recent"),
-                &crate::fl!("menu-clear-recent"),
-                0,
-            );
         }
         Err(error) => eprintln!("prev: no menu bar: {error}"),
     }
@@ -295,7 +290,7 @@ fn build() -> muda::Result<Menu> {
         name: Some("prev".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         copyright: Some("© 2026 Scramble Tools LLC".into()),
-        license: Some("AGPL-3.0-or-later".into()),
+        license: Some("MIT".into()),
         website: Some("https://prev.run".into()),
         ..AboutMetadata::default()
     };

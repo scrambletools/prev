@@ -21,7 +21,7 @@ pub struct Recent {
 pub fn set_remembering(remember: bool) {
     REMEMBERING.store(remember, Ordering::Relaxed);
     if !remember {
-        forget();
+        clear();
     }
 }
 
@@ -29,9 +29,9 @@ pub fn remembering() -> bool {
     REMEMBERING.load(Ordering::Relaxed)
 }
 
-/// Puts `path` at the top of the recent files, unless it is temporary.
+/// Puts `path` at the top of the recent files.
 pub fn opened(path: &Path) {
-    if !remembering() || is_disposable(path) {
+    if !remembering() {
         return;
     }
     let path = path.to_path_buf();
@@ -87,15 +87,8 @@ pub fn regain(path: &Path) {
     }
 }
 
-/// Forgets every file and place, and on macOS the system's list for prev.
+/// Forgets every file and place.
 pub fn clear() {
-    forget();
-    #[cfg(target_os = "macos")]
-    crate::recents_macos::clear();
-}
-
-/// Forgets prev's own list.
-pub fn forget() {
     change(|store| {
         let known = store.files().next().is_some();
         *store = RecentStore::default();
@@ -109,11 +102,4 @@ fn change(change: impl FnOnce(&mut RecentStore) -> bool) {
     {
         eprintln!("prev: could not keep the recent files: {error}");
     }
-}
-
-/// Whether `path` is a temporary file, which would not be there later.
-pub fn is_disposable(path: &Path) -> bool {
-    [std::env::temp_dir(), crate::drag::drag_folder()]
-        .into_iter()
-        .any(|folder| path.starts_with(prev_store::paths::canonical(&folder)))
 }

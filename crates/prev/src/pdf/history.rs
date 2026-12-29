@@ -246,22 +246,10 @@ impl Change {
 
 #[derive(Debug, Default)]
 pub struct History {
-    done: Vec<Record>,
-    undone: Vec<Record>,
+    done: Vec<(Entry, Change)>,
+    undone: Vec<(Entry, Change)>,
     next: u64,
 }
-
-#[derive(Debug)]
-struct Record {
-    entry: Entry,
-    group: Option<Group>,
-    change: Change,
-}
-
-/// Changes made by one gesture, such as a swipe of the eraser over several
-/// strokes, which are undone and redone together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Group(u64);
 
 /// A change in the history, by number: what its edit answers goes to it,
 /// wherever it is by then, as later changes may be made before the answer
@@ -271,39 +259,11 @@ pub struct Entry(u64);
 
 impl History {
     pub fn record(&mut self, change: Change) -> Entry {
-        self.push(change, None)
-    }
-
-    /// Starts a group for `record_in`.
-    pub fn group(&mut self) -> Group {
-        let group = Group(self.next);
-        self.next += 1;
-        group
-    }
-
-    /// Records a change made together with the others in `group`.
-    pub fn record_in(&mut self, group: Group, change: Change) -> Entry {
-        self.push(change, Some(group))
-    }
-
-    fn push(&mut self, change: Change, group: Option<Group>) -> Entry {
         let entry = Entry(self.next);
         self.next += 1;
-        self.done.push(Record {
-            entry,
-            group,
-            change,
-        });
+        self.done.push((entry, change));
         self.undone.clear();
         entry
-    }
-
-    /// Makes `annotation` what the update `entry` led to, when a gesture
-    /// goes on changing what it already changed.
-    pub fn amend(&mut self, entry: Entry, annotation: &Annotation) {
-        if let Some(Change::Updated { after, .. }) = self.change(entry) {
-            **after = annotation.clone();
-        }
     }
 
     pub fn can_undo(&self) -> bool {
@@ -314,40 +274,28 @@ impl History {
         !self.undone.is_empty()
     }
 
-    /// The steps to send to undo the last change, and the change each one
-    /// undoes: one, or as many as its group has. A page change still
-    /// waiting for the document thread cannot be undone yet.
-    pub fn undo(&mut self) -> Vec<(Step, Entry)> {
-        let group = self.done.last().and_then(|record| record.group);
-        let mut steps = Vec::new();
-        while let Some(record) = self.done.last()
-            && (steps.is_empty() || group.is_some() && record.group == group)
-            && let Some(step) = record.change.backward_step()
-        {
-            steps.push((step, record.entry));
-            self.undone.extend(self.done.pop());
-        }
-        steps
+    /// The step to send to undo the last change, and the change. A page
+    /// change still waiting for the document thread cannot be undone yet.
+    pub fn undo(&mut self) -> Option<(Step, Entry)> {
+        let step = self.done.last()?.1.backward_step()?;
+        let (entry, change) = self.done.pop()?;
+        self.undone.push((entry, change));
+        Some((step, entry))
     }
 
-    pub fn redo(&mut self) -> Vec<(Step, Entry)> {
-        let group = self.undone.last().and_then(|record| record.group);
-        let mut steps = Vec::new();
-        while let Some(record) = self.undone.last()
-            && (steps.is_empty() || group.is_some() && record.group == group)
-        {
-            steps.push((record.change.forward_step(), record.entry));
-            self.done.extend(self.undone.pop());
-        }
-        steps
+    pub fn redo(&mut self) -> Option<(Step, Entry)> {
+        let (entry, change) = self.undone.pop()?;
+        let step = change.forward_step();
+        self.done.push((entry, change));
+        Some((step, entry))
     }
 
     fn change(&mut self, entry: Entry) -> Option<&mut Change> {
         self.done
             .iter_mut()
             .chain(self.undone.iter_mut())
-            .find(|record| record.entry == entry)
-            .map(|record| &mut record.change)
+            .find(|(found, _)| *found == entry)
+            .map(|(_, change)| change)
     }
 
     /// Stores what a page edit answered on its change.
@@ -359,8 +307,8 @@ impl History {
 
     /// Drops a change whose edit failed.
     pub fn discard(&mut self, entry: Entry) {
-        self.done.retain(|record| record.entry != entry);
-        self.undone.retain(|record| record.entry != entry);
+        self.done.retain(|(found, _)| *found != entry);
+        self.undone.retain(|(found, _)| *found != entry);
     }
 
     /// Forgets everything, after a change that cannot be undone.
@@ -397,12 +345,12 @@ mod tests {
             removed: None,
         });
         assert!(history.can_undo() && !history.can_redo());
-        let Some((Step::Annotation(page, edit), _)) = history.undo().pop() else {
+        let Some((Step::Annotation(page, edit), _)) = history.undo() else {
             panic!("no annotation step");
         };
         assert_eq!(page, 2);
         assert!(matches!(*edit, Edit::Remove(ref id) if id == "a"));
-        let Some((Step::Annotation(_, edit), _)) = history.redo().pop() else {
+        let Some((Step::Annotation(_, edit), _)) = history.redo() else {
             panic!("no annotation step");
         };
         assert!(matches!(*edit, Edit::Add(..)), "no token yet, so add again");
@@ -432,14 +380,14 @@ mod tests {
             pages: vec![1],
             removed: None,
         }));
-        assert!(history.undo().is_empty(), "nothing to put back yet");
+        assert!(history.undo().is_none(), "nothing to put back yet");
         history.page_outcome(entry, &PageOutcome::Removed(Vec::new()));
         assert!(matches!(
-            history.undo().pop(),
+            history.undo(),
             Some((Step::Pages(PageEdit::Restore(_)), _))
         ));
         assert!(matches!(
-            history.redo().pop(),
+            history.redo(),
             Some((Step::Pages(PageEdit::Remove(ref pages)), _)) if pages == &[1]
         ));
     }
@@ -461,56 +409,13 @@ mod tests {
         history.page_outcome(inserted, &PageOutcome::Inserted { at: 1, count: 1 });
         history.page_outcome(rotated, &PageOutcome::Done);
         assert!(matches!(
-            history.undo().pop(),
+            history.undo(),
             Some((Step::Pages(PageEdit::Rotate { .. }), _))
         ));
         assert!(matches!(
-            history.undo().pop(),
+            history.undo(),
             Some((Step::Pages(PageEdit::Remove(ref pages)), _)) if pages == &[1]
         ));
-    }
-
-    #[test]
-    fn a_group_undoes_and_redoes_together() {
-        let mut history = History::default();
-        let removal = |id: &str| Change::Removed {
-            page: 0,
-            annotation: Annotation::new(id, Kind::Square, Rect::new(0.0, 0.0, 10.0, 10.0)),
-            removed: None,
-        };
-        let moved = |x: f32| square().translated(x, 0.0);
-        history.record(removal("before"));
-        for _ in 0..2 {
-            // Two swipes in a row stay two steps.
-            let group = history.group();
-            let entry = history.record_in(
-                group,
-                Change::Updated {
-                    page: 0,
-                    before: Box::new(square()),
-                    after: Box::new(moved(1.0)),
-                    content_before: None,
-                    content_after: None,
-                },
-            );
-            history.record_in(group, removal("b"));
-            history.amend(entry, &moved(2.0));
-        }
-        history.undo();
-        let steps = history.undo();
-        assert_eq!(steps.len(), 2);
-        // Last change first, and the update back to where it began.
-        assert!(matches!(&steps[0].0, Step::Annotation(_, edit)
-            if matches!(&**edit, Edit::Add(annotation, _) if annotation.id == "b")));
-        assert!(matches!(&steps[1].0, Step::Annotation(_, edit)
-            if matches!(&**edit, Edit::Update(annotation, _) if *annotation == square())));
-        let steps = history.redo();
-        assert_eq!(steps.len(), 2);
-        assert!(matches!(&steps[0].0, Step::Annotation(_, edit)
-            if matches!(&**edit, Edit::Update(annotation, _) if *annotation == moved(2.0))));
-        history.undo();
-        assert_eq!(history.undo().len(), 1, "the change before is its own");
-        assert!(!history.can_undo());
     }
 
     #[test]

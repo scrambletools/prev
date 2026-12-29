@@ -138,19 +138,6 @@ keeps to itself:
   winit ignored appearance changes of such windows, so a switch between
   light and dark in System Settings never reached an app following the
   system.
-- `src/platform_impl/macos/view.rs` and
-  `src/platform_impl/linux/wayland/seat/pointer/mod.rs`: scrolls by
-  pixels (touchpads, and the many mice macOS reports the same way) are
-  sent in points instead of device pixels. iced takes pixel deltas as
-  points, so on a display scaled by two the view scrolled twice as far
-  as the fingers moved.
-- `src/platform_impl/macos/view.rs`: a trackpad pinch is also sent as a
-  Command-scroll, sized so the view grows by `1 + magnification`: Command
-  alone down, a scroll by pixels, then the keys held before. iced drops
-  winit's `PinchGesture`, and prev zooms with Command-scroll. It is sent
-  only while prev says, through the new `src/platform/pinch.rs`, that the
-  pointer is over a page or an image, so a pinch leaves lists and sliders
-  alone.
 - `src/window.rs`: `set_cursor` shows the standard arrow for
   `CursorIcon::Pointer`, `CursorIcon::Grab` and `CursorIcon::Grabbing`.
   prev uses no hand cursors, and iced's own widgets, such as buttons,

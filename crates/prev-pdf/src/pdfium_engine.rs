@@ -10,8 +10,8 @@ use crate::annotation::{Annotation, Field, Removed, StampContent};
 use crate::arabic;
 use crate::content::Operations;
 use crate::engine::{
-    Bitmap, CropBox, Document, Engine, Error, ExportOptions, KeptArea, Lifted, Link, Metadata,
-    OutlineItem, PageDisplay, RemovedPage, Result, page_pixels,
+    Bitmap, CropBox, Document, Engine, Error, ExportOptions, Lifted, Link, Metadata, OutlineItem,
+    PageDisplay, RemovedPage, Result, page_pixels,
 };
 use crate::geometry::{PixelRect, Quad, Rect, Size};
 use crate::lines::{self, Lines};
@@ -20,7 +20,7 @@ use crate::pdf_annotations::{self, annots, find};
 use crate::pdfium::{File, Page};
 use crate::recognize::{Recognized, Scan};
 use crate::text::TextLayout;
-use crate::{kept, pdf_fields, pdf_pages, redact};
+use crate::{pdf_fields, pdf_pages, redact};
 
 pub struct PdfiumEngine;
 
@@ -38,15 +38,6 @@ impl Engine for PdfiumEngine {
             draft: None,
             recognized: RefCell::default(),
         }))
-    }
-
-    fn opens(&self, bytes: &[u8], password: Option<&str>, pages: usize) -> bool {
-        let Ok(pdf) = Pdf::open(bytes.to_vec().into()) else {
-            return false;
-        };
-        let unlocked =
-            !pdf.needs_password() || password.is_some_and(|password| pdf.authenticate(password));
-        unlocked && pdf.page_count() == pages
     }
 }
 
@@ -136,18 +127,13 @@ impl PdfiumDocument {
         let recognized = self.recognized_in(index);
         if let Some((file, index)) = self.original(&page) {
             return Ok(PdfiumPage {
-                source: Source {
-                    bytes: Arc::clone(&self.bytes),
-                    password: self.password.clone(),
-                    index,
-                },
+                index,
                 space: PageSpace::of(&page),
                 transparent: false,
                 annotations,
                 file,
                 page: OnceLock::new(),
                 lines: OnceLock::new(),
-                kept: OnceLock::new(),
                 recognized,
             });
         }
@@ -214,18 +200,13 @@ fn copy_display(copy: &Pdf, transparent: bool) -> Result<PdfiumPage> {
     let page = copy.page(0)?;
     let bytes: Bytes = Arc::new(copy.write(&WriteOptions::default()));
     Ok(PdfiumPage {
-        file: File::open(Arc::clone(&bytes), None)?,
-        source: Source {
-            bytes,
-            password: None,
-            index: 0,
-        },
+        file: File::open(bytes, None)?,
+        index: 0,
         space: PageSpace::of(&page),
         transparent,
         annotations: true,
         page: OnceLock::new(),
         lines: OnceLock::new(),
-        kept: OnceLock::new(),
         recognized: Recognized::default(),
     })
 }
@@ -475,15 +456,9 @@ impl Document for PdfiumDocument {
     }
 }
 
-/// A page of a file, to be read again on another thread.
-pub(crate) struct Source {
-    pub bytes: Bytes,
-    pub password: Option<String>,
-    pub index: usize,
-}
-
 struct PdfiumPage {
-    source: Source,
+    /// The page in `file`.
+    index: usize,
     space: PageSpace,
     /// Renders on a transparent background instead of white paper.
     transparent: bool,
@@ -493,14 +468,13 @@ struct PdfiumPage {
     /// Loaded when first asked for, by a thread that renders.
     page: OnceLock<Result<Page>>,
     lines: OnceLock<Result<Lines>>,
-    kept: OnceLock<Vec<KeptArea>>,
     recognized: Recognized,
 }
 
 impl PdfiumPage {
     fn page(&self) -> Result<&Page> {
         self.page
-            .get_or_init(|| Page::open(&self.file, self.source.index))
+            .get_or_init(|| Page::open(&self.file, self.index))
             .as_ref()
             .map_err(Clone::clone)
     }
@@ -522,11 +496,6 @@ impl PageDisplay for PdfiumPage {
         let size = page_pixels(self.space.size(), scale);
         self.page()?
             .draw(size, area, self.transparent, self.annotations)
-    }
-
-    fn kept_areas(&self) -> &[KeptArea] {
-        self.kept
-            .get_or_init(|| kept::areas(&self.source, self.annotations).unwrap_or_default())
     }
 
     fn text(&self) -> Result<TextLayout> {

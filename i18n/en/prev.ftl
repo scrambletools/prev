@@ -55,11 +55,6 @@ markup-tool-select = Select
 markup-tool-area = Rectangular selection
 markup-tool-sketch = Sketch
 markup-tool-draw = Draw
-markup-tool-eraser = Eraser
-# In the eraser's menu: erases the ink under a circle that follows the
-# pointer, and erases each pen stroke it touches as a whole.
-markup-eraser-circle = Circle Eraser
-markup-eraser-stroke = Stroke Eraser
 markup-tool-shapes = Shapes
 markup-tool-text-box = Text box
 # The button that opens the menu of highlight, underline and strikethrough.
@@ -242,12 +237,6 @@ pdf-actual-size = Actual size
 pdf-view-continuous = Continuous scroll
 pdf-view-single-page = Single page
 pdf-view-two-pages = Two pages
-# The colors PDF pages are shown in: their own, dark on warm paper, or
-# light on dark.
-pdf-page-color = Page color
-pdf-page-color-original = Original
-pdf-page-color-paper = Paper
-pdf-page-color-dark = Dark
 pdf-undo = Undo
 pdf-redo = Redo
 pdf-rotate-left = Rotate left
@@ -982,8 +971,6 @@ menu-show-all = Show All
 menu-quit = Quit prev
 menu-file = File
 menu-open = Open…
-menu-open-recent = Open Recent
-menu-clear-recent = Clear Menu
 menu-close = Close Window
 menu-export = Export…
 menu-print = Print…

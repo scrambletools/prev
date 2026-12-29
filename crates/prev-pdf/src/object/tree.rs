@@ -369,10 +369,6 @@ impl PageSpace {
         self.size
     }
 
-    pub fn matrix(&self) -> [f64; 6] {
-        self.matrix
-    }
-
     pub fn to_prev(self, x: f64, y: f64) -> Point {
         let [a, b, c, d, e, f] = self.matrix;
         Point::new((a * x + c * y + e) as f32, (b * x + d * y + f) as f32)

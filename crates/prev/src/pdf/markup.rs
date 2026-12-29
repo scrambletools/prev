@@ -72,14 +72,6 @@ impl Shape {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Eraser {
-    /// Erases the ink under a round pointer, splitting strokes.
-    Circle,
-    /// Erases every stroke the pointer touches, whole.
-    Stroke,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     /// Selects text, annotations and form fields.
     Select,
@@ -87,7 +79,6 @@ pub enum Tool {
     Area,
     Sketch,
     Draw,
-    Eraser(Eraser),
     Shape(Shape),
     TextBox,
     Highlight(TextMarkup),
@@ -102,12 +93,7 @@ impl Tool {
     pub fn is_sticky(self) -> bool {
         matches!(
             self,
-            Tool::Highlight(_)
-                | Tool::Draw
-                | Tool::Sketch
-                | Tool::Eraser(_)
-                | Tool::Area
-                | Tool::Redact
+            Tool::Highlight(_) | Tool::Draw | Tool::Sketch | Tool::Area | Tool::Redact
         )
     }
 }

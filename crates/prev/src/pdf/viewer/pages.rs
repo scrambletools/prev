@@ -232,14 +232,13 @@ impl PdfViewer {
     }
 
     /// Puts an earlier version back; see `DocumentHandle::revert`. What is
-    /// being typed or erased goes in first, so it is saved with the rest.
+    /// being typed goes in first, so it is saved with the rest.
     pub fn revert(
         &mut self,
         version: PathBuf,
         write: Writer,
         restore: Restorer,
     ) -> Task<PdfMessage> {
-        let erased = self.finish_erasing();
         let typed = self.update(PdfMessage::Editing(EditMessage::Deselect));
         let receiver = self.handle.revert(version, write, restore);
         let reverted = Task::perform(receiver, |result| {
@@ -248,7 +247,7 @@ impl PdfViewer {
                 Err(_) => Err(crate::fl!("pdf-document-closed")),
             })
         });
-        Task::batch([erased, typed, reverted])
+        Task::batch([typed, reverted])
     }
 
     /// Shows the version put back where the view was. The history is
@@ -296,22 +295,20 @@ impl PdfViewer {
         entry: Option<Entry>,
         select: Option<Vec<usize>>,
     ) -> Task<PdfMessage> {
-        let erased = self.finish_erasing();
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,
             entry,
             select,
         };
-        let changed = Task::perform(receiver, move |result| {
+        Task::perform(receiver, move |result| {
             let result = match result {
                 Ok(Ok(restructured)) => Ok(restructured),
                 Ok(Err(error)) => Err(error.describe()),
                 Err(_) => Err(crate::fl!("pdf-document-closed")),
             };
             PdfMessage::Restructured(sent.clone(), result)
-        });
-        Task::batch([erased, changed])
+        })
     }
 
     pub(super) fn restructured(
@@ -480,7 +477,6 @@ impl PdfViewer {
         self.edit.selected = None;
         self.edit.area = None;
         self.edit.drag = None;
-        self.edit.erasing.clear();
         self.edit.lift = None;
         self.edit.forget_kept_lift();
         self.edit.text = None;
@@ -502,7 +498,7 @@ impl PdfViewer {
 mod tests {
     use prev_store::versions::VersionStore;
 
-    use super::super::erasing::tests::{blank_pdf, draw, ink, line, open, settle};
+    use super::super::test_support::{blank_pdf, draw, ink, line, open, settle};
     use super::*;
 
     #[test]
