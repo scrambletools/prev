@@ -21,6 +21,7 @@ Everything a release ships is built from this repository:
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
 | `.github/workflows/winget.yml` | Sends a published release to winget |
+| `.github/workflows/store.yml`, `packaging/windows/store.py` | Sends a published release to the Microsoft Store |
 | `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts prev: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for, the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
 
 Each package is built for x86_64 and ARM64 on GitHub's runners of that
@@ -73,9 +74,10 @@ Builds without it are development builds.
    `packaging/arch/prev/prev.install`, run `makepkg --printsrcinfo >.SRCINFO`,
    build it once with `makepkg`, commit and push. `prev-git` needs this
    only when its PKGBUILD changes.
-7. Every release goes to winget and Omarchy too. Publishing it is enough
-   for both, but check that each has it (see
-   [winget and Omarchy](#winget-and-omarchy)).
+7. Every release also goes to prev.run's downloads, winget, the Microsoft
+   Store and Omarchy. Publishing it is enough for all of them, but check
+   that each has it (see [winget and Omarchy](#winget-and-omarchy) and
+   [Microsoft Store](#microsoft-store)).
 8. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
@@ -106,6 +108,46 @@ Omarchy's bot finds a new one within hours, updates the version and
 checksums, and merges it once its build passes; nothing is sent from here.
 It needs a pull request there by hand only when the packaging changes,
 such as a new dependency, a renamed tarball or a moved repository.
+
+## Microsoft Store
+
+Publishing a release runs `.github/workflows/store.yml`, which gives the
+Store the addresses of the release's two MSIs and submits them. Microsoft
+certifies each update before people get it, which can take some days. The
+Store downloads the MSIs from the release, so a published release's files
+must never be replaced or removed. The description, screenshots and
+everything else stay as they are in
+[Partner Center](https://partner.microsoft.com/dashboard), where they are
+changed by hand.
+
+The workflow does nothing on a release until `MSSTORE_PRODUCT_ID` is set.
+It submits nothing if a program or DLL in an MSI is not signed, which the
+Store requires of all of them, or while an earlier submission is still
+being certified. Submit a release again with
+`gh workflow run store.yml -f tag=vX.Y.Z -f submit=true`; without
+`submit`, it checks the signatures and shows what it would send.
+
+To set it up, once:
+
+1. Register Scramble Tools LLC as a company at
+   [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com),
+   which is free. Microsoft verifies the company, quickest by its D-U-N-S
+   number.
+2. In Partner Center, reserve the name prev for a new **MSI or EXE** app
+   and make the first submission by hand, as the Store's API can only
+   update an app that has one. It needs a category, the age ratings
+   questionnaire, a privacy policy address, a description, a screenshot and
+   a square logo. Under Packages, add two of type MSI, x64 and ARM64, with
+   the addresses of a release's MSIs; the workflow keeps the languages
+   chosen there.
+3. In Partner Center's account settings, associate the Microsoft Entra
+   tenant that signs prev (`AZURE_TENANT_ID`), then under User management,
+   Microsoft Entra applications, add the app that signs it
+   (`AZURE_CLIENT_ID`) with the role Manager. GitHub signs in as that app
+   without a secret, as it does for signing.
+4. Set the repository variables `MSSTORE_PRODUCT_ID`, the app's id in
+   Partner Center, and `MSSTORE_SELLER_ID`, the seller id in its account
+   settings. Then run the workflow without `submit` to try it.
 
 ## Windows code signing
 
