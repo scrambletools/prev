@@ -2,12 +2,12 @@
 //! (see scripts/fetch-raw-samples.sh), and compares them with the JPEG the
 //! camera stored in each. Skipped without the folder.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use image::imageops::{FilterType, resize};
 use image::{RgbImage, RgbaImage};
 use prev_image::ImageFormat;
-use prev_image::decode::decode;
+use prev_image::decode::{DecodeError, Decoded, decode};
 
 /// Each photo's size. Decoders crop the sensor's edges differently, by a
 /// few pixels.
@@ -55,6 +55,19 @@ fn difference(ours: &RgbaImage, camera: &RgbImage) -> f64 {
     f64::from(total) / f64::from(width * height * 3)
 }
 
+fn decode_when_supported(bytes: &[u8], name: &str) -> Result<Decoded, DecodeError> {
+    let deadline = Instant::now() + Duration::from_secs(300);
+    loop {
+        let decoded = decode(bytes, ImageFormat::Raw);
+        let wait = cfg!(target_os = "macos") && name == "Nikon-Z6III.NEF";
+        if decoded.is_ok() || !wait || Instant::now() > deadline {
+            return decoded;
+        }
+        println!("{name}: waiting for macOS to download support");
+        std::thread::sleep(Duration::from_secs(15));
+    }
+}
+
 #[test]
 fn photos_from_real_cameras_look_like_the_cameras_own() {
     let Some(folder) = std::env::var_os("PREV_RAW_SAMPLES") else {
@@ -69,7 +82,7 @@ fn photos_from_real_cameras_look_like_the_cameras_own() {
     for (name, width, height) in SAMPLES {
         let bytes = std::fs::read(std::path::Path::new(&folder).join(name)).unwrap();
         let started = Instant::now();
-        let frame = match decode(&bytes, ImageFormat::Raw) {
+        let frame = match decode_when_supported(&bytes, name) {
             Ok(decoded) => decoded.frames.into_iter().next().unwrap(),
             // macOS 15 has no decoder for the compression in this one.
             Err(error) if cfg!(target_os = "macos") && *name == "Fujifilm-X-T4.RAF" => {

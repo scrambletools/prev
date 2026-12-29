@@ -339,7 +339,9 @@ Every package has every feature. Some depend on where prev runs:
   - HEIC, AVIF and camera RAW are read by macOS itself. RAW files open
     from [the cameras Apple supports](https://support.apple.com/127493),
     and newer macOS versions add cameras. On macOS 15, Fujifilm's
-    compressed RAW files do not open.
+    compressed RAW files do not open. The first photo from a newer
+    camera may not open until macOS has downloaded support for it, which
+    takes a few minutes and an internet connection.
   - Printing uses the system print panel, with pages drawn as prev shows
     them.
 - **Holding Shift or Ctrl** during a drop from another app is seen only
