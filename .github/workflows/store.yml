@@ -1,10 +1,12 @@
 name: Microsoft Store
+run-name: ${{ (github.event_name == 'release' || inputs.submit) && 'Send' || 'Check' }} ${{ github.event.release.tag_name || inputs.tag }}
 
 # Sends a published release to the Microsoft Store: its MSIs, at their
 # addresses on the release, as an update to the listing, which was made by
-# hand. It runs once the repository variable MSSTORE_PRODUCT_ID is set; see
-# docs/RELEASING.md. Running it by hand checks a release and shows what
-# would be sent, or submits it too, such as after a failure.
+# hand. It checks the release, waits for that version to be approved, and
+# submits it. It runs once the repository variable MSSTORE_PRODUCT_ID is
+# set; see docs/RELEASING.md. Running it by hand checks a release and shows
+# what would be sent, or submits it too, such as after a failure.
 on:
   release:
     types: [published]
@@ -20,20 +22,23 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
+  PRODUCT: ${{ vars.MSSTORE_PRODUCT_ID }}
+  SELLER: ${{ vars.MSSTORE_SELLER_ID }}
 
 jobs:
-  store:
+  prepare:
     if: github.event_name != 'release' || (!github.event.release.prerelease && vars.MSSTORE_PRODUCT_ID != '')
     # Windows checks the signatures.
     runs-on: windows-latest
     # Azure trusts this environment, so signing in takes no secret.
     environment: release
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
-      PRODUCT: ${{ vars.MSSTORE_PRODUCT_ID }}
-      SELLER: ${{ vars.MSSTORE_SELLER_ID }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       # The Store takes an installer only if it and every program and DLL
@@ -71,24 +76,49 @@ jobs:
           }
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: env.PRODUCT != ''
+      - if: env.PRODUCT == '' || env.SELLER == ''
+        name: Check the setup
+        run: |
+          $message = 'MSSTORE_PRODUCT_ID and MSSTORE_SELLER_ID are not both set; see docs/RELEASING.md'
+          if ($env:SUBMIT -eq 'true') { throw $message }
+          Write-Host "::warning::$message"
+      - &login
+        if: env.PRODUCT != '' && env.SELLER != ''
         uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
-      - name: Update the listing's packages
+      - if: env.PRODUCT != '' && env.SELLER != ''
+        name: Show what would be sent
+        shell: bash
         run: |
-          if (!$env:PRODUCT -or !$env:SELLER) {
-            $message = 'MSSTORE_PRODUCT_ID and MSSTORE_SELLER_ID are not set; see docs/RELEASING.md'
-            if ($env:SUBMIT -eq 'true') { throw $message }
-            Write-Host "::warning::$message"
-            exit 0
-          }
-          $env:STORE_TOKEN = az account get-access-token --scope https://api.store.microsoft.com/.default --query accessToken --output tsv
-          if ($LASTEXITCODE) { throw 'No access token for the Store' }
-          Write-Host "::add-mask::$env:STORE_TOKEN"
-          $options = @($env:TAG.Substring(1), $env:PRODUCT, $env:SELLER)
-          if ($env:SUBMIT -eq 'true') { $options += '--submit' }
-          python packaging\windows\store.py @options
-          if ($LASTEXITCODE) { throw 'The release was not sent to the Store' }
+          STORE_TOKEN=$(az account get-access-token --scope https://api.store.microsoft.com/.default --query accessToken --output tsv)
+          export STORE_TOKEN
+          python packaging/windows/store.py "${TAG#v}" "$PRODUCT" "$SELLER"
+
+  approve:
+    if: github.event_name == 'release' || inputs.submit
+    needs: prepare
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approve.yml
+    with:
+      version: ${{ github.event.release.tag_name || inputs.tag }}
+      store: the Microsoft Store
+
+  submit:
+    needs: approve
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - *login
+      - name: Submit the release
+        run: |
+          STORE_TOKEN=$(az account get-access-token --scope https://api.store.microsoft.com/.default --query accessToken --output tsv)
+          export STORE_TOKEN
+          python3 packaging/windows/store.py "${TAG#v}" "$PRODUCT" "$SELLER" --submit

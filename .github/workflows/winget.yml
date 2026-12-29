@@ -1,10 +1,12 @@
 name: winget
+run-name: ${{ (github.event_name == 'release' || inputs.submit) && 'Send' || 'Check' }} ${{ github.event.release.tag_name || inputs.tag }}
 
 # Sends a published release to winget: its MSIs' new manifests for
 # ScrambleTools.prev, as a pull request to microsoft/winget-pkgs. What the
 # files don't say, such as the description and file types, is carried over
-# from the manifests winget has. Running it by hand writes the manifests of
-# a release as an artifact, or submits them too, such as after a failure.
+# from the manifests winget has. It writes them as an artifact, waits for
+# that version to be approved, and submits what it wrote. Running it by
+# hand only writes them, or submits them too, such as after a failure.
 #
 # Omarchy needs no workflow: its package repository watches this one's
 # releases. See docs/RELEASING.md.
@@ -24,36 +26,39 @@ on:
 permissions:
   contents: read
 
+env:
+  WINGETCREATE_VERSION: 1.28.1.0
+  WINGETCREATE_SHA256: 63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
+
 jobs:
-  winget:
+  prepare:
     if: github.event_name != 'release' || !github.event.release.prerelease
     # wingetcreate runs on Windows alone.
     runs-on: windows-latest
-    # For WINGET_TOKEN.
+    # To see that WINGET_TOKEN is there before asking for approval.
     environment: release
-    env:
-      WINGETCREATE_VERSION: 1.28.1.0
-      WINGETCREATE_SHA256: 63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      SUBMIT: ${{ github.event_name == 'release' || inputs.submit }}
     steps:
-      - name: Get wingetcreate
+      - &wingetcreate
+        name: Get wingetcreate
         run: |
           $url = "https://github.com/microsoft/winget-create/releases/download/v$env:WINGETCREATE_VERSION/wingetcreate.exe"
           Invoke-WebRequest $url -OutFile wingetcreate.exe
           if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne $env:WINGETCREATE_SHA256) {
             throw 'wingetcreate.exe does not match its checksum'
           }
-      - name: Update the manifests
+      - name: Write the manifests
         run: |
           if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "$env:TAG is not a release's tag" }
-          if ($env:SUBMIT -eq 'true' -and !$env:WINGET_TOKEN) {
-            throw 'The environment "release" has no secret WINGET_TOKEN; see docs/RELEASING.md'
-          }
-          # Without submitting, a token is only for GitHub's rate limit.
-          $env:WINGET_CREATE_GITHUB_TOKEN = $env:SUBMIT -eq 'true' ? $env:WINGET_TOKEN : $env:GH_TOKEN
-
           $version = $env:TAG.Substring(1)
+          if ($env:SUBMIT -eq 'true') {
+            if ($env:HAS_TOKEN -ne 'true') {
+              throw 'The environment "release" has no secret WINGET_TOKEN; see docs/RELEASING.md'
+            }
+            $listed = "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/s/ScrambleTools/prev/$version/ScrambleTools.prev.yaml"
+            if ((Invoke-WebRequest $listed -SkipHttpErrorCheck).StatusCode -eq 200) { throw "winget already has $version" }
+          }
           $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" | ConvertFrom-Json
           if ($LASTEXITCODE) { throw "No published release $env:TAG" }
           $files = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
@@ -64,14 +69,44 @@ jobs:
             '--release-notes-url', $release.html_url
             '--out', 'winget'
           )
-          if ($env:SUBMIT -eq 'true') { $options += '--submit', '--no-open' }
           .\wingetcreate.exe update ScrambleTools.prev @options
           if ($LASTEXITCODE) { throw "wingetcreate failed with $LASTEXITCODE" }
         env:
           GH_TOKEN: ${{ github.token }}
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          # Only for GitHub's rate limit.
+          WINGET_CREATE_GITHUB_TOKEN: ${{ github.token }}
+          HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
           name: winget
           path: winget
+          if-no-files-found: error
+
+  approve:
+    if: github.event_name == 'release' || inputs.submit
+    needs: prepare
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approve.yml
+    with:
+      version: ${{ github.event.release.tag_name || inputs.tag }}
+      store: winget
+
+  submit:
+    needs: approve
+    runs-on: windows-latest
+    # For WINGET_TOKEN.
+    environment: release
+    steps:
+      - *wingetcreate
+      - uses: actions/download-artifact@v4
+        with:
+          name: winget
+          path: winget
+      - name: Submit the manifests
+        run: |
+          $version = $env:TAG.Substring(1)
+          .\wingetcreate.exe submit --no-open --prtitle "New version: ScrambleTools.prev version $version" "winget\manifests\s\ScrambleTools\prev\$version"
+          if ($LASTEXITCODE) { throw "wingetcreate failed with $LASTEXITCODE" }
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}

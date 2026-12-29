@@ -1,0 +1,52 @@
+name: Approve a store release
+
+# Holds a store's workflow until prev's owner approves sending that version
+# to that store. The job waits in the environment "store-approval", whose
+# required reviewer GitHub asks. GitHub lets the job through at once while
+# the environment has no reviewer, so it also checks that this run was
+# approved, and by whom. Run by hand, it tries the approval alone and sends
+# nothing. See docs/RELEASING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Only a name to show; nothing is sent
+        default: a test
+        type: string
+      store:
+        default: no store
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      store:
+        required: true
+        type: string
+
+permissions:
+  actions: read
+
+jobs:
+  approve:
+    name: Approve ${{ inputs.version }} for ${{ inputs.store }}
+    runs-on: ubuntu-24.04
+    environment: store-approval
+    env:
+      APPROVER: scrambletoolsdev
+    steps:
+      - name: Check who approved it
+        run: |
+          approved=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq '
+            [.[] | select(.state == "approved" and .user.login == env.APPROVER)
+              | .environments[] | select(.name == "store-approval")] | length')
+          if [ "$approved" = 0 ]; then
+            echo "::error::$APPROVER has not approved this run; is $APPROVER the required reviewer of the environment store-approval? See docs/RELEASING.md"
+            exit 1
+          fi
+          echo "$APPROVER approved $VERSION for $STORE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          STORE: ${{ inputs.store }}

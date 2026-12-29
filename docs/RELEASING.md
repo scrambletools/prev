@@ -20,6 +20,7 @@ Everything a release ships is built from this repository:
 | `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on Linux and macOS |
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
+| `.github/workflows/approve.yml` | Holds a store's workflow until prev's owner approves the version |
 | `.github/workflows/winget.yml` | Sends a published release to winget |
 | `.github/workflows/store.yml`, `packaging/windows/store.py` | Sends a published release to the Microsoft Store |
 | `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts prev: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, the .deb, .rpm, AppImage, tarball and Flatpak in containers of the distributions they are for, the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
@@ -61,8 +62,10 @@ Builds without it are development builds.
 5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow
    checks that the tag matches `Cargo.toml`, builds the packages and
    drafts a release with them, `SHA256SUMS`, and a `PKGBUILD` with the
-   source checksum filled in, beside its `prev.install`. Check the draft
-   and publish it with `gh release edit vX.Y.Z --draft=false --latest`,
+   source checksum filled in, beside its `prev.install`. Check the draft.
+   Publishing it makes the version public, and Omarchy's bot takes it from
+   there, so prev's owner has to approve publishing that version first.
+   Publish it with `gh release edit vX.Y.Z --draft=false --latest`,
    as yourself rather than from a workflow, whose publishing starts no
    other workflow. Publishing rebuilds prev.run, whose pages show the
    latest release's number and whose download table lists its files: a
@@ -74,26 +77,55 @@ Builds without it are development builds.
    `packaging/arch/prev/prev.install`, run `makepkg --printsrcinfo >.SRCINFO`,
    build it once with `makepkg`, commit and push. `prev-git` needs this
    only when its PKGBUILD changes.
-7. Every release also goes to prev.run's downloads, winget, the Microsoft
-   Store, the Mac App Store and Omarchy. Publishing it is enough for all of
-   them, but check that each has it (see
-   [winget and Omarchy](#winget-and-omarchy),
+7. Every release also goes to prev.run's downloads and Omarchy, which
+   publishing is enough for, and to winget, the Microsoft Store and the Mac
+   App Store, each of which waits for prev's owner to
+   [approve the version](#approving-a-store-release). Check that each has it
+   (see [winget and Omarchy](#winget-and-omarchy),
    [Microsoft Store](#microsoft-store) and
    [Mac App Store](#mac-app-store)).
 8. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
 
+## Approving a store release
+
+No version goes public in a store until prev's owner approves that version
+for that store. Everything before that runs by itself.
+
+- **winget and the Microsoft Store** publish what they are sent once their
+  own checks pass, so the stop is before sending it. GitHub asks for a
+  review of the environment `store-approval`, by email and on the run's
+  page: Review deployments, `store-approval`, Approve and deploy. The run
+  goes no further when it is rejected or left for 30 days.
+- **The Mac App Store** holds a version that has passed Apple's review until
+  the owner presses Release This Version in App Store Connect (see
+  [Mac App Store](#mac-app-store)).
+- **Omarchy** follows the releases here, so approving a release's
+  publishing, in step 5, approves it for Omarchy too.
+
+`.github/workflows/approve.yml` is the stop on GitHub, for any store's
+workflow to call between preparing and submitting. It checks that
+`scrambletoolsdev` approved the very run, so nothing is sent while the
+environment is not set up. To set it up, once: in
+[Settings, Environments](https://github.com/scrambletools/prev/settings/environments),
+add `store-approval`, tick Required reviewers, add `scrambletoolsdev`, leave
+Prevent self-review unticked, as the owner starts most runs, and save. Try
+it with `gh workflow run approve.yml`, which sends nothing.
+
+Only the owner in person presses Approve. A script or an assistant signed
+in as the owner must not.
+
 ## winget and Omarchy
 
 **winget**: publishing a release runs `.github/workflows/winget.yml`,
 which has Microsoft's `wingetcreate` write the manifests of
-`ScrambleTools.prev` for the release's MSIs and open a pull request with
-them in `microsoft/winget-pkgs`, where winget's own checks and reviewers
+`ScrambleTools.prev` for the release's MSIs and, once the version is
+[approved](#approving-a-store-release), open a pull request with them in `microsoft/winget-pkgs`, where winget's own checks and reviewers
 take over. The description, file types and other details are carried over
 from the version winget has, so when they change, such as with a new file
-type, edit the manifests in that pull request. It fails when prev's MSIs
-are already on winget.
+type, edit the manifests in that pull request. It fails when winget already
+has the version.
 
 It submits with `WINGET_TOKEN`, a secret of the environment `release`: a
 classic GitHub token with only the scope `public_repo`, as winget-pkgs
@@ -114,7 +146,8 @@ such as a new dependency, a renamed tarball or a moved repository.
 ## Microsoft Store
 
 Publishing a release runs `.github/workflows/store.yml`, which gives the
-Store the addresses of the release's two MSIs and submits them. Microsoft
+Store the addresses of the release's two MSIs and, once the version is
+[approved](#approving-a-store-release), submits them. Microsoft
 certifies each update before people get it, which can take some days. The
 Store downloads the MSIs from the release, so a published release's files
 must never be replaced or removed. The description, screenshots and
