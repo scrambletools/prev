@@ -79,6 +79,7 @@ final class TrialTests: XCTestCase {
 
     func testPicking() {
         at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 84)).tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 60))
         sleep(5)
         shot("10-picker")
     }
