@@ -36,7 +36,7 @@ for package in $base libgcc-s1 libstdc++6; do
   [ -n "$version" ] && pins="$pins $package=$version $package:$debarch=$version"
 done
 sudo apt-get install -y --allow-downgrades --no-install-recommends $pins \
-  pkg-config desktop-file-utils file qemu-user-static \
+  pkg-config desktop-file-utils file \
   gcc-$triple g++-$triple \
   libfontconfig1-dev:$debarch libfreetype-dev:$debarch \
   libxkbcommon-dev:$debarch libwayland-dev:$debarch

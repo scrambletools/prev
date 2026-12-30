@@ -163,7 +163,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - if: ${{ steps.skip.outputs.skip == 'false' && matrix.platform }}
         name: Emulate ${{ matrix.arch }}
-        run: docker run --privileged --rm tonistiigi/binfmt --install ${{ matrix.arch }}
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install ${{ matrix.arch }}
       - if: ${{ steps.skip.outputs.skip == 'false' }}
         name: Install and start on a clean ${{ matrix.image }}
         run: |

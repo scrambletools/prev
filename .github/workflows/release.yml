@@ -48,7 +48,9 @@ jobs:
             libxkbcommon-dev libwayland-dev desktop-file-utils file libfuse2
       - name: Install the cross toolchain and libraries
         if: ${{ matrix.target }}
-        run: scripts/cross-setup.sh ${{ matrix.arch }}
+        run: |
+          scripts/cross-setup.sh ${{ matrix.arch }}
+          docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install ${{ matrix.arch }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -75,7 +77,7 @@ jobs:
         env:
           PREV_PRODUCTION: '1'
       - name: Check that it runs
-        run: ${{ matrix.target && format('qemu-{0}-static -L / target/{1}', matrix.arch, matrix.target) || 'target' }}/release/prev --version
+        run: ${{ matrix.target && format('target/{0}', matrix.target) || 'target' }}/release/prev --version
       # Emulated, the tests can't tell when Poppler is missing.
       - name: Test on a Raspberry Pi 3's processor, emulated
         if: ${{ matrix.arch == 'aarch64' }}
@@ -97,7 +99,7 @@ jobs:
         env:
           PREV_CORPUS: ${{ runner.temp }}/corpus
           PREV_CORPUS_REQUIRED: 1
-          CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_RUNNER: qemu-riscv64-static -L /
+          QEMU_CPU: sifive-u54
       - name: Stage
         run: scripts/dist-install.sh ${{ matrix.target && format('target/{0}', matrix.target) || 'target' }}/release/prev stage /usr
       - name: Debian, RPM and Arch packages
