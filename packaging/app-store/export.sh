@@ -86,13 +86,15 @@ if [ -n "${PROFILE:-}" ]; then
     account=()
     security cms -D -i "$PROFILE" >"$work/profile.plist"
     uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+    # Xcode does not find it by the name Mac Installer Distribution.
+    installer=$(security find-identity -v | awk '/3rd Party Mac Developer Installer|Mac Installer Distribution/ { print $2; exit }')
     for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
         mkdir -p "$folder"
         cp "$PROFILE" "$folder/$uuid.provisionprofile"
     done
     /usr/libexec/PlistBuddy -c 'Set :signingStyle manual' \
         -c 'Add :signingCertificate string Apple Distribution' \
-        -c 'Add :installerSigningCertificate string Mac Installer Distribution' \
+        -c "Add :installerSigningCertificate string $installer" \
         -c 'Add :provisioningProfiles dict' \
         -c "Add :provisioningProfiles:$id string $uuid" "$work/options.plist"
 fi
