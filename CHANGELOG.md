@@ -20,6 +20,9 @@ All notable changes to prev. Versions follow
   keep their own colors. Only the screen changes, never the file, a print
   or an export.
 
+- A ready-made Arch package on each release, for x86_64, ARM64 and RISC-V,
+  beside the PKGBUILD that builds prev from source.
+
 ### Changed
 
 - prev is licensed under the MIT License. It was the GNU Affero General
@@ -39,10 +42,6 @@ All notable changes to prev. Versions follow
 - On macOS, HEIC, AVIF and camera RAW are read by macOS itself. RAW files
   open from the cameras Apple supports, which leaves out some that opened
   before, and some compressed Fujifilm files.
-
-### Removed
-
-- The packages for Linux on RISC-V, as there is no PDFium for it.
 
 ### Fixed
 

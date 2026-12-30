@@ -397,6 +397,7 @@ RELEASE_FILES = {
     "dmg": r"prev-{v}-(?P<arch>[^-]+)\.dmg",
     "deb": r"prev_{v}-1_(?P<arch>[^.]+)\.deb",
     "rpm": r"prev-{v}-1\.(?P<arch>[^.]+)\.rpm",
+    "pacman": r"prev-{v}-1-(?P<arch>[^-.]+)\.pkg\.tar\.zst",
     "flatpak": r"prev-(?P<arch>[^-.]+)\.flatpak",
     "appimage": r"prev-{v}-(?P<arch>[^-]+)\.AppImage",
     "tar": r"prev-{v}-(?P<arch>[^-]+)-linux\.tar\.gz",

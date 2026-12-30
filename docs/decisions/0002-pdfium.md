@@ -35,7 +35,10 @@ images `hayro-jpeg2000`.
 ## Consequences
 
 - The minimum macOS is 13, as the library's.
-- No RISC-V packages, as there is no such library.
+- pdfium-binaries has no library for RISC-V. There prev carries the one
+  [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) builds for its
+  Python package, pinned by checksum too, which can be a few builds of
+  PDFium older or newer than the others.
 - On Windows on ARM text recognition uses Tesseract's slower code, as its
   NEON code does not build with MSVC.
 - Letters without ink, alone in their piece of text, cannot be selected,

@@ -8,7 +8,7 @@ by `scripts/third-party.py`.
 
 | Component | License | Use |
 |---|---|---|
-| [PDFium](https://pdfium.googlesource.com/pdfium/) | BSD-3-Clause AND Apache-2.0 | draws and reads PDF pages; a library beside prev, built from Google's source by pdfium-binaries, with the licenses of what is built into it in PDFIUM-LICENSES.txt |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) | BSD-3-Clause AND Apache-2.0 | draws and reads PDF pages; a library beside prev, built from Google's source by pdfium-binaries, or on RISC-V by pypdfium2, with the licenses of what is built into it in PDFIUM-LICENSES.txt |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | Apache-2.0 | text recognition in scans, built from its source |
 | [Leptonica](http://www.leptonica.org) | BSD-2-Clause | pictures for Tesseract, built from its source |
 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | Apache-2.0 | the languages Tesseract reads; those of prev's interface come with the Mac App Store's prev, elsewhere they are downloaded when text recognition is turned on |

@@ -70,6 +70,8 @@
  "bc5fc74a0c92": "Fedora",
  "cce5a375a053": ".rpm: <span1></span1>",
  "244e2efe390a": "<code>sudo dnf install ./prev-{v}-1.*.rpm</code>",
+ "8f634d5af47a": ".pkg.tar.zst: <span1></span1>",
+ "24bbc1c2fd72": "<code>sudo pacman -U ./prev-{v}-1-*.pkg.tar.zst</code>",
  "f96ddf323d80": "Arch",
  "aab9a27d1857": "<a1>PKGBUILD</a1>, <a2>prev.install</a2>; மூலக் குறியீட்டிலிருந்து உருவாக்க: <span1></span1>",
  "70a4bfafdc84": "இரண்டும் உள்ள கோப்புறையில் <code>makepkg -si</code>",

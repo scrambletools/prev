@@ -70,6 +70,8 @@
  "bc5fc74a0c92": "Fedora",
  "cce5a375a053": ".rpm: <span1></span1>",
  "244e2efe390a": "<code>sudo dnf install ./prev-{v}-1.*.rpm</code>",
+ "8f634d5af47a": ".pkg.tar.zst: <span1></span1>",
+ "24bbc1c2fd72": "<code>sudo pacman -U ./prev-{v}-1-*.pkg.tar.zst</code>",
  "f96ddf323d80": "Arch",
  "aab9a27d1857": "<a1>PKGBUILD</a1> en <a2>prev.install</a2>, om vanuit de broncode te bouwen op <span1></span1>",
  "70a4bfafdc84": "<code>makepkg -si</code> in een map met beide",

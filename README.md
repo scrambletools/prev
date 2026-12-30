@@ -236,7 +236,7 @@ The [development plan](docs/PLAN.md#not-built-yet) lists more.
 ## Install
 
 prev runs on Linux under Wayland (X11 works too) and on Windows 10 and 11,
-on 64-bit x86 and ARM, and on macOS 13 or later on
+on 64-bit x86 and ARM, on Linux on 64-bit RISC-V, and on macOS 13 or later on
 Apple Silicon and Intel. On ARM, that includes the Raspberry Pi 5 with
 Raspberry Pi OS. It draws with the GPU through Vulkan, DirectX 12 on
 Windows or Metal on macOS, and falls back to drawing on the CPU when
@@ -246,7 +246,7 @@ packages:
 
 | System | How |
 |---|---|
-| Arch | Until prev is on the AUR, build it from the release's PKGBUILD (below) |
+| Arch | `sudo pacman -U ./prev-*-x86_64.pkg.tar.zst`, or build it from the release's PKGBUILD (below) |
 | Debian and Ubuntu | `sudo apt install ./prev_*_amd64.deb` |
 | Fedora | `sudo dnf install ./prev-*.x86_64.rpm` |
 | Flatpak | `flatpak install --user prev-x86_64.flatpak` (or `prev-aarch64.flatpak`) |
@@ -260,10 +260,10 @@ packages:
 | macOS, with [Homebrew](https://brew.sh) | `brew install --cask scrambletools/tap/prev` |
 
 Each file is named for the machine it runs on: `x86_64` (`amd64` in
-Debian's names, `x64` on Windows) or `aarch64` (`arm64` in Debian's and
-Windows' names). The commands above are for x86_64.
+Debian's names, `x64` on Windows), `aarch64` (`arm64` in Debian's and
+Windows' names) or, on Linux, `riscv64`, which has no AppImage or Flatpak. The commands above are for x86_64.
 
-On Arch, until the AUR packages are published:
+To build it on Arch yourself, until the AUR packages are published:
 
 ```sh
 mkdir prev && cd prev

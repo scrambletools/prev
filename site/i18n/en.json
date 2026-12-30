@@ -291,6 +291,14 @@
   "page": "index.html",
   "text": "Arch"
  },
+ "8f634d5af47a": {
+  "page": "index.html",
+  "text": ".pkg.tar.zst: <span1></span1>"
+ },
+ "24bbc1c2fd72": {
+  "page": "index.html",
+  "text": "<code>sudo pacman -U ./prev-{v}-1-*.pkg.tar.zst</code>"
+ },
  "aab9a27d1857": {
   "page": "index.html",
   "text": "<a1>PKGBUILD</a1> and <a2>prev.install</a2>, to build from source on <span1></span1>"

@@ -76,8 +76,8 @@ rpm)
     test ! -e /usr/bin/prev
     ;;
 arch)
-    pacman -Syu --noconfirm --noprogressbar >/dev/null
-    pacman -U --noconfirm --noprogressbar "$(one "prev-*-$arch.pkg.tar.zst")"
+    pacman -Syu --disable-sandbox --noconfirm --noprogressbar >/dev/null
+    pacman -U --disable-sandbox --noconfirm --noprogressbar "$(one "prev-*-$arch.pkg.tar.zst")"
     installed
     linked /usr/bin/prev
     loads
