@@ -142,8 +142,14 @@ in as the owner must not.
 
 Before merging one, look for the comment that accepts [CLA.md](../CLA.md)
 from everyone who wrote a commit in it, those in `Co-authored-by` lines
-included. Nothing checks this by itself yet. Without it prev can no longer
-be offered under the commercial license or in the Mac App Store.
+included. Without it prev can no longer be offered under the commercial
+license or in the Mac App Store.
+
+`.github/workflows/cla.yml` helps: when someone comments, and every six
+hours, it asks those who have not accepted, sets the check `cla` on the pull
+request and records who has on the branch `cla-signatures`. It does not read
+`Co-authored-by` lines or stop a merge, and nobody outside Scramble Tools has
+signed through it yet, so check by hand as well until someone has.
 
 ## winget and Omarchy
 
