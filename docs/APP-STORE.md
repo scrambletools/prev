@@ -112,7 +112,8 @@ under the AGPL, and stay out of the store.
 ## Updates
 
 The run on the version's tag builds and signs prev, and keeps the package
-as the artifact `app-store-package` for a day. It does so for no branch or
+as the artifact `app-store-package` for a day, with What's New beside it in
+`whats-new.txt`, whose first line is the version. It does so for no branch or
 pull request. Sign a tag again with
 `gh workflow run app-store.yml --ref vX.Y.Z -f package=sign`.
 

@@ -140,6 +140,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: app-store-app
+      - name: What's New
+        run: |
+          mkdir -p dist
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          notes=$(packaging/app-store/submit.py --notes "$version")
+          printf '%s\n%s\n' "$version" "$notes" >dist/whats-new.txt
       - name: Sign
         run: |
           ditto -x -k prev.app.zip dist
@@ -153,7 +159,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: app-store-package
-          path: dist/*.pkg
+          path: |
+            dist/*.pkg
+            dist/whats-new.txt
+          if-no-files-found: error
           retention-days: 1
 
   # From here on switched off by APP_STORE_UPDATES until the publishing repository does it.
