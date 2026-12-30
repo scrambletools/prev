@@ -1,12 +1,4 @@
-# The Mac App Store's prev (docs/APP-STORE.md). A change to what sets it
-# apart builds it and tries it in the App Sandbox. Publishing a release
-# builds that version for both kinds of Mac, signs it, uploads it and
-# prepares it in App Store Connect, once the repository variable
-# APP_STORE_UPDATES is "true". It is submitted for review only when prev's
-# owner approves it (approve.yml), and goes public only when released by
-# hand in App Store Connect. Run by hand, the workflow does as much of that
-# as is chosen; a Mac signed in to Scramble Tools' Apple account can sign
-# and upload what it builds too (packaging/app-store/export.sh).
+# Builds the Mac App Store's prev, and tries it in the App Sandbox (docs/APP-STORE.md).
 name: App Store
 
 on:
@@ -63,8 +55,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Sign an empty app
         env:
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
         run: |
           contents=$RUNNER_TEMP/prev.app/Contents
@@ -174,8 +166,8 @@ jobs:
           packaging/app-store/export.sh $UPLOAD dist/prev.app packaging/macos/app-store.entitlements dist
         env:
           UPLOAD: ${{ (github.event_name == 'release' || inputs.package == 'upload' || inputs.package == 'prepare' || inputs.package == 'submit') && '--upload' || '' }}
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
       - uses: actions/upload-artifact@v4
         with:
@@ -197,8 +189,8 @@ jobs:
       - run: packaging/app-store/submit.py --prepare "$VERSION" "$GITHUB_RUN_NUMBER"
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
 
   approve:
@@ -220,6 +212,6 @@ jobs:
       - run: packaging/app-store/submit.py --submit "$VERSION" "$GITHUB_RUN_NUMBER"
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-          API_KEY: ${{ secrets.APP_STORE_API_KEY || secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APP_STORE_API_KEY_ID || vars.APPLE_API_KEY_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ vars.APPLE_API_ISSUER }}

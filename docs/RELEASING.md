@@ -17,7 +17,7 @@ Everything a release ships is built from this repository:
 | `packaging/flatpak/` | Flatpak manifest and the crate sources it builds from |
 | `packaging/windows/` | Windows MSI (WiX 5) and zip, made by `build.ps1`; `check-dlls.py`, which copies in the Visual C++ runtime prev.exe and heif.dll load and fails if they load any other DLL that neither ships nor comes with Windows; `install-test.ps1`; `vcpkg/`, the pinned, decode-only `heif.dll` (move its baseline to update libheif, libde265 and aom) |
 | `packaging/macos/bundle.sh` | prev.app and its disk image, with an Info.plist for the file types it opens, for Apple Silicon or, with `--arch x86_64`, Intel Macs |
-| `packaging/macos/bundle.sh --app-store`, `.github/workflows/app-store.yml` | The Mac App Store's prev, sent with each release ([APP-STORE.md](APP-STORE.md)) |
+| `packaging/macos/bundle.sh --app-store`, `.github/workflows/app-store.yml` | The Mac App Store's prev ([APP-STORE.md](APP-STORE.md)) |
 | `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on Linux and macOS |
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, and take RISC-V's from the pypdfium2 release on PyPI with the closest PDFium (`pypdfium2_raw/version.json` in its wheel has the number), then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
@@ -120,9 +120,8 @@ for that store. Everything before that runs by itself.
   review of the environment `store-approval`, by email and on the run's
   page: Review deployments, `store-approval`, Approve and deploy. The run
   goes no further when it is rejected or left for 30 days.
-- **The Mac App Store** gets the version uploaded and prepared in App Store
-  Connect, and it is submitted for Apple's review only once approved in the
-  same way. Apple then holds a version that has passed until the owner
+- **The Mac App Store**'s version is submitted for Apple's review only once
+  the owner approves it, for now by submitting it in App Store Connect. Apple then holds a version that has passed until the owner
   presses Release This Version (see [Mac App Store](#mac-app-store)).
 - **Omarchy** follows the releases here, so approving a release's
   publishing, in step 5, approves it for Omarchy too.
@@ -266,16 +265,19 @@ To set the listing up, once:
 
 ## Mac App Store
 
-Publishing a release runs `.github/workflows/app-store.yml`, which builds
-the store's prev at the release's tag, uploads it and prepares the version
-in App Store Connect, beside the disk images on the release. It is submitted
-for Apple's review once the owner has
-[approved the version](#approving-a-store-release), and goes public when the
-owner presses **Release This Version** in App Store Connect after that
-review. The workflow does nothing on a release until the repository variable `APP_STORE_UPDATES` is `true`, which waits
-for the first version to be in the store. The release needs its `<release>`
-in the metainfo, whose summary is the store's What's New.
-[APP-STORE.md](APP-STORE.md) has the setup, and what to do when it fails.
+The store's prev is built from the release's tag by the workflow App Store,
+then signed and uploaded from a Mac ([APP-STORE.md](APP-STORE.md)). The
+release needs its `<release>` in the metainfo, whose summary is the store's
+What's New. The version is submitted for Apple's review only once the owner
+has approved it, and goes public when the owner presses **Release This
+Version** in App Store Connect after that review.
+
+The plan for later versions: the run on the version's tag signs with the
+shared certificates and keeps `app-store-package`; the publishing repository
+uploads it, and no App Store key is stored here. Neither the certificates
+nor that repository's part exist yet. Until they do, publishing a release
+sends nothing to Apple, and the repository variable `APP_STORE_UPDATES`
+stays unset.
 
 ## Windows code signing
 

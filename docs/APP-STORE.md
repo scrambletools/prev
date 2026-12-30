@@ -57,23 +57,20 @@ Once, in Scramble Tools' Apple Developer account:
    capabilities.
 2. **The app.** In [App Store Connect](https://appstoreconnect.apple.com/apps)
    add a new app: macOS, English (U.S.), bundle ID `run.prev`, SKU `prev`.
-3. **Signing**, in one of two ways:
-   - On a Mac with Xcode, signed in to Scramble Tools' Apple account in
-     Xcode's settings.
-   - On GitHub, with a key, which updates need. In [Users and Access, Integrations](https://appstoreconnect.apple.com/access/integrations/api)
-     generate a team key with the access **Admin**, which signing with
-     certificates that Apple keeps asks for. In the repository's
-     environment `release` add the secret `APP_STORE_API_KEY`, the text of
-     the key's .p8 file, and the variable `APP_STORE_API_KEY_ID`, its ID.
-     The issuer is the one notarization uses (`docs/RELEASING.md`). An
-     Admin key can manage the whole account, so it belongs nowhere else.
+3. **Signing.** On a Mac with Xcode, sign in to Scramble Tools' Apple
+   account in Xcode's settings.
 
-There are no certificates or profiles to make: `packaging/app-store/export.sh`
-has Xcode sign with those Apple keeps for the team, which it makes and
-renews itself.
+There are no certificates or profiles to make for this:
+`packaging/app-store/export.sh` has Xcode sign with those Apple keeps for
+the team, which it makes and renews itself.
 
-The workflow App Store, run by hand with "check the setup", tells what of
-this is right and tries the key by signing an empty app, uploading nothing.
+**No App Store key goes in this repository**, neither in its files nor in
+its GitHub settings. The key in the environment `release` only notarizes
+the direct download (`docs/RELEASING.md`), and may not sign for the store.
+
+The workflow App Store, run by hand with "check the setup", tells with that
+key what of this is right, uploading nothing. Its last step, signing an
+empty app, fails, as the key may not do that.
 
 ## The first version
 
@@ -94,24 +91,29 @@ under the AGPL, and stay out of the store.
 
    This needs the Mac's unlocked desktop, in Terminal rather than over ssh.
    It signs the app, checks the package and sends it to App Store Connect;
-   without `--upload` nothing is sent. With the key on GitHub, the
-   workflow's "sign" and "upload" do the same there. After an upload the
-   build can be tried with TestFlight. Neither way submits it.
+   without `--upload` nothing is sent. After an upload the build can be tried
+   with TestFlight. This does not submit it.
 2. In App Store Connect choose the build for the version, answer what is
    asked, choose **Manually release this version**, and submit it for
    review.
 
 ## Updates
 
-Once the first version is in the store, set the repository variable
-`APP_STORE_UPDATES` to `true`. From then on publishing a release also
-builds that version for the store, uploads it and prepares it in App Store
-Connect: the version, its What's New and its build. Until then a release
-sends nothing to Apple.
+Updates are to go through Scramble Tools' publishing repository, which is
+not ready yet, as are the shared certificates (Apple Distribution and Mac
+Installer Distribution). The plan: the run on the version's tag signs with
+the shared certificates and keeps `app-store-package`; the publishing
+repository uploads it, and no App Store key is stored here.
+
+Until then, send an update as the first version, from the Mac, and leave
+the repository variable `APP_STORE_UPDATES` unset. The workflow can already
+upload a release, prepare its version in App Store Connect and, once
+approved, submit it, but only with an App Store key, so with the variable
+set it would stop at signing.
 
 Two things are left to prev's owner, for every version:
 
-1. **Approve it for Apple's review.** The run then waits for a review of
+1. **Approve it for Apple's review.** The workflow waits for a review of
    the environment `store-approval` on GitHub
    ([Approving a store release](RELEASING.md#approving-a-store-release)).
    The prepared version can be looked at in App Store Connect first. Once
@@ -129,10 +131,7 @@ Two things are left to prev's owner, for every version:
 - The encryption answer is the one the released version has. The rest of
   the listing stays as it is, and is changed in App Store Connect.
 - When Apple rejects a version, or a job fails, the direct download is not
-  touched. Run the failed job again when only `prepare` or `submit`
-  failed. Otherwise send the release again with a new build number:
-  `gh workflow run app-store.yml --ref vX.Y.Z -f package=submit`, which
-  waits for approval too; `package=prepare` stops before that.
+  touched. Send the version again as a new build, with a higher number.
 
 Each upload has a higher build number, the workflow's run number, so a
 version can be uploaded again.

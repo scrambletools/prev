@@ -1,16 +1,6 @@
 #!/bin/bash
-# Signs an app for the Mac App Store and makes the package to upload,
-# with certificates and a provisioning profile that Apple keeps and Xcode
-# asks for as it needs them. With --upload it then sends the app to App
-# Store Connect, which does not submit it for review; without, it uploads
-# nothing.
-#
+# Signs APP for the Mac App Store with Xcode's account, and uploads it only with --upload (docs/APP-STORE.md).
 #   packaging/app-store/export.sh [--upload] APP ENTITLEMENTS OUT
-#
-# It signs with the Apple account signed in to Xcode, in the Mac's desktop
-# session. Where there is none, API_KEY is an App Store Connect API key with
-# the role Admin, the text of its .p8 file or that in base64, with
-# API_KEY_ID and API_ISSUER.
 set -euo pipefail
 
 upload=false
