@@ -33,6 +33,7 @@ rm -rf "$app"
 mkdir -p "$app/Frameworks" "$app/licenses"
 cp "$root/target/$triple/release/prev-mobile" "$app/prev"
 cp -R "$root/pdfium/pdfium.framework" "$app/Frameworks/"
+cp "$root/packaging/ios/PrivacyInfo.xcprivacy" "$app/"
 cp "$root/pdfium/PDFIUM-LICENSES.txt" "$root/docs/THIRD-PARTY.md" "$app/licenses/"
 python3 "$root/scripts/third-party.py" --texts "$app/licenses/CRATES.txt"
 
