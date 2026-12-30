@@ -11,6 +11,10 @@ on:
         description: Try signing it for the App Store, uploading nothing
         type: boolean
         default: false
+      keep:
+        description: Keep the signed package for a day
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,6 +61,8 @@ jobs:
           targets: aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
       - run: packaging/ios/bundle.sh --device
+        env:
+          PREV_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
       - name: Licenses for the App Store
         run: scripts/check-store-licenses.sh aarch64-apple-ios
         env:
@@ -88,6 +94,13 @@ jobs:
         run: |
           ditto -x -k prev-ios.zip dist
           PROFILE=$RUNNER_TEMP/store.provisionprofile packaging/ios/export.sh dist/prev.app "$RUNNER_TEMP/signed"
+      - if: inputs.keep
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-package-ios
+          path: ${{ runner.temp }}/signed/*.ipa
+          if-no-files-found: error
+          retention-days: 1
       - if: always()
         name: Remove the signing keychain
         run: |
