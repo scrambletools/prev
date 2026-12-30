@@ -150,6 +150,9 @@ hours, it asks those who have not accepted, sets the check `cla` on the pull
 request and records who has on the branch `cla-signatures`. It does not read
 `Co-authored-by` lines or stop a merge, and nobody outside Scramble Tools has
 signed through it yet, so check by hand as well until someone has.
+It stays failed when one of us edits an outsider's pull request on GitHub's
+website, as GitHub's signature does not prove the author. Merge anyway once
+you know the commit is ours and everyone else has accepted.
 
 ## winget and Omarchy
 
