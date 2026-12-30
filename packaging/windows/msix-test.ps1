@@ -62,6 +62,11 @@ function Invoke-Prev([string] $program, [string] $arguments, [string] $say, [str
 $version = '^prev \d.* from the Microsoft Store$'
 $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
 Test 'prev knows it is packaged' { Invoke-Prev (Join-Path $installed.InstallLocation 'prev.exe') '--version' '' $version }
+Test 'prev carries the license texts' {
+    foreach ($file in 'LICENSE', 'THIRD-PARTY.md', 'THIRD-PARTY-LICENSES.txt', 'PDFIUM-LICENSES.txt') {
+        if (-not (Test-Path (Join-Path $installed.InstallLocation $file))) { throw "no $file" }
+    }
+}
 Test 'prev runs by its name' { Invoke-Prev $alias '--version' '' $version }
 Test 'prev --mcp answers an agent' { Invoke-Prev $alias '--mcp' $hello '"serverInfo".*\}$' }
 

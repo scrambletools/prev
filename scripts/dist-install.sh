@@ -45,6 +45,9 @@ chmod 644 "$share/man/man1/prev.1.gz"
 install -Dm644 "$root/LICENSE" "$share/licenses/prev/LICENSE"
 install -Dm644 "$root/docs/THIRD-PARTY.md" "$share/licenses/prev/THIRD-PARTY.md"
 install -Dm644 "$root/pdfium/PDFIUM-LICENSES.txt" "$share/licenses/prev/PDFIUM-LICENSES.txt"
+python3 "$root/scripts/third-party.py" --target "${CARGO_BUILD_TARGET:-host}" \
+    --texts "$share/licenses/prev/THIRD-PARTY-LICENSES.txt"
+chmod 644 "$share/licenses/prev/THIRD-PARTY-LICENSES.txt"
 for font_license in OFL.txt OFL-DancingScript.txt LICENSE-MaterialSymbols.txt; do
     install -Dm644 "$root/crates/prev/assets/fonts/$font_license" \
         "$share/licenses/prev/fonts/$font_license"

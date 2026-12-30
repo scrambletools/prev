@@ -154,6 +154,9 @@ jobs:
           Copy-Item target\release\prev.exe dist\
           Copy-Item pdfium\pdfium.dll, pdfium\PDFIUM-LICENSES.txt dist\
           Copy-Item vcpkg_installed\x64-windows-prev\bin\heif.dll dist\
+          $share = "vcpkg_installed\x64-windows-prev\share"
+          python scripts\third-party.py --target host --texts dist\THIRD-PARTY-LICENSES.txt "libheif=$share\libheif\copyright" "libde265=$share\libde265\copyright" "libaom=$share\aom\copyright"
+          if ($LASTEXITCODE -ne 0) { throw "third-party.py failed" }
           python -m pip install --quiet pefile
           python packaging\windows\check-dlls.py dist --bundle-crt x64
           if ($LASTEXITCODE -ne 0) { throw "check-dlls.py failed" }

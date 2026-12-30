@@ -9,6 +9,7 @@ Everything a release ships is built from this repository:
 | `data/icons/hicolor/` | App icon: the SVG and PNGs made from it |
 | `docs/prev.1` | Man page |
 | `docs/THIRD-PARTY.md` | Bundled components and their licenses, from `scripts/third-party.py` |
+| `packaging/licenses/` | License texts of crates published without one, for the `THIRD-PARTY-LICENSES.txt` that `scripts/third-party.py --texts` writes into each package |
 | `scripts/dist-install.sh` | Installs a build and the files above into a system layout; every package uses it |
 | `packaging/arch/` | Recipes to build prev on Arch: `prev` (release tarball) and `prev-git` |
 | `packaging/nfpm.yaml` | Debian, RPM and Arch packages, made with nfpm |

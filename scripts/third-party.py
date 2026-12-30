@@ -4,18 +4,46 @@ dependencies:
 
     python3 scripts/third-party.py
 
-With --texts FILE it writes the crates' own license texts to FILE
-instead, which prev.app carries.
+With --texts FILE it writes the license texts of what is built in to FILE
+instead, which every package carries. --target leaves out crates that a
+target does not use, and is `host` for this machine's. NAME=PATH adds the
+text of a library that only one package bundles.
 """
 
+import argparse
 import json
+import re
 import subprocess
-import sys
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "docs" / "THIRD-PARTY.md"
+
+FONTS = ROOT / "crates" / "prev" / "assets" / "fonts"
+TESSERACT = ROOT / "crates" / "prev-tesseract"
+LICENSES = ROOT / "packaging" / "licenses"
+APACHE = FONTS / "LICENSE-MaterialSymbols.txt"
+
+BUNDLED_TEXTS = [
+    ("Rust's standard library", APACHE),
+    ("Tesseract", TESSERACT / "tesseract" / "LICENSE"),
+    ("Leptonica", TESSERACT / "leptonica" / "leptonica-license.txt"),
+    ("Roboto Flex", FONTS / "OFL.txt"),
+    ("Dancing Script", FONTS / "OFL-DancingScript.txt"),
+    ("Material Symbols Rounded", APACHE),
+]
+
+# For crates published without a license file.
+REPOSITORY_TEXTS = {
+    "github.com/madsmtm/objc2": LICENSES / "MIT-objc2.txt",
+    "github.com/ssheldon/": LICENSES / "MIT-Steven-Sheldon.txt",
+}
+STANDARD_TEXTS = {
+    "Apache-2.0": APACHE,
+    "BSL-1.0": LICENSES / "BSL-1.0.txt",
+    "CC0-1.0": LICENSES / "CC0-1.0.txt",
+}
 
 # What is built in but not a Rust crate, or whose crate carries C code
 # with a license of its own.
@@ -42,13 +70,15 @@ BUNDLED = [
 ]
 
 
-def dependencies():
+def dependencies(target=None):
     """Every package the prev binary is built from, but prev's own."""
-    metadata = json.loads(
-        subprocess.check_output(
-            ["cargo", "metadata", "--format-version", "1", "--locked"], cwd=ROOT
-        )
-    )
+    command = ["cargo", "metadata", "--format-version", "1", "--locked"]
+    if target == "host":
+        version = subprocess.check_output(["rustc", "-vV"], text=True)
+        target = re.search(r"^host: (.+)$", version, re.M)[1]
+    if target:
+        command += ["--filter-platform", target]
+    metadata = json.loads(subprocess.check_output(command, cwd=ROOT))
     packages = {package["id"]: package for package in metadata["packages"]}
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
     root = next(id for id, package in packages.items() if package["name"] == "prev")
@@ -70,29 +100,78 @@ def dependencies():
     )
 
 
-def texts(crates):
-    """The license files of the crates, each text once, under the crates
-    it is for."""
-    crates_of = defaultdict(list)
+def license_files(package):
+    folder = Path(package["manifest_path"]).parent
+    found = []
+    for file in sorted(folder.rglob("*")):
+        path = file.relative_to(folder)
+        if {"tests", "benches", "scripts"} & set(path.parts) or file.suffix == ".rs":
+            continue
+        named = re.search(r"licen[sc]e|copying|^notice|^copyright", file.name, re.I)
+        if (named or file.parent.name == "LICENSES") and file.is_file():
+            found.append(file)
+    return found
+
+
+def repository(package):
+    url = (package.get("repository") or "").lower().split("://")[-1]
+    return re.sub(r"(/tree/.*|\.git)?/?$", "", url)
+
+
+def texts(crates, extra=()):
+    """The license texts, each once, under the names of what it is for."""
+    names_of = defaultdict(list)
+
+    def add(name, file):
+        text = Path(file).read_text(encoding="utf-8", errors="replace").strip()
+        if name not in names_of[text]:
+            names_of[text].append(name)
+
+    for name, file in [*BUNDLED_TEXTS, *extra]:
+        add(name, file)
+    files_of = {package["id"]: license_files(package) for package in crates}
+    top_files = defaultdict(list)
     for package in crates:
         folder = Path(package["manifest_path"]).parent
+        files = [file for file in files_of[package["id"]] if file.parent == folder]
+        if repository(package):
+            top_files[repository(package)] += files
+    missing = []
+    for package in crates:
         name = f'{package["name"]} {package["version"]}'
-        for file in sorted(folder.iterdir()):
-            named = file.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT"))
-            if named and file.is_file():
-                text = file.read_text(encoding="utf-8", errors="replace").strip()
-                if name not in crates_of[text]:
-                    crates_of[text].append(name)
+        folder = Path(package["manifest_path"]).parent
+        files = files_of[package["id"]]
+        if not any(file.parent == folder for file in files):
+            home = repository(package)
+            options = re.split(r" OR |/", package.get("license") or "")
+            own = (
+                top_files.get(home)
+                or [file for start, file in REPOSITORY_TEXTS.items() if home.startswith(start)]
+                or [file for id, file in STANDARD_TEXTS.items() if id in options][:1]
+            )
+            if not own:
+                missing.append(name)
+            files = files + own
+        for file in files:
+            add(name, file)
+    if missing:
+        raise SystemExit(f"third-party.py: no license text for {', '.join(missing)}")
     rule = "=" * 72
     return "\n".join(
-        f"{rule}\n{', '.join(names)}\n{rule}\n\n{text}\n" for text, names in crates_of.items()
+        f"{rule}\n{', '.join(names)}\n{rule}\n\n{text}\n" for text, names in names_of.items()
     )
 
 
 def main():
-    crates = dependencies()
-    if sys.argv[1:2] == ["--texts"]:
-        Path(sys.argv[2]).write_text(texts(crates), encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--texts", type=Path, metavar="FILE")
+    parser.add_argument("--target")
+    parser.add_argument("extra", nargs="*", metavar="NAME=PATH")
+    options = parser.parse_args()
+    crates = dependencies(options.target)
+    if options.texts:
+        extra = [argument.split("=", 1) for argument in options.extra]
+        options.texts.write_text(texts(crates, extra), encoding="utf-8")
         return
     by_license = defaultdict(list)
     for package in crates:

@@ -3,7 +3,7 @@
 #   packaging\windows\build.ps1 -Version 1.1.0 -Source dist -Out out [-Arch arm64]
 #
 # Source holds prev.exe, pdfium.dll and PDFIUM-LICENSES.txt
-# (scripts/fetch-pdfium.sh), heif.dll, which has libheif's decoders linked
+# (scripts/fetch-pdfium.sh), THIRD-PARTY-LICENSES.txt (scripts/third-party.py), heif.dll, which has libheif's decoders linked
 # in (packaging/windows/vcpkg), and the Visual C++ runtime DLLs they load,
 # which check-dlls.py --bundle-crt copies in. Needs WiX 5 (dotnet tool
 # install --global wix --version 5.0.2).
@@ -15,6 +15,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = (Resolve-Path (Join-Path $here '..\..')).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 # Every other DLL beside prev.exe is the Visual C++ runtime.
@@ -22,7 +23,7 @@ $runtime = (Get-ChildItem $Source -Filter *.dll | Where-Object Name -notin 'heif
 if (-not $runtime) { throw "No Visual C++ runtime in ${Source}; run check-dlls.py --bundle-crt first" }
 
 $msi = Join-Path $Out "prev-$Version-$Arch.msi"
-wix build (Join-Path $here 'prev.wxs') -arch $Arch -d "Version=$Version" -d "Source=$((Resolve-Path $Source).Path)" -d "Runtime=$runtime" -o $msi
+wix build (Join-Path $here 'prev.wxs') -arch $Arch -d "Version=$Version" -d "Source=$((Resolve-Path $Source).Path)" -d "Root=$root" -d "Runtime=$runtime" -o $msi
 if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 # WiX's debug symbols are no use to people installing prev.
 Remove-Item (Join-Path $Out '*.wixpdb') -ErrorAction SilentlyContinue

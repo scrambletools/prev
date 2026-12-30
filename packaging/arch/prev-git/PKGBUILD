@@ -12,7 +12,7 @@ _pypdfium2=5.16.1
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
          'vulkan-icd-loader' 'wayland' 'libx11' 'libxcursor' 'libxi'
          'libxkbcommon-x11')
-makedepends=('cargo' 'git' 'pkgconf')
+makedepends=('cargo' 'git' 'pkgconf' 'python')
 optdepends=('wl-clipboard: copy and paste images'
             'libheif: HEIC and AVIF images'
             'curl: pictures dropped from a browser as a web address'
@@ -72,5 +72,6 @@ check() {
 
 package() {
     cd "$pkgname"
+    export RUSTUP_TOOLCHAIN=stable
     scripts/dist-install.sh target/release/prev "$pkgdir" /usr
 }

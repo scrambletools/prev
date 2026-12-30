@@ -53,6 +53,13 @@ installed() {
     test -f /usr/share/applications/$id.desktop
     test -f /usr/share/icons/hicolor/scalable/apps/$id.svg
     test -f /usr/share/metainfo/$id.metainfo.xml
+    licensed /usr/share/licenses/prev
+}
+
+licensed() {
+    for file in LICENSE THIRD-PARTY.md THIRD-PARTY-LICENSES.txt PDFIUM-LICENSES.txt; do
+        test -s "$1/$file" || { echo "$1/$file is missing" >&2; exit 1; }
+    done
 }
 
 case $kind in
@@ -97,6 +104,8 @@ appimage)
     # No FUSE in a container: the AppImage unpacks itself instead.
     export APPIMAGE_EXTRACT_AND_RUN=1
     starts "$image"
+    (cd /tmp && "$image" --appimage-extract 'usr/share/licenses/*' >/dev/null)
+    licensed /tmp/squashfs-root/usr/share/licenses/prev
     ;;
 tarball)
     export DEBIAN_FRONTEND=noninteractive
@@ -127,6 +136,11 @@ flatpak)
             "prev "[0-9]*) echo "prev starts: $version" ;;
             *) echo "prev did not start: $version" >&2; exit 1 ;;
         esac
+        licenses=$(flatpak info --user --show-location '$flatpak_id')/files/share/licenses/prev
+        for file in LICENSE THIRD-PARTY.md THIRD-PARTY-LICENSES.txt PDFIUM-LICENSES.txt \
+            wl-clipboard/COPYING libde265/COPYING libheif/COPYING; do
+            test -s "$licenses/$file" || { echo "$file is missing" >&2; exit 1; }
+        done
         flatpak uninstall --user -y --noninteractive '$flatpak_id'
     ' sh "$(one "prev-$arch.flatpak")"
     ;;

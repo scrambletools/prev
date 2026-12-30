@@ -22,6 +22,8 @@ All notable changes to prev. Versions follow
 
 - A ready-made Arch package on each release, for x86_64, ARM64 and RISC-V,
   beside the PKGBUILD that builds prev from source.
+- The Windows and Linux packages carry the full license texts of the
+  libraries prev is built from, as the macOS ones do.
 
 ### Changed
 

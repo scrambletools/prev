@@ -49,6 +49,12 @@
         <File Source="$(var.Source)\heif.dll" />
         <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Heif" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <Component Id="Licenses" Guid="f4963355-6000-4e48-9e8d-a0e2b1ef53ad">
+        <File Source="$(var.Root)\LICENSE" />
+        <File Source="$(var.Root)\docs\THIRD-PARTY.md" />
+        <File Source="$(var.Source)\THIRD-PARTY-LICENSES.txt" />
+        <RegistryValue Root="HKCU" Key="$(var.AppKey)" Name="Licenses" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
       <!-- The Visual C++ runtime DLLs prev.exe and heif.dll load, which
            check-dlls.py copies in beside them: a Windows without the Visual
            C++ Redistributable has none. build.ps1 names them in Runtime. -->

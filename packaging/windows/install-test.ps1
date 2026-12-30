@@ -36,6 +36,12 @@ function Test-Starts([string] $exe) {
     Write-Host "$exe starts: $($version.Trim())"
 }
 
+function Test-Licenses([string] $folder) {
+    foreach ($file in 'LICENSE', 'THIRD-PARTY.md', 'THIRD-PARTY-LICENSES.txt', 'PDFIUM-LICENSES.txt') {
+        if (-not (Test-Path (Join-Path $folder $file))) { throw "$folder has no $file" }
+    }
+}
+
 # The test means something only if this Windows has no runtime to lend.
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') {
     if (-not $HasRuntime -and (Test-Path (Join-Path $env:windir "System32\$dll"))) {
@@ -55,6 +61,7 @@ if ($install.ExitCode -ne 0) {
 $exe = Join-Path $env:LOCALAPPDATA 'Programs\prev\prev.exe'
 if (-not (Test-Path $exe)) { throw "The MSI did not install $exe" }
 Test-Starts $exe
+Test-Licenses (Split-Path $exe)
 
 $uninstall = Start-Process msiexec.exe -ArgumentList '/x', "`"$($msi.FullName)`"", '/qn', '/norestart' -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "Uninstalling exited with $($uninstall.ExitCode)" }
@@ -66,4 +73,5 @@ if (-not $zip) { throw "No $Arch zip in $Packages" }
 $portable = Join-Path $env:TEMP 'prev-portable'
 Expand-Archive $zip.FullName -DestinationPath $portable -Force
 Test-Starts (Join-Path $portable 'prev.exe')
+Test-Licenses $portable
 Write-Host "$($zip.Name) starts"
