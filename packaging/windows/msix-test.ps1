@@ -86,6 +86,7 @@ function Wait-Window([string] $title) {
     throw "no window $title; running: $(($running | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)'" }) -join ', ')"
 }
 Test 'prev opens from the Start menu' {
+    Get-Process prev -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process
     Start-Process "shell:AppsFolder\$id"
     Wait-Window '*prev*'
 }
