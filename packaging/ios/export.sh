@@ -86,5 +86,8 @@ codesign --verify --strict --deep --verbose=2 "$signed"
 codesign -dvv "$signed" 2>&1 | grep -E '^(Authority|TeamIdentifier)'
 codesign -d --entitlements - "$signed"
 [ -f "$signed/embedded.mobileprovision" ]
-echo "Internal testing only: $(/usr/libexec/PlistBuddy -c 'Print :TFInternalTestingOnly' "$signed/Info.plist")"
+for key in TFInternalTestingOnly ITSAppUsesNonExemptEncryption; do
+    value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$signed/Info.plist")
+    echo "$key: $value"
+done
 cp "$work"/export/*.ipa "$out/"

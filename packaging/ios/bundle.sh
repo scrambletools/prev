@@ -83,6 +83,7 @@ cat >"$app/Info.plist" <<EOF
     <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
     <key>UILaunchScreen</key><dict/>
     <key>LSRequiresIPhoneOS</key><true/>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>LSSupportsOpeningDocumentsInPlace</key><false/>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UISupportedInterfaceOrientations</key>

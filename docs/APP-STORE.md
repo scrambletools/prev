@@ -154,7 +154,9 @@ version can be uploaded again.
 The iPhone and iPad trial (`.github/workflows/ios.yml`) goes to TestFlight as
 3.0.0 with a build number from that workflow's own runs, such as 6.1. A
 release build of 3.0.0 for iPhone and iPad needs a higher one than any trial
-that was uploaded.
+that was uploaded. The trial is marked as needing no encryption documents,
+since it has only standard encryption and is not in the App Store in France.
+Answer anew before a version is sold.
 
 App Store Connect asks about encryption. prev has its own standard
 encryption, besides macOS's: TLS for the assistant's providers, and AES
