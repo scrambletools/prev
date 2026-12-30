@@ -17,4 +17,4 @@ It targets:
 | Linux: Debian, Ubuntu | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
 | Linux: Fedora | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
 | Linux: Arch | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
-| Linux: Omarchy | x86-64, ARM64 | Omarchy packages |
+| Linux: Omarchy | x86-64, ARM64 | AUR |

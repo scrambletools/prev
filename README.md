@@ -229,7 +229,7 @@ For a walkthrough of every feature with more screenshots, see
 ### Planned
 
 - Dragging annotations between documents.
-- prev in Omarchy's packages and on the AUR.
+- prev on the AUR, for Arch and Omarchy.
 
 The [development plan](docs/PLAN.md#not-built-yet) lists more.
 

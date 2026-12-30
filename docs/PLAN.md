@@ -71,14 +71,12 @@ Planned or considered, but not in prev today:
 
 ## Next
 
-- **Omarchy's package repository**: `prev-bin` is in review; after that it
-  follows prev's releases by itself. See
-  [RELEASING.md](RELEASING.md#winget-and-omarchy).
 - **The Microsoft Store**: each release builds its MSIX package, which is
   sent once prev has a listing there. See
   [RELEASING.md](RELEASING.md#microsoft-store).
 - **The AUR packages** (`prev`, `prev-git`), once an AUR account can be
-  made.
+  made; Omarchy's users get prev there too. See
+  [RELEASING.md](RELEASING.md#omarchy).
 - **A Homebrew cask**, now that macOS releases are signed and
   notarized. See [RELEASING.md](RELEASING.md#macos-signing).
 - The items above, roughly in the order listed.
