@@ -72,6 +72,7 @@ cat >"$work/options.plist" <<END
     <key>signingCertificate</key><string>Apple Distribution</string>
     <key>provisioningProfiles</key><dict><key>$BUNDLE</key><string>$uuid</string></dict>
     <key>teamID</key><string>$TEAM</string>
+    <key>testFlightInternalTestingOnly</key><true/>
     <key>manageAppVersionAndBuildNumber</key><false/>
     <key>uploadSymbols</key><false/>
 </dict>
