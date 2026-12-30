@@ -83,8 +83,8 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-29 06:08:25.555402900 +0000
-+++ b/src/platform/mod.rs	2026-12-29 06:08:25.560810434 +0000
+--- a/src/platform/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform/mod.rs	2026-12-30 04:49:24.785598291 +0000
 @@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -100,6 +100,38 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
  pub mod startup_notify;
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
+@@ -47,6 +55,7 @@
+     x11_platform,
+     wayland_platform,
+     orbital_platform,
++    ios_platform,
+     docsrs
+ ))]
+ pub mod modifier_supplement;
+diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_supplement.rs
+--- a/src/platform/modifier_supplement.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform/modifier_supplement.rs	2026-12-30 04:49:24.785605544 +0000
+@@ -22,6 +22,20 @@
+     fn key_without_modifiers(&self) -> Key;
+ }
+ 
++#[cfg(ios_platform)]
++impl KeyEventExtModifierSupplement for KeyEvent {
++    #[inline]
++    fn text_with_all_modifiers(&self) -> Option<&str> {
++        self.text.as_ref().map(|s| s.as_str())
++    }
++
++    #[inline]
++    fn key_without_modifiers(&self) -> Key {
++        self.logical_key.clone()
++    }
++}
++
++#[cfg(not(ios_platform))]
+ impl KeyEventExtModifierSupplement for KeyEvent {
+     #[inline]
+     fn text_with_all_modifiers(&self) -> Option<&str> {
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
 +++ b/src/platform/open_files.rs	2026-12-29 06:08:25.560833728 +0000
@@ -175,6 +207,22 @@ diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 +    *zoom = (before + magnification).max(LEAST);
 +    (*zoom / before).ln() * SCALE
 +}
+diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
+--- a/src/platform_impl/ios/view.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/platform_impl/ios/view.rs	2026-12-30 04:49:24.785833028 +0000
+@@ -563,7 +563,11 @@
+                                 state,
+                                 location: KeyLocation::Standard,
+                                 repeat: false,
+-                                logical_key: Key::Character(text.clone()),
++                                logical_key: if c == '\n' {
++                                    Key::Named(NamedKey::Enter)
++                                } else {
++                                    Key::Character(text.clone())
++                                },
+                                 physical_key: PhysicalKey::Unidentified(
+                                     NativeKeyCode::Unidentified,
+                                 ),
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
 --- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.555935196 +0000
 +++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.561363757 +0000

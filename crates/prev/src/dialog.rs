@@ -6,8 +6,11 @@ use std::path::PathBuf;
 #[cfg(target_os = "linux")]
 pub use portal::*;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "ios")))]
 pub use native::*;
+
+#[cfg(target_os = "ios")]
+pub use none::*;
 
 /// A drop-down menu in a file dialog: id, label, initial option id, and
 /// (option id, option label) pairs.
@@ -191,7 +194,7 @@ mod portal {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "ios")))]
 mod native {
     use std::path::PathBuf;
 
@@ -349,6 +352,44 @@ mod native {
             remember(path);
         }
         Ok(path.map(|path| (path, choices)))
+    }
+}
+
+/// iOS has its own pickers, which `prev-mobile` shows.
+#[cfg(target_os = "ios")]
+mod none {
+    use std::path::PathBuf;
+
+    use super::{Menu, SavedWithMenus};
+
+    const NONE: &str = "prev has no file dialogs on iOS yet";
+
+    pub async fn open_files() -> Result<Vec<PathBuf>, String> {
+        Err(NONE.into())
+    }
+
+    pub async fn choose_picture(_folder: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        Err(NONE.into())
+    }
+
+    pub async fn choose_folder(
+        _title: String,
+        _current: Option<PathBuf>,
+    ) -> Result<Option<PathBuf>, String> {
+        Err(NONE.into())
+    }
+
+    pub async fn save_file(_title: String, _name: String) -> Result<Option<PathBuf>, String> {
+        Err(NONE.into())
+    }
+
+    pub async fn save_file_with_menus(
+        _title: String,
+        _name: String,
+        _folder: Option<PathBuf>,
+        _menus: Vec<Menu>,
+    ) -> Result<Option<SavedWithMenus>, String> {
+        Err(NONE.into())
     }
 }
 

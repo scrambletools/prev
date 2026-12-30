@@ -563,7 +563,11 @@ impl WinitView {
                                 state,
                                 location: KeyLocation::Standard,
                                 repeat: false,
-                                logical_key: Key::Character(text.clone()),
+                                logical_key: if c == '\n' {
+                                    Key::Named(NamedKey::Enter)
+                                } else {
+                                    Key::Character(text.clone())
+                                },
                                 physical_key: PhysicalKey::Unidentified(
                                     NativeKeyCode::Unidentified,
                                 ),

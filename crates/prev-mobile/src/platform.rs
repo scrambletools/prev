@@ -1,0 +1,15 @@
+//! What the trial needs of a system with no picker of its own to show here.
+
+use std::path::PathBuf;
+
+use iced::Padding;
+
+pub fn start(_open: impl Fn(PathBuf) + Send + Sync + 'static) {}
+
+pub fn pick() {}
+
+pub fn open_url(_url: &str) {}
+
+pub fn insets() -> Padding {
+    Padding::ZERO
+}

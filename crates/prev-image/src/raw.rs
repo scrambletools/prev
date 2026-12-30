@@ -2,14 +2,14 @@
 //! give it the camera's own look, with a tone curve per channel matched to
 //! the JPEG preview the camera embeds in the file.
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod core_image;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 mod rawler;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub use self::core_image::decode;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 pub use self::rawler::decode;
 
 use image::RgbImage;
