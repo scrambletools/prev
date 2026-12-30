@@ -38,24 +38,32 @@ if (-not $installed) { throw 'The package is not installed' }
 $id = "$($installed.PackageFamilyName)!prev"
 Write-Host "Installed as $($installed.PackageFullName)"
 $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\prev.exe'
-$out = Join-Path $env:TEMP 'out.txt'
-
-Test 'prev runs from a terminal and knows it is packaged' {
-    cmd /c "`"$alias`" --version > `"$out`""
-    $version = "$(Get-Content -Raw $out)".Trim()
-    Write-Host "$version (exit $LASTEXITCODE)"
-    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^prev \d.* from the Microsoft Store$') { throw $version }
+function Invoke-Prev([string] $program, [string] $arguments, [string] $say, [string] $until) {
+    $start = New-Object Diagnostics.ProcessStartInfo $program, $arguments
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $process = [Diagnostics.Process]::Start($start)
+    if ($say) {
+        $process.StandardInput.WriteLine($say)
+        $process.StandardInput.Flush()
+    }
+    $line = $process.StandardOutput.ReadLineAsync()
+    $answer = if ($line.Wait(40000)) { "$($line.Result)" } else { '(nothing in 40 seconds)' }
+    $process.StandardInput.Close()
+    if (-not $process.WaitForExit(10000)) {
+        $process.Kill()
+        $answer += ' (did not exit)'
+    }
+    Write-Host "  $arguments`: $answer"
+    if ($answer -notmatch $until) { throw "answered: $answer" }
 }
 
-Test 'prev --mcp answers' {
-    $ask = Join-Path $env:TEMP 'initialize.json'
-    $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
-    [IO.File]::WriteAllText($ask, "$hello`n")
-    # An agent keeps the pipe open while it waits for the answer.
-    cmd /c "(type `"$ask`" & ping -n 6 127.0.0.1 >nul) | `"$alias`" --mcp > `"$out`""
-    $answer = "$(Get-Content -Raw $out)"
-    if ($answer -notmatch '"serverInfo"') { throw "answered: $answer" }
-}
+$version = '^prev \d.* from the Microsoft Store$'
+$hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
+Test 'prev knows it is packaged' { Invoke-Prev (Join-Path $installed.InstallLocation 'prev.exe') '--version' '' $version }
+Test 'prev runs by its name' { Invoke-Prev $alias '--version' '' $version }
+Test 'prev --mcp answers an agent' { Invoke-Prev $alias '--mcp' $hello '"serverInfo".*\}$' }
 
 Add-Type -Namespace Shell -Name Assoc -MemberDefinition @'
 [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
