@@ -87,7 +87,7 @@ if [ -n "${PROFILE:-}" ]; then
     security cms -D -i "$PROFILE" >"$work/profile.plist"
     uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
     # Xcode does not find it by the name Mac Installer Distribution.
-    installer=$(security find-identity -v | awk '/3rd Party Mac Developer Installer|Mac Installer Distribution/ { print $2; exit }')
+    installer=$(security find-identity -v | awk '/3rd Party Mac Developer Installer|Mac Installer Distribution/ { id = $2 } END { print id }')
     for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
         mkdir -p "$folder"
         cp "$PROFILE" "$folder/$uuid.provisionprofile"
