@@ -18,7 +18,9 @@ on:
       release:
         description: Release whose files to test, such as v2.2.2
         type: string
-        required: true
+      run:
+        description: Or the id of a release run whose Microsoft Store packages to test
+        type: string
 
 jobs:
   windows:
@@ -87,7 +89,7 @@ jobs:
         run: packaging\windows\install-test.ps1 -Packages packages -Arch arm64 -HasRuntime
 
   windows-store:
-    if: ${{ !inputs.release && (inputs.only == 'all' || inputs.only == 'windows') }}
+    if: ${{ !inputs.release && (inputs.run || inputs.only == 'all' || inputs.only == 'windows') }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +103,8 @@ jobs:
         with:
           name: msix-${{ matrix.arch }}
           path: packages
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Install, start and uninstall
         shell: powershell
         run: packaging\windows\msix-test.ps1 -Package (Get-Item packages\*.msix).FullName
