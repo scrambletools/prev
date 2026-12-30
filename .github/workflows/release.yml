@@ -408,7 +408,7 @@ jobs:
           path: dist/*.dmg
 
   aur:
-    # The AUR package builds from GitHub's source archive of the tag; its
+    # The PKGBUILD builds from GitHub's source archive of the tag; its
     # checksum is only known once the tag exists.
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04

@@ -10,7 +10,7 @@ Everything a release ships is built from this repository:
 | `docs/prev.1` | Man page |
 | `docs/THIRD-PARTY.md` | Bundled components and their licenses, from `scripts/third-party.py` |
 | `scripts/dist-install.sh` | Installs a build and the files above into a system layout; every package uses it |
-| `packaging/arch/` | AUR packages `prev` (release tarball) and `prev-git` |
+| `packaging/arch/` | Recipes to build prev on Arch: `prev` (release tarball) and `prev-git` |
 | `packaging/nfpm.yaml` | Debian, RPM and Arch packages, made with nfpm |
 | `scripts/cross-setup.sh` | Prepares Ubuntu to cross-compile for RISC-V |
 | `packaging/appimage/build.sh` | The AppImage |
@@ -87,8 +87,8 @@ Builds without it are development builds.
    checks that the tag matches `Cargo.toml`, builds the packages and
    drafts a release with them, `SHA256SUMS`, and a `PKGBUILD` with the
    source checksum filled in, beside its `prev.install`. Check the draft.
-   Publishing it makes the version public, so prev's owner has to approve
-   publishing that version first.
+   Publishing it makes the version public, and Omarchy's bot takes it from
+   there, so prev's owner has to approve publishing that version first.
    Publish it with `gh release edit vX.Y.Z --draft=false --latest`,
    as yourself rather than from a workflow, whose publishing starts no
    other workflow. Publishing rebuilds prev.run, whose pages show the
@@ -96,20 +96,14 @@ Builds without it are development builds.
    row for each kind of package it has, and a row with none left out.
    The pages and the README need a change only for what the files' names
    don't say, such as a new macOS minimum or a new kind of package.
-6. AUR, once prev's packages are there (see [Omarchy](#omarchy)): in a
-   clone of `ssh://aur@aur.archlinux.org/prev.git`, replace
-   `PKGBUILD` with the one from the release and copy
-   `packaging/arch/prev/prev.install`, run `makepkg --printsrcinfo >.SRCINFO`,
-   build it once with `makepkg`, commit and push. `prev-git` needs this
-   only when its PKGBUILD changes.
-7. Every release also goes to prev.run's downloads, which publishing is
-   enough for, and to winget, the Microsoft Store and the Mac
+6. Every release also goes to prev.run's downloads and Omarchy, which
+   publishing is enough for, and to winget, the Microsoft Store and the Mac
    App Store, each of which waits for prev's owner to
    [approve the version](#approving-a-store-release). Check that each has it
-   (see [winget](#winget),
+   (see [winget and Omarchy](#winget-and-omarchy),
    [Microsoft Store](#microsoft-store) and
    [Mac App Store](#mac-app-store)).
-8. The Flatpak is offered only as `prev-x86_64.flatpak` and
+7. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
 
@@ -128,6 +122,8 @@ for that store. Everything before that runs by itself.
   Connect, and it is submitted for Apple's review only once approved in the
   same way. Apple then holds a version that has passed until the owner
   presses Release This Version (see [Mac App Store](#mac-app-store)).
+- **Omarchy** follows the releases here, so approving a release's
+  publishing, in step 5, approves it for Omarchy too.
 
 `.github/workflows/approve.yml` is the stop on GitHub, for any store's
 workflow to call between preparing and submitting. It checks that
@@ -141,9 +137,9 @@ it with `gh workflow run approve.yml`, which sends nothing.
 Only the owner in person presses Approve. A script or an assistant signed
 in as the owner must not.
 
-## winget
+## winget and Omarchy
 
-Publishing a release runs `.github/workflows/winget.yml`,
+**winget**: publishing a release runs `.github/workflows/winget.yml`,
 which has Microsoft's `wingetcreate` write the manifests of
 `ScrambleTools.prev` for the release's MSIs and, once the version is
 [approved](#approving-a-store-release), open a pull request with them in `microsoft/winget-pkgs`, where winget's own checks and reviewers
@@ -160,16 +156,13 @@ the workflow fails; set a new one and submit the release again with
 `gh workflow run winget.yml -f tag=vX.Y.Z -f submit=true`. Without
 `submit`, it only writes the manifests, as an artifact to look at.
 
-## Omarchy
-
-Omarchy's users are to get prev from the AUR. Releases no longer aim for
-Omarchy's own package repository, `omacom/omarchy-pkgs`, so send nothing new
-there. A shared step that updates the AUR for all of Scramble Tools' apps is
-coming; until then prev is not on the AUR.
-
-An earlier pull request there, for `prev-bin`, waits for prev's owner to
-decide. Were it merged, Omarchy's bot would take each release published
-here by itself.
+**Omarchy**: its package repository, `omacom/omarchy-pkgs`, gets prev as
+`prev-bin`, made from the release's x86_64 and aarch64 `-linux.tar.gz`, once
+the pull request that adds it is merged. From then on the package's `.omarchy/package.json` watches prev's GitHub releases, so
+Omarchy's bot finds a new one within hours, updates the version and
+checksums, and merges it once its build passes; nothing is sent from here.
+It needs a pull request there by hand only when the packaging changes,
+such as a new dependency, a renamed tarball or a moved repository.
 
 ## Microsoft Store
 
@@ -342,5 +335,5 @@ built for the 32-bit system.
 
 Some Hyprland setups make every window slightly see-through. `scripts/install.sh`
 adds a rule keeping prev opaque; packages cannot change a user's
-configuration, so the AUR package prints the rule after installing and
+configuration, so the package the PKGBUILD builds prints the rule after installing and
 the README shows it.

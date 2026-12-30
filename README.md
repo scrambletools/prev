@@ -229,7 +229,7 @@ For a walkthrough of every feature with more screenshots, see
 ### Planned
 
 - Dragging annotations between documents.
-- prev on the AUR, for Arch and Omarchy.
+- prev in Omarchy's packages.
 
 The [development plan](docs/PLAN.md#not-built-yet) lists more.
 
@@ -263,7 +263,7 @@ Each file is named for the machine it runs on: `x86_64` (`amd64` in
 Debian's names, `x64` on Windows), `aarch64` (`arm64` in Debian's and
 Windows' names) or, on Linux, `riscv64`, which has no AppImage or Flatpak. The commands above are for x86_64.
 
-To build it on Arch yourself, until the AUR packages are published:
+To build it on Arch yourself:
 
 ```sh
 mkdir prev && cd prev

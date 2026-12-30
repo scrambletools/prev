@@ -39,7 +39,7 @@ Material Design 3.
 | Fonts | Roboto Flex (OFL-1.1) and Material Symbols Rounded (Apache-2.0), bundled |
 | Assistant and agents | One tool registry for outside agents over MCP (`prev --mcp`, rmcp) and the assistant panel (rig-core, pinned, in `prev-assist`); no bundled model; API keys in the system keychain ([ASSISTANT.md](ASSISTANT.md)) |
 | Interface languages | Fluent files in `i18n/`, one per language, 38 languages; the layout mirrors inside panels, dialogs and menus for right to left languages ([TRANSLATING.md](TRANSLATING.md)) |
-| Distribution | GitHub releases: .deb, .rpm, AppImage, tarball, Flatpak bundle, PKGBUILD, Windows MSI and zip, MSIX for the Microsoft Store, macOS disk images; AUR once published; not on Flathub |
+| Distribution | GitHub releases: .deb, .rpm, AppImage, tarball, Flatpak bundle, PKGBUILD, Windows MSI and zip, MSIX for the Microsoft Store, macOS disk images; not on Flathub |
 
 ## Not in scope
 
@@ -71,12 +71,12 @@ Planned or considered, but not in prev today:
 
 ## Next
 
+- **Omarchy's package repository**: `prev-bin` is in review; after that it
+  follows prev's releases by itself. See
+  [RELEASING.md](RELEASING.md#winget-and-omarchy).
 - **The Microsoft Store**: each release builds its MSIX package, which is
   sent once prev has a listing there. See
   [RELEASING.md](RELEASING.md#microsoft-store).
-- **The AUR packages** (`prev`, `prev-git`), once an AUR account can be
-  made; Omarchy's users get prev there too. See
-  [RELEASING.md](RELEASING.md#omarchy).
 - **A Homebrew cask**, now that macOS releases are signed and
   notarized. See [RELEASING.md](RELEASING.md#macos-signing).
 - The items above, roughly in the order listed.
