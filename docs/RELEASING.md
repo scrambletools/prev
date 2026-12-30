@@ -283,9 +283,9 @@ Version** in App Store Connect after that review.
 
 The run on the version's tag signs with the certificates the apps share and
 keeps `app-store-package` for a day. The plan is that the publishing
-repository uploads it, and no App Store key is stored here. Until the
-certificates' secrets are set, that run fails and names them, which holds up
-nothing else. Publishing a release sends nothing to Apple, and the
+repository uploads it, and no App Store key is stored here. If one of
+the certificates' secrets is missing, that run fails and names it, which
+holds up nothing else. Publishing a release sends nothing to Apple, and the
 repository variable `APP_STORE_UPDATES` stays unset.
 
 ## Windows code signing

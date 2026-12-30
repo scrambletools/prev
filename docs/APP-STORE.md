@@ -75,7 +75,7 @@ the missing ones:
 | `APP_STORE_P12_PASSWORD` | Its password |
 | `APP_STORE_PROFILE` | The Mac App Store provisioning profile of `run.prev`, in base64 |
 
-This has not run yet, for want of the certificates.
+A trial from main signed 3.0.0 this way; no tag has yet.
 
 **No App Store key goes in this repository**, neither in its files nor in
 its GitHub settings. The key in the environment `release` only notarizes
