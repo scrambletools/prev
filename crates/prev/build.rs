@@ -82,7 +82,7 @@ fn main() {
         .set("CompanyName", "Scramble Tools")
         .set(
             "LegalCopyright",
-            "Scramble Tools. Free software under the MIT License",
+            "Scramble Tools. Free software under the GNU GPL-3.0",
         )
         .set("OriginalFilename", "prev.exe");
     if let Err(error) = resource.compile() {

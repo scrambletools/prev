@@ -22,7 +22,7 @@ Material Design 3.
 
 | Area | Decision |
 |---|---|
-| License | MIT; 2.6.0 and earlier AGPL-3.0-or-later |
+| License | GPL-3.0-or-later, or a commercial license from Scramble Tools; 2.6.0 and earlier AGPL-3.0-or-later |
 | Platforms | Linux, Wayland first (Hyprland), X11 supported; Windows 10 and 11; macOS 13 and later, which PDFium's library needs. x86_64 and ARM64 on Linux and Windows, Apple Silicon and Intel on macOS |
 | Language | Rust, stable toolchain, edition 2024, minimum Rust 1.95 |
 | GUI | iced 0.14: wgpu (Vulkan on Linux, DirectX 12 or Vulkan on Windows, Metal on macOS), tiny-skia on the CPU when no GPU backend starts |
@@ -251,15 +251,17 @@ Tools and agents name tabs, each of which they see as a window.
 
 ## Dependency and license policy
 
-- `cargo-deny` runs in CI with an allowlist of licenses compatible with
-  prev's MIT License: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib,
-  Unicode-3.0, BSL-1.0, CC0-1.0, 0BSD, MPL-2.0, LGPL-2.1-or-later,
-  LGPL-3.0, and LGPL-2.1 for rawler. GPL and AGPL are refused.
+- `cargo-deny` runs in CI with an allowlist of licenses that fit both of
+  prev's, the GPL and the commercial one: MIT, Apache-2.0, BSD-2-Clause,
+  BSD-3-Clause, ISC, Zlib, Unicode-3.0, BSL-1.0, CC0-1.0, 0BSD and MPL-2.0.
+  LGPL crates are allowed one by one, now only rawler. Other people's GPL
+  and AGPL code is refused, as it would end the commercial license.
+- Contributions from others need the agreement in [CLA.md](../CLA.md).
 - A new crate is added only after checking its license and maintenance,
   and whether an existing dependency already does the job.
 - RAW support is a cargo feature, so a smaller build is possible.
-- prev on macOS has no LGPL parts, whose terms do not go with the Mac App
-  Store's; CI checks its crates ([ADR 0003](decisions/0003-macos-photos.md)).
+- prev on macOS has no LGPL or GPL parts of other people's, whose terms do
+  not go with the Mac App Store's; CI checks its crates ([ADR 0003](decisions/0003-macos-photos.md)).
 - PDFium has stand-ins for the base 14 fonts; other fonts come from the
   system.
 - PDFium is a library built by others from Google's source, pinned by

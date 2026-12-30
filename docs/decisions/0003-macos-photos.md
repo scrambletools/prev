@@ -36,4 +36,4 @@ formats itself.
 - Wide color HEIC photos are converted to sRGB, where libheif left their
   colors as stored and so a little dull.
 - prev.app no longer carries libheif, and building it needs no CMake.
-- CI fails if a crate under the LGPL alone gets into the macOS build.
+- CI fails if a crate under the LGPL or GPL alone gets into the macOS build.

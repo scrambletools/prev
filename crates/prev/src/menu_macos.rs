@@ -408,7 +408,7 @@ fn build() -> muda::Result<Menu> {
         name: Some("prev".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         copyright: Some("© 2026 Scramble Tools LLC".into()),
-        license: Some("MIT".into()),
+        license: Some("GPL-3.0-or-later".into()),
         website: Some("https://prev.run".into()),
         ..AboutMetadata::default()
     };

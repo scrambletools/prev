@@ -77,8 +77,11 @@ this is right and tries the key by signing an empty app, uploading nothing.
 
 ## The first version
 
-Apple's terms and the AGPL do not go together, so the store can have only
-versions after 2.6.0, which are under the MIT License.
+Apple's terms and the GPL do not go together, but Scramble Tools owns prev's
+code and can put it in the store under Apple's terms. It cannot do so with
+other people's GPL or LGPL code, so none may be in this build, which
+`scripts/check-store-licenses.sh` checks. Versions up to 2.6.0 contain MuPDF,
+under the AGPL, and stay out of the store.
 
 1. Run the workflow App Store by hand. With "build" it builds prev for
    both kinds of Mac in one app, the artifact `app-store-app`, to be signed

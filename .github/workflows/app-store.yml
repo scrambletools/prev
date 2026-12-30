@@ -139,6 +139,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: app-store-universal
+      - name: Licenses
+        run: scripts/check-store-licenses.sh aarch64-apple-darwin x86_64-apple-darwin
       - name: App
         run: packaging/macos/bundle.sh --app-store --out dist
         env:
@@ -163,15 +165,6 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      # Apple's terms and the AGPL do not go together, so nothing is
-      # uploaded while prev is under it.
-      - if: inputs.package != 'sign'
-        name: License
-        run: |
-          if grep -q 'license = "AGPL' Cargo.toml; then
-            echo "prev is still under the AGPL; see docs/APP-STORE.md" >&2
-            exit 1
-          fi
       - uses: actions/download-artifact@v4
         with:
           name: app-store-app

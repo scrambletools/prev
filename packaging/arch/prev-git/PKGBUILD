@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='View, mark up and sign PDFs and images (latest development)'
 arch=('x86_64' 'aarch64' 'riscv64')
 url='https://github.com/scrambletools/prev'
-license=('MIT')
+license=('GPL-3.0-or-later')
 # The PDFium of scripts/fetch-pdfium.sh, pypdfium2's on RISC-V.
 _pdfium=8230
 _pypdfium2=5.16.1

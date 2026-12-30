@@ -139,6 +139,13 @@ it with `gh workflow run approve.yml`, which sends nothing.
 Only the owner in person presses Approve. A script or an assistant signed
 in as the owner must not.
 
+## Pull requests from others
+
+Before merging one, look for the comment that accepts [CLA.md](../CLA.md)
+from everyone who wrote a commit in it, those in `Co-authored-by` lines
+included. Nothing checks this by itself yet. Without it prev can no longer
+be offered under the commercial license or in the Mac App Store.
+
 ## winget and Omarchy
 
 **winget**: publishing a release runs `.github/workflows/winget.yml`,
@@ -158,6 +165,10 @@ the workflow fails; set a new one and submit the release again with
 `gh workflow run winget.yml -f tag=vX.Y.Z -f submit=true`. Without
 `submit`, it only writes the manifests, as an artifact to look at.
 
+Once, when 3.0.0 is submitted: winget still has the license of 2.6.0. Change
+`License` to `GPL-3.0-or-later` in that pull request, and `LicenseUrl` if
+the manifest has one, then delete this paragraph.
+
 **Omarchy**: its package repository, `omacom/omarchy-pkgs`, gets prev as
 `prev-bin`, made from the release's x86_64 and aarch64 `-linux.tar.gz`, once
 the pull request that adds it is merged. From then on the package's `.omarchy/package.json` watches prev's GitHub releases, so
@@ -168,7 +179,7 @@ such as a new dependency, a renamed tarball, a moved repository or a new
 license, as the bot leaves every other line of the recipe alone.
 
 Once, when 3.0.0 is published: the recipe says `AGPL-3.0-or-later`, which
-was right up to 2.6.0. Change its `license` to `MIT`, in the pull request
+was right up to 2.6.0. Change its `license` to `GPL-3.0-or-later`, in the pull request
 that adds prev if that is still open, moving it to 3.0.0 as well, or else in
 a new one, which has to raise `pkgrel` if Omarchy already has 3.0.0. Then
 delete this paragraph.

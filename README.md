@@ -590,9 +590,20 @@ language; see [docs/TRANSLATING.md](docs/TRANSLATING.md) to add one.
 
 ## License
 
-prev is licensed under the [MIT License](LICENSE). Version 2.6.0 and
-earlier were released under the GNU Affero General Public License v3.0 or
-later, and stay under it.
+prev is free software under the [GNU General Public License, version 3 or
+later](LICENSE). You can use it for anything, including at work, and you can
+change it and share it under the same license.
+
+If the GPL does not suit you, for example because you want to build prev
+into a closed source product, Scramble Tools LLC also offers a
+[commercial license](COMMERCIAL.md). Write to
+[legal@scramble.tools](mailto:legal@scramble.tools).
+
+Version 2.6.0 and earlier were released under the GNU Affero General
+Public License, version 3 or later, and stay under it.
+
+Contributions are accepted under the [Contributor License
+Agreement](CLA.md). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 prev is built from components with licenses of their own, listed in
 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md). Camera RAW decoding on Linux and

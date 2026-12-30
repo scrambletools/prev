@@ -25,8 +25,10 @@ All notable changes to prev. Versions follow
 
 ### Changed
 
-- prev is licensed under the MIT License. It was the GNU Affero General
-  Public License, version 3 or later, which 2.6.0 and earlier stay under.
+- prev is licensed under the GNU General Public License, version 3 or
+  later. It was the GNU Affero General Public License, version 3 or later,
+  which 2.6.0 and earlier stay under. A commercial license is available for
+  those who cannot use the GPL.
 - Adding a cloud provider's model asks first whether prev may send your
   messages and documents to it.
 - Settings shows its tabs as icons, with their names in tooltips.

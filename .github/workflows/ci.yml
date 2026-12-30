@@ -104,13 +104,8 @@ jobs:
         env:
           PREV_RAW_SAMPLES: ${{ runner.temp }}/raw
           PREV_RAW_SAMPLES_REQUIRED: 1
-      # The LGPL's terms do not go with the Mac App Store's, so nothing
-      # under it alone is built into prev on macOS.
-      - name: No LGPL crates
-        run: |
-          target=${{ matrix.arch == 'x86_64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
-          cargo tree --locked -p prev -e normal --target "$target" --prefix none -f '{p}: {l}' >crates.txt
-          ! grep LGPL crates.txt | grep -v ' OR '
+      - name: Licenses for the Mac App Store
+        run: scripts/check-store-licenses.sh ${{ matrix.arch == 'x86_64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
       - name: App and disk image
         run: packaging/macos/bundle.sh --arch ${{ matrix.arch }} --dmg
       - name: Check that it runs

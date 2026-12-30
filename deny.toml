@@ -1,5 +1,5 @@
-# Dependency policy: open source only, and nothing that would put prev, under
-# the MIT License, under another license as a whole: no GPL or AGPL.
+# Dependency policy: open source only, and nobody else's GPL or AGPL code,
+# which would end the commercial license prev is also offered under.
 
 [graph]
 all-features = true
@@ -20,16 +20,18 @@ allow = [
     "BSL-1.0",
     "CC0-1.0",
     "MPL-2.0",
-    "LGPL-2.1-or-later",
-    "LGPL-3.0-only",
-    "LGPL-3.0-or-later",
 ]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
-# rawler declares the deprecated "LGPL-2.1" id (2.1 only). Section 6 lets a
-# program under other terms use it where users can change the library and
-# build the program again, which prev's public source allows.
+# prev's own crates, which are not published on crates.io.
+[licenses.private]
+ignore = true
+
+# LGPL crates are allowed one by one. rawler declares the deprecated
+# "LGPL-2.1" id (2.1 only), whose section 3 lets it be used under the GPL 3.
+# Section 6 is what counts for a commercial license: users of such a program
+# must be able to change rawler and link the program again.
 [[licenses.exceptions]]
 crate = "rawler"
 allow = ["LGPL-2.1"]
