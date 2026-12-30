@@ -131,6 +131,11 @@ keeps to itself:
   again, so on a Retina or scaled display a page moved further than the
   fingers did.
 - `src/platform/mod.rs`: the new modules.
+- `src/platform/modifier_supplement.rs` and
+  `src/platform_impl/ios/view.rs`: what iced asks of a key event, which
+  winit does not have on iOS, and the keyboard's Return as Enter.
+- `src/platform_impl/ios/window.rs`: a window fills the screen whatever
+  size it asks for, as iced always asks for one.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts prev, which puts
   up its menu bar, before winit's launch handler runs.

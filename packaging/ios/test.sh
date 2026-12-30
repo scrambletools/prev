@@ -1,0 +1,37 @@
+#!/bin/bash
+# Tries the trial in an iPhone's and an iPad's simulator, and keeps pictures and logs:
+#
+#   packaging/ios/test.sh APP RESULTS
+set -euo pipefail
+
+app=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+mkdir -p "$2"
+results=$(cd "$2" && pwd)
+cd "$(dirname "$0")/tests"
+xcodegen generate
+
+device() {
+    xcrun simctl list devices available --json | python3 -c '
+import json, sys
+found = [d for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"] == sys.argv[1] or sys.argv[1].endswith("*") and d["name"].startswith(sys.argv[1][:-1])]
+print(found[-1]["udid"])' "$1"
+}
+
+failed=0
+for kind in "iPhone 17" "iPad Pro*"; do
+    id=$(device "$kind")
+    name=$(tr -cd "[:alnum:]" <<<"$kind")
+    xcrun simctl boot "$id" || true
+    xcrun simctl bootstatus "$id" -b
+    xcrun simctl install "$id" "$app"
+    xcrun simctl spawn "$id" log stream --style compact --predicate 'process == "prev"' >"$results/$name.log" &
+    log=$!
+    xcodebuild test -project PrevTrial.xcodeproj -scheme TrialTests -destination "id=$id" \
+        -resultBundlePath "$results/$name.xcresult" | tail -60 || failed=1
+    kill "$log" || true
+    xcrun xcresulttool export attachments --path "$results/$name.xcresult" --output-path "$results/$name" || true
+    cp ~/Library/Logs/DiagnosticReports/prev-*.ips "$results/" 2>/dev/null || true
+    xcrun simctl shutdown "$id"
+done
+rm -rf "$results"/*.xcresult
+exit "$failed"

@@ -1,13 +1,13 @@
 //! HEIC and AVIF: macOS decodes them itself, elsewhere libheif does.
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod image_io;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 mod libheif;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub use image_io::decode;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 pub use libheif::{decode, is_available};
 
 /// Turns premultiplied RGBA into straight RGBA.
@@ -32,7 +32,7 @@ mod tests {
     fn frame(bytes: &[u8]) -> Option<Frame> {
         match decode(bytes) {
             Ok(decoded) => Some(decoded.frames.into_iter().next().unwrap()),
-            Err(error) if cfg!(not(target_os = "macos")) => {
+            Err(error) if cfg!(not(target_vendor = "apple")) => {
                 eprintln!("skipped: {error}");
                 None
             }
@@ -79,7 +79,7 @@ mod tests {
     fn garbage_is_an_error() {
         match decode(b"not a heif file") {
             Err(DecodeError::Invalid(_)) => {}
-            Err(DecodeError::MissingLibrary(_)) if cfg!(not(target_os = "macos")) => {}
+            Err(DecodeError::MissingLibrary(_)) if cfg!(not(target_vendor = "apple")) => {}
             other => panic!("unexpected {other:?}"),
         }
     }

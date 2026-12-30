@@ -5,8 +5,8 @@
 #
 #   scripts/fetch-pdfium.sh [PLATFORM]
 #
-# PLATFORM is linux-x64, linux-arm64, linux-riscv64, mac-arm64, mac-x64, win-x64 or
-# win-arm64, this computer's unless given. The library is the one
+# PLATFORM is linux-x64, linux-arm64, linux-riscv64, mac-arm64, mac-x64, win-x64,
+# win-arm64, ios-device-arm64 or ios-simulator-arm64, this computer's unless given. The library is the one
 # https://github.com/bblanchon/pdfium-binaries builds from Google's source,
 # at a pinned version whose checksum is verified, or for RISC-V pypdfium2's.
 # ALL=1 only downloads and checks every platform's.
@@ -23,6 +23,8 @@ ff40366e606f1e8fc60a1bc263794f386ec6ce0c891f714d87f2e7c38e324110 mac-arm64
 2904d29403216a75542c0aa4e3a93854962f46d1ec5cbbc1dac4dd5a4c817a0d mac-x64
 87e9e231c61305fb571cd18e2fa19f9d95a2f3604bd2214a82153da9bfaebdfa win-x64
 30d2aa5c8f29a75bb3cb4c722c41231b4c81eb0712125f1fc36a19d08e6d5fe9 win-arm64
+bedd4089567886416f432636da4f1e87e12e9e03667e0ac3713cb0d2a8bc21e5 ios-device-arm64
+da5cd250258a373d9d8330da0506a659cae1d3be0b8e797a93b3c86dc37a21b2 ios-simulator-arm64
 "
 
 platform=${1:-}

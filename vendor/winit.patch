@@ -1,5 +1,6 @@
---- a/Cargo.toml	2026-12-29 06:08:25.558304073 +0000
-+++ b/Cargo.toml	2026-12-29 06:08:25.565471005 +0000
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-30 05:49:46.416223208 +0000
++++ b/Cargo.toml	2026-12-30 05:49:46.433182291 +0000
 @@ -77,6 +77,8 @@
      "wayland-dlopen",
      "wayland-csd-adwaita",
@@ -19,7 +20,7 @@
  
 diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 --- a/src/platform/drag_drop.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/drag_drop.rs	2026-12-29 06:08:25.560745685 +0000
++++ b/src/platform/drag_drop.rs	2026-12-30 05:49:46.420295002 +0000
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -60,7 +61,7 @@ diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 +}
 diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 --- a/src/platform/keyboard_layout.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/keyboard_layout.rs	2026-12-29 06:08:25.560774305 +0000
++++ b/src/platform/keyboard_layout.rs	2026-12-30 05:49:46.420420209 +0000
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -83,8 +84,8 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-29 06:08:25.555402900 +0000
-+++ b/src/platform/mod.rs	2026-12-29 06:08:25.560810434 +0000
+--- a/src/platform/mod.rs	2026-12-30 05:49:46.414181250 +0000
++++ b/src/platform/mod.rs	2026-12-30 05:49:46.420647401 +0000
 @@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -100,9 +101,41 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
  pub mod startup_notify;
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
+@@ -47,6 +55,7 @@
+     x11_platform,
+     wayland_platform,
+     orbital_platform,
++    ios_platform,
+     docsrs
+ ))]
+ pub mod modifier_supplement;
+diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_supplement.rs
+--- a/src/platform/modifier_supplement.rs	2026-12-30 05:49:46.414187836 +0000
++++ b/src/platform/modifier_supplement.rs	2026-12-30 05:49:46.420699028 +0000
+@@ -22,6 +22,20 @@
+     fn key_without_modifiers(&self) -> Key;
+ }
+ 
++#[cfg(ios_platform)]
++impl KeyEventExtModifierSupplement for KeyEvent {
++    #[inline]
++    fn text_with_all_modifiers(&self) -> Option<&str> {
++        self.text.as_ref().map(|s| s.as_str())
++    }
++
++    #[inline]
++    fn key_without_modifiers(&self) -> Key {
++        self.logical_key.clone()
++    }
++}
++
++#[cfg(not(ios_platform))]
+ impl KeyEventExtModifierSupplement for KeyEvent {
+     #[inline]
+     fn text_with_all_modifiers(&self) -> Option<&str> {
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/open_files.rs	2026-12-29 06:08:25.560833728 +0000
++++ b/src/platform/open_files.rs	2026-12-30 05:49:46.420754201 +0000
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -141,7 +174,7 @@ diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 +}
 diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 --- a/src/platform/pinch.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/pinch.rs	2026-12-29 06:08:25.560703100 +0000
++++ b/src/platform/pinch.rs	2026-12-30 05:49:46.420856963 +0000
 @@ -0,0 +1,32 @@
 +//! prev: two fingers pinching on a Mac's trackpad, told in a way that
 +//! passes through iced.
@@ -175,9 +208,47 @@ diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 +    *zoom = (before + magnification).max(LEAST);
 +    (*zoom / before).ln() * SCALE
 +}
+diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
+--- a/src/platform_impl/ios/view.rs	2026-12-30 05:49:46.414396217 +0000
++++ b/src/platform_impl/ios/view.rs	2026-12-30 05:49:46.421901501 +0000
+@@ -563,7 +563,11 @@
+                                 state,
+                                 location: KeyLocation::Standard,
+                                 repeat: false,
+-                                logical_key: Key::Character(text.clone()),
++                                logical_key: if c == '\n' {
++                                    Key::Named(NamedKey::Enter)
++                                } else {
++                                    Key::Character(text.clone())
++                                },
+                                 physical_key: PhysicalKey::Unidentified(
+                                     NativeKeyCode::Unidentified,
+                                 ),
+diff -ruN a/src/platform_impl/ios/window.rs b/src/platform_impl/ios/window.rs
+--- a/src/platform_impl/ios/window.rs	2026-12-30 05:49:46.414418497 +0000
++++ b/src/platform_impl/ios/window.rs	2026-12-30 05:49:46.421928631 +0000
+@@ -508,17 +508,7 @@
+ 
+         let screen_bounds = screen.bounds();
+ 
+-        let frame = match window_attributes.inner_size {
+-            Some(dim) => {
+-                let scale_factor = screen.scale();
+-                let size = dim.to_logical::<f64>(scale_factor as f64);
+-                CGRect {
+-                    origin: screen_bounds.origin,
+-                    size: CGSize { width: size.width as _, height: size.height as _ },
+-                }
+-            },
+-            None => screen_bounds,
+-        };
++        let frame = screen_bounds;
+ 
+         let view = WinitView::new(mtm, &window_attributes, frame);
+ 
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.555935196 +0000
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-29 06:08:25.561363757 +0000
+--- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-30 05:49:46.414549580 +0000
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-30 05:49:46.422774975 +0000
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -267,8 +338,8 @@ diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linu
  
      /// Reload the modifiers.
 diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 06:08:25.556036617 +0000
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-29 06:08:25.561461982 +0000
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-30 05:49:46.414604725 +0000
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-30 05:49:46.423005430 +0000
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -320,8 +391,8 @@ diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_imp
                  }
  
 diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
---- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-29 06:08:25.556186270 +0000
-+++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-29 06:08:25.561598724 +0000
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-30 05:49:46.414698065 +0000
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-30 05:49:46.423421485 +0000
 @@ -203,10 +203,12 @@
                          )
                      } else {
@@ -340,8 +411,8 @@ diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_i
  
                      self.events_sink.push_window_event(
 diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 06:08:25.556406303 +0000
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-29 06:08:25.561783931 +0000
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-30 05:49:46.414831921 +0000
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-30 05:49:46.424174944 +0000
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -388,8 +459,8 @@ diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/li
  
  impl TryFrom<&str> for Theme {
 diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-29 06:08:25.557022759 +0000
-+++ b/src/platform_impl/macos/app_state.rs	2026-12-29 06:08:25.562938202 +0000
+--- a/src/platform_impl/macos/app_state.rs	2026-12-30 05:49:46.415280671 +0000
++++ b/src/platform_impl/macos/app_state.rs	2026-12-30 05:49:46.427064053 +0000
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -433,8 +504,8 @@ diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_s
              // overriding of the default menu even if it's created
              menu::initialize(&app);
 diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
---- a/src/platform_impl/macos/cursor.rs	2026-12-29 06:08:25.557044097 +0000
-+++ b/src/platform_impl/macos/cursor.rs	2026-12-29 06:08:25.562952745 +0000
+--- a/src/platform_impl/macos/cursor.rs	2026-12-30 05:49:46.415290971 +0000
++++ b/src/platform_impl/macos/cursor.rs	2026-12-30 05:49:46.427179345 +0000
 @@ -6,6 +6,7 @@
  use objc2::runtime::Sel;
  use objc2::{msg_send, msg_send_id, sel, ClassType};
@@ -565,8 +636,8 @@ diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.r
      unsafe { load_webkit_cursor(ns_string!("cell")) }
  }
 diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
---- a/src/platform_impl/macos/ffi.rs	2026-12-29 06:08:25.557103643 +0000
-+++ b/src/platform_impl/macos/ffi.rs	2026-12-29 06:08:25.563008379 +0000
+--- a/src/platform_impl/macos/ffi.rs	2026-12-30 05:49:46.415335037 +0000
++++ b/src/platform_impl/macos/ffi.rs	2026-12-30 05:49:46.427512948 +0000
 @@ -10,7 +10,9 @@
  use core_foundation::uuid::CFUUIDRef;
  use core_graphics::base::CGError;
@@ -588,8 +659,8 @@ diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
          connection_id: *mut AnyObject,
          window_id: NSInteger,
 diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-29 06:08:25.557174920 +0000
-+++ b/src/platform_impl/macos/view.rs	2026-12-29 06:08:25.563087088 +0000
+--- a/src/platform_impl/macos/view.rs	2026-12-30 05:49:46.415385577 +0000
++++ b/src/platform_impl/macos/view.rs	2026-12-30 05:49:46.427907424 +0000
 @@ -24,13 +24,14 @@
  };
  use super::window::WinitWindow;
@@ -736,8 +807,8 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          let mut cursor_state = self.ivars().cursor_state.borrow_mut();
          cursor_state.cursor = icon;
 diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-29 06:08:25.557244983 +0000
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-12-29 06:08:25.563133512 +0000
+--- a/src/platform_impl/macos/window_delegate.rs	2026-12-30 05:49:46.415410280 +0000
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-30 05:49:46.428117748 +0000
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -910,8 +981,8 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
  
      #[inline]
 diff -ruN a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-29 06:08:25.558264413 +0000
-+++ b/src/window.rs	2026-12-29 06:08:25.565431434 +0000
+--- a/src/window.rs	2026-12-30 05:49:46.416192934 +0000
++++ b/src/window.rs	2026-12-30 05:49:46.433020585 +0000
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]

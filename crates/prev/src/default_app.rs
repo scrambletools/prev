@@ -622,6 +622,21 @@ mod platform {
     }
 }
 
+#[cfg(target_os = "ios")]
+mod platform {
+    use super::{Failure, Outcome, Status};
+
+    pub async fn move_old_defaults() {}
+
+    pub async fn make_default() -> Result<Outcome, Failure> {
+        Err(Failure::NoBundle)
+    }
+
+    pub fn status() -> Option<Status> {
+        None
+    }
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::platform::set_defaults;

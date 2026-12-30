@@ -1,0 +1,90 @@
+name: iOS trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Try signing it for the App Store, uploading nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - run: xcodebuild -version && xcrun simctl list devices available
+      - run: packaging/ios/bundle.sh --simulator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prev-ios-simulator
+          path: target/ios
+      - run: brew install xcodegen
+      - run: packaging/ios/test.sh target/ios/prev.app target/ios-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prev-ios-results
+          path: target/ios-results
+
+  device:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/ios/bundle.sh --device
+      - name: Licenses for the App Store
+        run: scripts/check-store-licenses.sh aarch64-apple-ios
+        env:
+          PACKAGE: prev-mobile
+      - run: ditto -c -k --keepParent target/ios/prev.app prev-ios.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prev-ios-device
+          path: prev-ios.zip
+
+  sign:
+    if: ${{ inputs.sign && github.ref == 'refs/heads/main' }}
+    needs: device
+    environment: release
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing secrets
+        env:
+          APP_STORE_P12: ${{ secrets.APP_STORE_P12 }}
+          APP_STORE_P12_PASSWORD: ${{ secrets.APP_STORE_P12_PASSWORD }}
+          APP_STORE_PROFILE: ${{ secrets.APP_STORE_PROFILE_IOS }}
+        run: packaging/app-store/keychain.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: prev-ios-device
+      - name: Sign
+        run: |
+          ditto -x -k prev-ios.zip dist
+          PROFILE=$RUNNER_TEMP/store.provisionprofile packaging/ios/export.sh dist/prev.app "$RUNNER_TEMP/signed"
+      - if: always()
+        name: Remove the signing keychain
+        run: |
+          security delete-keychain "$RUNNER_TEMP/store.keychain-db" || true
+          rm -rf "$RUNNER_TEMP/store.provisionprofile" "$RUNNER_TEMP/signed"

@@ -97,6 +97,28 @@ mod other {
         control_held, register, set_accepted_mimes, set_drag_handler, set_prefer_move, start_drag,
     };
 
+    #[cfg(target_os = "ios")]
+    pub use none::*;
+
+    #[cfg(target_os = "ios")]
+    mod none {
+        use super::{Drag, DragEvent};
+
+        pub fn set_drag_handler(_handler: impl Fn(DragEvent) + Send + Sync + 'static) {}
+
+        pub fn set_accepted_mimes(_mimes: Vec<String>) {}
+
+        pub fn set_prefer_move(_prefer: bool) {}
+
+        pub fn control_held() -> bool {
+            false
+        }
+
+        pub fn start_drag(_drag: Drag) -> bool {
+            false
+        }
+    }
+
     /// Parses a `text/uri-list` body: one URI per line, `#` lines are
     /// comments.
     pub fn parse_uri_list(body: &str) -> Vec<String> {

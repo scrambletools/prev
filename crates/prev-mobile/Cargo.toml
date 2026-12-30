@@ -1,0 +1,27 @@
+[package]
+name = "prev-mobile"
+description = "A trial of prev on iPhone and iPad: opens and reads PDFs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+iced = { version = "0.14", features = ["advanced", "image-without-codecs"] }
+i18n-embed-fl = "0.10"
+prev = { path = "../prev" }
+prev-pdf.workspace = true
+prev-store.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSNotification", "NSObjCRuntime", "NSOperation", "NSString", "NSURL", "block2"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIDocumentPickerViewController", "UIGeometry", "UIResponder", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }

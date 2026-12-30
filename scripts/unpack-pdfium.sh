@@ -13,6 +13,7 @@ from=${1:?usage: unpack-pdfium.sh UNPACKED TARGET}
 target=${2:?usage: unpack-pdfium.sh UNPACKED TARGET}
 
 mkdir -p "$target"
+rm -rf "$target/pdfium.framework"
 rm -f "$target"/libpdfium.* "$target/pdfium.dll" "$target/PDFIUM-LICENSES.txt"
 for library in lib/libpdfium.so lib/libpdfium.dylib bin/pdfium.dll \
     pypdfium2_raw/libpdfium.so; do
@@ -20,6 +21,9 @@ for library in lib/libpdfium.so lib/libpdfium.dylib bin/pdfium.dll \
         cp "$from/$library" "$target/"
     fi
 done
+if [ -d "$from/lib/pdfium.framework" ]; then
+    cp -R "$from/lib/pdfium.framework" "$target/"
+fi
 # PDFium's license, and those of what is built into it.
 if [ -d "$from/licenses" ]; then
     licenses=$from/licenses

@@ -22,6 +22,20 @@ pub trait KeyEventExtModifierSupplement {
     fn key_without_modifiers(&self) -> Key;
 }
 
+#[cfg(ios_platform)]
+impl KeyEventExtModifierSupplement for KeyEvent {
+    #[inline]
+    fn text_with_all_modifiers(&self) -> Option<&str> {
+        self.text.as_ref().map(|s| s.as_str())
+    }
+
+    #[inline]
+    fn key_without_modifiers(&self) -> Key {
+        self.logical_key.clone()
+    }
+}
+
+#[cfg(not(ios_platform))]
 impl KeyEventExtModifierSupplement for KeyEvent {
     #[inline]
     fn text_with_all_modifiers(&self) -> Option<&str> {

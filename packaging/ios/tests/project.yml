@@ -1,0 +1,19 @@
+name: PrevTrial
+options:
+  bundleIdPrefix: run.prev.trial
+targets:
+  TrialTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [TrialTests.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  TrialTests:
+    build:
+      targets:
+        TrialTests: [test]
+    test:
+      targets: [TrialTests]

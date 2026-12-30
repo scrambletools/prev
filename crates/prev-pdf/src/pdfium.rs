@@ -202,7 +202,9 @@ impl Drop for Turn {
 const FILE: &str = "pdfium.dll";
 #[cfg(target_os = "macos")]
 const FILE: &str = "libpdfium.dylib";
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "ios")]
+const FILE: &str = "pdfium.framework/pdfium";
+#[cfg(not(any(windows, target_vendor = "apple")))]
 const FILE: &str = "libpdfium.so";
 
 /// The folder with the library, for running prev from its source.
@@ -219,6 +221,8 @@ fn places() -> Vec<PathBuf> {
         places.push(folder.join(FILE));
         if cfg!(target_os = "macos") {
             places.push(folder.join("../Frameworks").join(FILE));
+        } else if cfg!(target_os = "ios") {
+            places.push(folder.join("Frameworks").join(FILE));
         } else if cfg!(unix) {
             places.push(folder.join("../lib/prev").join(FILE));
         }
@@ -268,7 +272,7 @@ fn load() -> std::result::Result<Api, String> {
 /// Where fonts are that a PDF names but does not hold. Empty where PDFium
 /// asks the system.
 fn font_folders() -> Vec<PathBuf> {
-    if cfg!(any(windows, target_os = "macos")) {
+    if cfg!(any(windows, target_vendor = "apple")) {
         return Vec::new();
     }
     let mut folders: Vec<PathBuf> = [
