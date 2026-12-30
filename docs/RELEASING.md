@@ -164,7 +164,14 @@ the pull request that adds it is merged. From then on the package's `.omarchy/pa
 Omarchy's bot finds a new one within hours, updates the version and
 checksums, and merges it once its build passes; nothing is sent from here.
 It needs a pull request there by hand only when the packaging changes,
-such as a new dependency, a renamed tarball or a moved repository.
+such as a new dependency, a renamed tarball, a moved repository or a new
+license, as the bot leaves every other line of the recipe alone.
+
+Once, when 3.0.0 is published: the recipe says `AGPL-3.0-or-later`, which
+was right up to 2.6.0. Change its `license` to `MIT`, in the pull request
+that adds prev if that is still open, moving it to 3.0.0 as well, or else in
+a new one, which has to raise `pkgrel` if Omarchy already has 3.0.0. Then
+delete this paragraph.
 
 ## Microsoft Store
 
