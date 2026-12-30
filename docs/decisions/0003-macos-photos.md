@@ -24,6 +24,7 @@ formats itself.
 - macOS downloads its decoders for newer cameras, such as the Nikon Z6III,
   when an app first opens one of their photos. Until that is done, within a
   few minutes, the photo does not open, in Apple's own tools either.
+  The App Sandbox does not stop the download.
 - Core Image does not recognize most RAW files from their contents alone,
   so prev tells it the type, from the first bytes or the camera's make. A
   file it has no RAW decoder for is an error; it would otherwise show the
