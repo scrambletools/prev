@@ -136,9 +136,10 @@ flatpak)
             "prev "[0-9]*) echo "prev starts: $version" ;;
             *) echo "prev did not start: $version" >&2; exit 1 ;;
         esac
-        licenses=$(flatpak info --user --show-location '$flatpak_id')/files/share/licenses/prev
-        for file in LICENSE THIRD-PARTY.md THIRD-PARTY-LICENSES.txt PDFIUM-LICENSES.txt \
-            wl-clipboard/COPYING libde265/COPYING libheif/COPYING; do
+        licenses=$(flatpak info --user --show-location '$flatpak_id')/files/share/licenses
+        for file in prev/LICENSE prev/THIRD-PARTY.md prev/THIRD-PARTY-LICENSES.txt \
+            prev/PDFIUM-LICENSES.txt '$flatpak_id'/wl-clipboard/COPYING \
+            '$flatpak_id'/libde265/COPYING '$flatpak_id'/libheif/COPYING; do
             test -s "$licenses/$file" || { echo "$file is missing" >&2; exit 1; }
         done
         flatpak uninstall --user -y --noninteractive '$flatpak_id'

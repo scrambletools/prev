@@ -32,8 +32,6 @@ modules:
     config-opts:
       - -Dzshcompletiondir=no
       - -Dfishcompletiondir=no
-    post-install:
-      - install -Dm644 COPYING /app/share/licenses/prev/wl-clipboard/COPYING
     sources:
       - type: archive
         url: https://github.com/bugaevc/wl-clipboard/archive/refs/tags/v2.2.1.tar.gz
@@ -50,8 +48,6 @@ modules:
       # Its CMakeLists asks for a CMake older than 3.5, which CMake 4 in
       # the 25.08 SDK no longer configures without this.
       - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-    post-install:
-      - install -Dm644 COPYING /app/share/licenses/prev/libde265/COPYING
     cleanup:
       - /bin
     sources:
@@ -70,8 +66,6 @@ modules:
       - -DWITH_LIBDE265=ON
       - -DWITH_DAV1D=ON
       - -DWITH_AOM_ENCODER=OFF
-    post-install:
-      - install -Dm644 COPYING /app/share/licenses/prev/libheif/COPYING
     cleanup:
       - /bin
       - /share/thumbnailers
