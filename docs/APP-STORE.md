@@ -64,13 +64,25 @@ There are no certificates or profiles to make for this:
 `packaging/app-store/export.sh` has Xcode sign with those Apple keeps for
 the team, which it makes and renews itself.
 
+**On GitHub**, the run on a version's tag signs with certificates that
+Scramble Tools' apps share. It takes them from these secrets, in the
+environment `release` or the repository, and stops with an error that names
+the missing ones:
+
+| Secret | What |
+|---|---|
+| `APP_STORE_P12` | The certificates Apple Distribution and Mac Installer Distribution with their keys, one .p12 file in base64 |
+| `APP_STORE_P12_PASSWORD` | Its password |
+| `APP_STORE_PROFILE` | The Mac App Store provisioning profile of `run.prev`, in base64 |
+
+This has not run yet, for want of the certificates.
+
 **No App Store key goes in this repository**, neither in its files nor in
 its GitHub settings. The key in the environment `release` only notarizes
 the direct download (`docs/RELEASING.md`), and may not sign for the store.
 
 The workflow App Store, run by hand with "check the setup", tells with that
-key what of this is right, uploading nothing. Its last step, signing an
-empty app, fails, as the key may not do that.
+key what of this is right, uploading nothing.
 
 ## The first version
 
@@ -99,21 +111,22 @@ under the AGPL, and stay out of the store.
 
 ## Updates
 
-Updates are to go through Scramble Tools' publishing repository, which is
-not ready yet, as are the shared certificates (Apple Distribution and Mac
-Installer Distribution). The plan: the run on the version's tag signs with
-the shared certificates and keeps `app-store-package`; the publishing
-repository uploads it, and no App Store key is stored here.
+The run on the version's tag builds and signs prev, and keeps the package
+as the artifact `app-store-package` for a day. It does so for no branch or
+pull request. Sign a tag again with
+`gh workflow run app-store.yml --ref vX.Y.Z -f package=sign`.
 
-Until then, send an update as the first version, from the Mac, and leave
-the repository variable `APP_STORE_UPDATES` unset. The workflow can already
-upload a release, prepare its version in App Store Connect and, once
-approved, submit it, but only with an App Store key, so with the variable
-set it would stop at signing.
+The plan is that Scramble Tools' publishing repository uploads that package,
+and no App Store key is stored here. That repository is not ready yet. Until
+it is, send an update as the first version, from the Mac.
+
+The workflow's jobs `upload`, `prepare`, `approve` and `submit` stay here,
+switched off, until the publishing repository has its own. Leave the
+repository variable `APP_STORE_UPDATES` unset, which keeps them off.
 
 Two things are left to prev's owner, for every version:
 
-1. **Approve it for Apple's review.** The workflow waits for a review of
+1. **Approve it for Apple's review.** The switched-off job `approve` waits for a review of
    the environment `store-approval` on GitHub
    ([Approving a store release](RELEASING.md#approving-a-store-release)).
    The prepared version can be looked at in App Store Connect first. Once

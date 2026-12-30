@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signs APP for the Mac App Store with Xcode's account, and uploads it only with --upload (docs/APP-STORE.md).
+# Signs APP for the Mac App Store with Xcode's account or the profile PROFILE, and uploads it only with --upload (docs/APP-STORE.md).
 #   packaging/app-store/export.sh [--upload] APP ENTITLEMENTS OUT
 set -euo pipefail
 
@@ -81,10 +81,26 @@ cat >"$work/options.plist" <<EOF
 </plist>
 EOF
 
+account+=(-allowProvisioningUpdates)
+if [ -n "${PROFILE:-}" ]; then
+    account=()
+    security cms -D -i "$PROFILE" >"$work/profile.plist"
+    uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+    for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+        mkdir -p "$folder"
+        cp "$PROFILE" "$folder/$uuid.provisionprofile"
+    done
+    /usr/libexec/PlistBuddy -c 'Set :signingStyle manual' \
+        -c 'Add :signingCertificate string Apple Distribution' \
+        -c 'Add :installerSigningCertificate string Mac Installer Distribution' \
+        -c 'Add :provisioningProfiles dict' \
+        -c "Add :provisioningProfiles:$id string $uuid" "$work/options.plist"
+fi
+
 # Exports the archive by the options in $1, to $2.
 export_archive() {
     xcodebuild -exportArchive -archivePath "$archive" -exportPath "$2" \
-        -exportOptionsPlist "$1" -allowProvisioningUpdates \
+        -exportOptionsPlist "$1" \
         ${account[@]+"${account[@]}"} 2>&1 | tee "$work/log" && return
     # What Apple answered is in the logs Xcode leaves.
     local logs
