@@ -86,7 +86,9 @@ Builds without it are development builds.
 5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow
    checks that the tag matches `Cargo.toml`, builds the packages and
    drafts a release with them, `SHA256SUMS`, and a `PKGBUILD` with the
-   source checksum filled in, beside its `prev.install`. Check the draft.
+   source checksum filled in, beside its `prev.install`. Check the draft, and publish it only once the
+   workflow has finished and every file is attached: Omarchy's bot ignores
+   drafts, but may take a published release at once.
    Publishing it makes the version public, and Omarchy's bot takes it from
    there, so prev's owner has to approve publishing that version first.
    Publish it with `gh release edit vX.Y.Z --draft=false --latest`,
