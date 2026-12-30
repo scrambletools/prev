@@ -10,16 +10,14 @@ license=('MIT')
 _pdfium=8230
 _pypdfium2=5.16.1
 depends=('fontconfig' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
-         'vulkan-icd-loader' 'wayland')
+         'vulkan-icd-loader' 'wayland' 'libx11' 'libxcursor' 'libxi'
+         'libxkbcommon-x11')
 makedepends=('cargo' 'pkgconf')
 optdepends=('wl-clipboard: copy and paste images'
             'libheif: HEIC and AVIF images'
             'curl: pictures dropped from a browser as a web address'
             'cups: printing to a printer'
-            'xdg-desktop-portal-gtk: the print dialog, where the desktop portal has none'
-            'libx11: running under X11'
-            'libxcursor: running under X11'
-            'libxi: running under X11')
+            'xdg-desktop-portal-gtk: the print dialog, where the desktop portal has none')
 # Tesseract's C++ code is linked by Rust's linker, which cannot read GCC's LTO
 # objects.
 options=('!lto')

@@ -38,6 +38,11 @@ overrides:
       - libwayland-client0
       - libxkbcommon0
       - libvulkan1
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxkbcommon-x11-0
     recommends:
       - wl-clipboard
       - libheif1
@@ -58,6 +63,11 @@ overrides:
       - libwayland-client
       - libxkbcommon
       - vulkan-loader
+      - libX11
+      - libX11-xcb
+      - libXcursor
+      - libXi
+      - libxkbcommon-x11
     recommends:
       - wl-clipboard
       - libheif
@@ -75,6 +85,10 @@ overrides:
       - libxkbcommon
       - vulkan-icd-loader
       - wayland
+      - libx11
+      - libxcursor
+      - libxi
+      - libxkbcommon-x11
 
 archlinux:
   packager: Scramble Tools <https://github.com/scrambletools>

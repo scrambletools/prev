@@ -32,10 +32,11 @@ starts() {
     esac
 }
 
-# prev loads the Wayland, keyboard and Vulkan libraries as it opens a
+# prev loads the Wayland, X11, keyboard and Vulkan libraries as it opens a
 # window, so --version does not; the package's dependencies must bring them.
 loads() {
-    for lib in libwayland-client.so.0 libxkbcommon.so.0 libvulkan.so.1; do
+    for lib in libwayland-client.so.0 libxkbcommon.so.0 libvulkan.so.1 \
+        libX11.so.6 libX11-xcb.so.1 libXcursor.so.1 libXi.so.6 libxkbcommon-x11.so.0; do
         ldconfig -p | grep -q "$lib" || { echo "$lib is missing after installing" >&2; exit 1; }
     done
 }

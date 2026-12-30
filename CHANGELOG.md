@@ -45,6 +45,8 @@ All notable changes to prev. Versions follow
 
 ### Fixed
 
+- The Linux packages install the X11 libraries prev needs. Without them it
+  closed at once on an X11 desktop that lacked one.
 - Printing on Linux prints only the pages chosen in the print dialog. It
   printed the whole document. A print to a file also follows the dialog's
   odd or even sheets, reverse order and copies.
