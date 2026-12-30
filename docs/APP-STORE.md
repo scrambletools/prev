@@ -151,6 +151,11 @@ Two things are left to prev's owner, for every version:
 Each upload has a higher build number, the workflow's run number, so a
 version can be uploaded again.
 
+The iPhone and iPad trial (`.github/workflows/ios.yml`) goes to TestFlight as
+3.0.0 with a build number from that workflow's own runs, such as 6.1. A
+release build of 3.0.0 for iPhone and iPad needs a higher one than any trial
+that was uploaded.
+
 App Store Connect asks about encryption. prev has its own standard
 encryption, besides macOS's: TLS for the assistant's providers, and AES
 and RSA in protected and signed PDFs.
