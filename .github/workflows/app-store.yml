@@ -125,7 +125,10 @@ jobs:
           path: dist/prev.app.zip
 
   sign:
-    if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.package == 'sign') }}
+    # From main it is only a trial, whose package is not kept.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.package == 'sign')
+      || github.ref == 'refs/heads/main' && inputs.package == 'sign'
     needs: package
     environment: release
     runs-on: macos-15-intel
@@ -140,7 +143,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: app-store-app
-      - name: What's New
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: What's New
         run: |
           mkdir -p dist
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -156,7 +160,8 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/store.keychain-db" || true
           rm -f "$RUNNER_TEMP/store.provisionprofile"
-      - uses: actions/upload-artifact@v4
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
         with:
           name: app-store-package
           path: |
