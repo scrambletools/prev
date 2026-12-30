@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 iced = { version = "0.14", features = ["advanced", "image-without-codecs"] }
 i18n-embed-fl = "0.10"
-prev = { path = "../prev" }
+prev.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true
 
