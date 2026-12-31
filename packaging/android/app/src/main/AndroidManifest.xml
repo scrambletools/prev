@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="run.prev">
-    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -9,17 +9,23 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:enableOnBackInvokedCallback="false"
-        android:extractNativeLibs="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/icon"
         android:label="prev"
+        android:supportsRtl="true"
         android:theme="@style/App">
         <activity
-            android:name="run.prev.MainActivity"
-            android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:name="tools.scramble.ui.ScrambleActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustNothing|stateHidden">
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity-alias
+            android:name="run.prev.MainActivity"
+            android:exported="true"
+            android:targetActivity="tools.scramble.ui.ScrambleActivity">
             <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -55,6 +61,6 @@
                 <data android:mimeType="application/xml" />
                 <data android:mimeType="application/yaml" />
             </intent-filter>
-        </activity>
+        </activity-alias>
     </application>
 </manifest>

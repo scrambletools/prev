@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Android trial with an Android SDK and NDK, as a package to install by hand:
+# Builds the Android trial with an Android SDK, NDK r28 and Gradle, as a package to install by hand:
 #
 #   packaging/android/bundle.sh --phone|--emulator [--out DIR]
 #
@@ -21,51 +21,37 @@ while [ $# -gt 0 ]; do
     shift
 done
 case $kind in
-    phone) arch=aarch64; abi=arm64-v8a; pdfium=android-arm64 ;;
-    emulator) arch=x86_64; abi=x86_64; pdfium=android-x64 ;;
+    phone) triple=aarch64-linux-android; abi=arm64-v8a; pdfium=android-arm64 ;;
+    emulator) triple=x86_64-linux-android; abi=x86_64; pdfium=android-x64 ;;
     *) echo "usage: bundle.sh --phone|--emulator [--out DIR]" >&2; exit 2 ;;
 esac
 
-oldest=$(sed -n 's/.*minSdkVersion="\([0-9]*\)".*/\1/p' "$here/AndroidManifest.xml")
-target=$(sed -n 's/.*targetSdkVersion="\([0-9]*\)".*/\1/p' "$here/AndroidManifest.xml")
-platform="$ANDROID_HOME/platforms/android-$target/android.jar"
 tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 clang=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
-triple=$arch-linux-android
-export "CC_${arch}_linux_android=$clang/$triple$oldest-clang"
-export "CXX_${arch}_linux_android=$clang/$triple$oldest-clang++"
-export "AR_${arch}_linux_android=$clang/llvm-ar"
-export "CARGO_TARGET_${arch^^}_LINUX_ANDROID_LINKER=$clang/$triple$oldest-clang"
-# cmake, for the crates that build with it.
-export PATH="$clang:$PATH"
+kit=$(cargo metadata --format-version 1 --locked --manifest-path "$root/Cargo.toml" | python3 -c '
+import json, os, sys
+print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["packages"] if p["name"] == "scramble-ui"))')
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$out" "$work/classes" "$work/apk/lib/$abi" "$work/apk/assets/licenses"
+libraries="$here/app/src/main/jniLibs"
+licenses="$here/app/src/main/assets/licenses"
+rm -rf "$libraries" "$licenses"
+mkdir -p "$out" "$libraries/$abi" "$licenses"
 
 "$root/scripts/fetch-pdfium.sh" "$pdfium"
-cargo rustc --release --locked -p prev-mobile --lib --crate-type cdylib --target "$triple" \
-    --manifest-path "$root/Cargo.toml"
-cp "$root/target/$triple/release/libprev_mobile.so" "$root/pdfium/libpdfium.so" "$work/apk/lib/$abi/"
-needed=$("$clang/llvm-readelf" -d "$work/apk/lib/$abi"/*.so)
+# cmake, for the crates that build with it, finds the compiler on the path.
+PATH="$clang:$PATH" "$kit/android/cargo.sh" "$abi" rustc --release --locked -p prev-mobile --lib \
+    --crate-type cdylib --manifest-path "$root/Cargo.toml"
+cp "$root/target/$triple/release/libprev_mobile.so" "$root/pdfium/libpdfium.so" "$libraries/$abi/"
+needed=$("$clang/llvm-readelf" -d "$libraries/$abi"/*.so)
 if grep -q 'libc++_shared' <<<"$needed"; then
-    cp "$clang/../sysroot/usr/lib/$triple/libc++_shared.so" "$work/apk/lib/$abi/"
+    cp "$clang/../sysroot/usr/lib/$triple/libc++_shared.so" "$libraries/$abi/"
 fi
-"$clang/llvm-strip" "$work/apk/lib/$abi"/*.so
 
-cp "$root/pdfium/PDFIUM-LICENSES.txt" "$root/docs/THIRD-PARTY.md" "$root/LICENSE" "$work/apk/assets/licenses/"
-python3 "$root/scripts/third-party.py" --texts "$work/apk/assets/licenses/CRATES.txt"
-
-javac -nowarn -source 17 -target 17 -classpath "$platform" -d "$work/classes" "$here/MainActivity.java"
-"$tools/d8" --release --lib "$platform" --min-api "$oldest" --output "$work/apk" "$work"/classes/run/prev/*.class
-
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
-"$tools/aapt2" compile --dir "$here/res" -o "$work/res.zip"
-# A name of its own, so it sits beside the prev that Google Play will have.
-"$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" \
-    --rename-manifest-package run.prev.trial --version-name "$version" \
-    --version-code "${PREV_BUILD_NUMBER:-1}" -o "$work/prev.apk" "$work/res.zip"
-(cd "$work/apk" && zip -qr "$work/prev.apk" classes.dex assets && zip -qr0 "$work/prev.apk" lib)
+cp "$root/pdfium/PDFIUM-LICENSES.txt" "$root/docs/THIRD-PARTY.md" "$root/LICENSE" "$licenses/"
+python3 "$root/scripts/third-party.py" --texts "$licenses/CRATES.txt"
+gradle --no-daemon --quiet --project-dir "$here" assembleRelease
 
 if [ -z "${KEYSTORE:-}" ]; then
     KEYSTORE="$work/trial.jks"
@@ -74,9 +60,10 @@ if [ -z "${KEYSTORE:-}" ]; then
         -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=prev trial" 2>/dev/null
 fi
 export KEYSTORE_PASSWORD
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
 apk="$out/prev-trial-$version-$abi.apk"
-"$tools/zipalign" -f -P 16 4 "$work/prev.apk" "$work/aligned.apk"
-"$tools/zipalign" -c -P 16 4 "$work/aligned.apk"
-"$tools/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
+built="$here/app/build/outputs/apk/release/app-release-unsigned.apk"
+"$tools/zipalign" -c -P 16 4 "$built"
+"$tools/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "$built"
 rm -f "$apk.idsig"
 echo "$apk"

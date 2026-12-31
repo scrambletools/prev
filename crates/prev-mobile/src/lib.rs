@@ -1,22 +1,13 @@
 //! A trial of prev on iPhone, iPad and Android: prev's own viewers under a small touch interface.
 
 #[cfg(target_os = "android")]
+#[allow(unsafe_code)]
 mod android;
-#[cfg(target_os = "android")]
-use android as platform;
-mod fingertip;
-mod gestures;
-#[cfg(target_os = "ios")]
-mod ios;
-#[cfg(target_os = "ios")]
-use ios as platform;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-mod platform;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
-use iced::futures::channel::mpsc::{self, UnboundedReceiver};
+use iced::futures::channel::oneshot;
 use iced::keyboard::{self, Key, key::Named};
 use iced::widget::scrollable::{AbsoluteOffset, Direction};
 use iced::widget::{Id, column, container, operation, row, scrollable, space, stack, text_input};
@@ -39,8 +30,10 @@ use prev_pdf::page_colors::PageColors;
 use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 
-use fingertip::Fingertip;
-use gestures::{Gesture, Gestures, Through};
+use scramble_ui::desktop;
+use scramble_ui::mobile::{self, Enter, Field, File, Screen};
+use scramble_ui::system::files::{Dialog, Photos};
+use scramble_ui::touch::{Fingertip, Gesture, Gestures, Through};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const BAR: f32 = 56.0;
@@ -52,18 +45,31 @@ const DEVICES: &str = if cfg!(target_os = "android") {
 } else {
     "iPhone and iPad"
 };
-const FIXED_WIDTH: [&str; 4] = ["Menlo", "Courier New", "Courier", "Droid Sans Mono"];
-
-static OPENED: Mutex<Option<UnboundedReceiver<Message>>> = Mutex::new(None);
+const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
+/// Markdown often comes as `application/octet-stream`.
+const MEDIA_TYPES: [&str; 9] = [
+    "application/pdf",
+    "image/*",
+    "text/*",
+    "application/json",
+    "application/xml",
+    "application/yaml",
+    "application/x-yaml",
+    "application/toml",
+    "application/octet-stream",
+];
 
 #[derive(Debug, Clone)]
 enum Message {
     Window(window::Id, window::Event),
     Scale(f32),
-    Insets(Padding),
+    System(mobile::Event),
     Dark(bool),
     Pick,
     PickPhoto,
+    Picked(Result<Option<File>, String>),
+    Copied(u32, Result<PathBuf, String>),
+    Followed(Result<(), String>),
     Sample,
     Open(PathBuf),
     Opened(u32, Result<Opened, Error>),
@@ -79,8 +85,6 @@ enum Message {
     Colors,
     Search(bool),
     Back,
-    #[cfg(target_os = "android")]
-    Reopen,
     Close,
 }
 
@@ -113,7 +117,6 @@ struct Mobile {
     name: String,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
-    window: Option<window::Id>,
     width: f32,
     scale: f32,
     insets: Padding,
@@ -122,33 +125,21 @@ struct Mobile {
     searching: bool,
     /// Until the fingers leave, what is shown is where they put it, not where it was last drawn.
     pinching: bool,
-    /// Where to go back to once the window is made again.
-    place: Option<AbsoluteOffset<Option<f32>>>,
     pages: Id,
     search: Id,
 }
 
 pub fn run() -> iced::Result {
-    let (sender, receiver) = mpsc::unbounded();
-    *OPENED.lock().expect("no other thread yet") = Some(receiver);
-    if let Some(path) = std::env::args_os().nth(1) {
-        let _ = sender.unbounded_send(Message::Open(PathBuf::from(path)));
-    }
-    #[cfg(target_os = "android")]
-    platform::on_return({
-        let sender = sender.clone();
-        move || {
-            let _ = sender.unbounded_send(Message::Reopen);
-        }
-    });
-    platform::start(move |path| {
-        let _ = sender.unbounded_send(Message::Open(path));
-    });
-    read_system_fonts();
+    #[cfg(target_os = "ios")]
+    mobile::start();
+    let _ = std::fs::remove_dir_all(copies());
+    #[cfg(target_os = "ios")]
+    read_fixed_width();
     iced::application(Mobile::new, Mobile::update, Mobile::view)
         .settings(iced::Settings {
             fonts: ui::font::files()
                 .chain([prev::icons::FONT_FILE].map(Into::into))
+                .chain(mobile::fonts())
                 .collect(),
             default_font: ui::font::TEXT,
             default_text_size: ui::font::DEFAULT_SIZE.into(),
@@ -162,36 +153,81 @@ pub fn run() -> iced::Result {
         .run()
 }
 
-/// Fonts for code and for the scripts prev's own font lacks, where the text library doesn't know the system's places.
-fn read_system_fonts() {
-    let folders = platform::font_folders();
-    if folders.is_empty() {
-        return;
-    }
+/// Without a fixed width font, text in one would not show at all.
+#[cfg(target_os = "ios")]
+fn read_fixed_width() {
+    let system = std::env::var_os("SIMULATOR_ROOT").unwrap_or_else(|| "/".into());
+    let mut folders = vec![PathBuf::from(system).join("System/Library/Fonts")];
     let Ok(mut fonts) = iced::advanced::graphics::text::font_system().write() else {
         return;
     };
     let fonts = fonts.raw().db_mut();
-    for folder in folders {
-        fonts.load_fonts_dir(folder);
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if entry.file_name().to_string_lossy().starts_with("Menlo.")
+                && fonts.load_font_file(path).is_ok()
+            {
+                fonts.set_monospace_family("Menlo");
+                return;
+            }
+        }
     }
-    let there = |name: &str| {
-        fonts
-            .faces()
-            .any(|face| face.families.iter().any(|(family, _)| family == name))
-    };
-    // Without a fixed width font, text in one would not show at all.
-    let fixed = FIXED_WIDTH.into_iter().find(|name| there(name));
-    let own = match ui::font::TEXT.family {
-        iced::font::Family::Name(name) => name,
-        _ => return,
-    };
-    fonts.set_monospace_family(fixed.unwrap_or(own));
+    if let iced::font::Family::Name(own) = ui::font::TEXT.family {
+        fonts.set_monospace_family(own);
+    }
 }
 
-fn opened() -> impl iced::futures::Stream<Item = Message> {
-    let receiver = OPENED.lock().ok().and_then(|mut opened| opened.take());
-    iced::futures::StreamExt::flatten(iced::futures::stream::iter(receiver))
+fn copies() -> PathBuf {
+    std::env::temp_dir().join("opened")
+}
+
+/// Android has the HEIC and AVIF decoders that prev does not carry.
+fn copied(file: &File) -> std::io::Result<PathBuf> {
+    let decoded = file
+        .media_type
+        .as_deref()
+        .is_some_and(|kind| kind.starts_with("image/hei") || kind == "image/avif");
+    if decoded {
+        file.save_png(&copies())
+    } else {
+        file.copy_to(&copies())
+    }
+}
+
+async fn apart<T: Send + 'static>(
+    work: impl FnOnce() -> std::io::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let (sender, receiver) = oneshot::channel();
+    std::thread::spawn(move || sender.send(work()));
+    match receiver.await {
+        Ok(done) => done.map_err(|error| error.to_string()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn files() -> Dialog {
+    let extensions: Vec<_> = filetype::EXTENSIONS
+        .iter()
+        .chain(filetype::MARKDOWN_EXTENSIONS)
+        .chain(filetype::TEXT_EXTENSIONS)
+        .copied()
+        .collect();
+    Dialog::new("Open a file").kind("prev", &extensions, &MEDIA_TYPES)
+}
+
+/// Opens a web page, writes a mail or calls.
+fn link(address: String) -> Task<Message> {
+    let known = address
+        .split_once(':')
+        .is_some_and(|(scheme, _)| LINKS.iter().any(|known| scheme.eq_ignore_ascii_case(known)));
+    if known {
+        Task::perform(desktop::open_uri(address), Message::Followed)
+    } else {
+        Task::none()
+    }
 }
 
 fn render_pool() -> Arc<RenderPool> {
@@ -214,7 +250,6 @@ impl Mobile {
             shown: Shown::Start(None),
             name: String::new(),
             turn: 0,
-            window: None,
             width: 390.0,
             scale: 1.0,
             insets: Padding::ZERO,
@@ -222,12 +257,13 @@ impl Mobile {
             colors: PageColors::Original,
             searching: false,
             pinching: false,
-            place: None,
             pages: Id::unique(),
             search: Id::unique(),
         };
         let dark = iced::system::theme().map(|mode| Message::Dark(mode == iced::theme::Mode::Dark));
-        (mobile, dark)
+        let given = std::env::args_os().nth(1);
+        let given = given.map_or_else(Task::none, |path| Task::done(Message::Open(path.into())));
+        (mobile, Task::batch([dark, given]))
     }
 
     fn theme(&self) -> Theme {
@@ -239,7 +275,7 @@ impl Mobile {
             window::events().map(|(id, event)| Message::Window(id, event)),
             iced::system::theme_changes()
                 .map(|mode| Message::Dark(mode == iced::theme::Mode::Dark)),
-            Subscription::run(opened),
+            mobile::events().map(Message::System),
             iced::event::listen_with(|event, _, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
                     key: Key::Named(Named::BrowserBack),
@@ -251,37 +287,53 @@ impl Mobile {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.act(message);
+        mobile::dress(Screen {
+            dark: self.dark,
+            ..Screen::default()
+        });
+        task
+    }
+
+    fn act(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Window(id, event) => {
-                self.window = Some(id);
-                match event {
-                    window::Event::Opened { size, .. } | window::Event::Resized(size) => {
-                        self.width = size.width;
-                        // The safe area is known once the system has laid the window out.
-                        Task::batch([
-                            window::scale_factor(id).map(Message::Scale),
-                            window::run(id, |_| platform::insets()).map(Message::Insets),
-                        ])
-                    }
-                    window::Event::Rescaled(scale) => self.scaled(scale),
-                    _ => Task::none(),
+            Message::Window(id, event) => match event {
+                window::Event::Opened { size, .. } | window::Event::Resized(size) => {
+                    self.width = size.width;
+                    window::scale_factor(id).map(Message::Scale)
                 }
-            }
+                window::Event::Rescaled(scale) => self.scaled(scale),
+                _ => Task::none(),
+            },
             Message::Scale(scale) => self.scaled(scale),
-            Message::Insets(insets) => {
+            Message::System(mobile::Event::Insets(insets)) => {
                 self.insets = insets;
                 Task::none()
             }
+            Message::System(mobile::Event::Opened(files)) => files
+                .into_iter()
+                .find(|file| !file.is_link())
+                .map_or_else(Task::none, |file| self.take(file)),
+            Message::System(_) => Task::none(),
             Message::Dark(dark) => {
                 self.dark = dark;
                 Task::none()
             }
-            Message::Pick => {
-                platform::pick();
+            Message::Pick => Task::perform(files().one(), Message::Picked),
+            Message::PickPhoto => {
+                let photo = Dialog::new("Open a photo").photos(Photos::Pictures);
+                Task::perform(photo.one(), Message::Picked)
+            }
+            Message::Picked(Ok(Some(file))) => self.take(file),
+            Message::Picked(Ok(None)) | Message::Followed(Ok(())) => Task::none(),
+            Message::Copied(turn, _) if turn != self.turn => Task::none(),
+            Message::Copied(_, Ok(path)) => self.open(path),
+            Message::Picked(Err(error)) | Message::Copied(_, Err(error)) => {
+                self.shown = Shown::Start(Some(error));
                 Task::none()
             }
-            Message::PickPhoto => {
-                platform::pick_photo();
+            Message::Followed(Err(error)) => {
+                eprintln!("prev: {error}");
                 Task::none()
             }
             Message::Sample => match sample() {
@@ -349,17 +401,7 @@ impl Mobile {
                     _ => viewer.update(PdfMessage::ViewChanged(view)),
                 })
             }
-            Message::Viewer(message) => {
-                let back = match message {
-                    PdfMessage::ViewChanged(_) => self.place.take(),
-                    _ => None,
-                };
-                let task = self.view_pages(|viewer| viewer.update(message));
-                match back {
-                    Some(place) => task.chain(operation::scroll_to(self.pages.clone(), place)),
-                    None => task,
-                }
-            }
+            Message::Viewer(message) => self.view_pages(|viewer| viewer.update(message)),
             Message::Image(_, image_window::Message::Canvas(CanvasEvent::ViewChanged { .. }))
                 if self.pinching =>
             {
@@ -370,9 +412,10 @@ impl Mobile {
             }
             Message::Text(turn, markdown::Message::LinkClicked(address)) => {
                 if turn == self.turn {
-                    follow(&address);
+                    link(markdown::web_address(&address).unwrap_or(address))
+                } else {
+                    Task::none()
                 }
-                Task::none()
             }
             Message::Text(turn, message) => {
                 self.view_text(|window| window.update(message), Some(turn))
@@ -410,9 +453,6 @@ impl Mobile {
                 _ => Task::none(),
             },
             Message::Copy => self.view_pages(|viewer| {
-                if let Some(text) = viewer.selected_text() {
-                    platform::copy(&text);
-                }
                 let copied = viewer.copy_selection();
                 viewer.selection = None;
                 copied
@@ -439,11 +479,9 @@ impl Mobile {
                     })
                 }
             }
-            #[cfg(target_os = "android")]
-            Message::Reopen => self.reopen(),
-            Message::Back if self.searching => self.update(Message::Search(false)),
+            Message::Back if self.searching => self.act(Message::Search(false)),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
-                platform::leave();
+                mobile::move_to_background();
                 Task::none()
             }
             Message::Back | Message::Close => {
@@ -455,20 +493,16 @@ impl Mobile {
         }
     }
 
-    /// Makes the window again, where Android has taken what it drew in.
-    #[cfg(target_os = "android")]
-    fn reopen(&mut self) -> Task<Message> {
-        let Some(id) = self.window else {
-            return Task::none();
-        };
-        if let Shown::Document(viewer) = &self.shown {
-            self.place.get_or_insert(AbsoluteOffset {
-                x: Some(viewer.view.x),
-                y: Some(viewer.view.y),
-            });
+    /// Android has only an address for a file, not a path.
+    fn take(&mut self, file: File) -> Task<Message> {
+        if file.path.is_absolute() {
+            return self.open(file.path);
         }
-        let (_, open) = window::open(window::Settings::default());
-        window::close(id).chain(open.discard())
+        self.turn += 1;
+        let turn = self.turn;
+        Task::perform(apart(move || copied(&file)), move |copy| {
+            Message::Copied(turn, copy)
+        })
     }
 
     fn gestured(&mut self, gesture: Gesture) -> Task<Message> {
@@ -503,7 +537,6 @@ impl Mobile {
         self.turn += 1;
         self.searching = false;
         self.pinching = false;
-        self.place = None;
         self.name = path
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
@@ -610,7 +643,7 @@ impl Mobile {
                         y: Some(y),
                     },
                 )),
-                Request::OpenUri(uri) => platform::open_url(&uri),
+                Request::OpenUri(uri) => tasks.push(link(uri)),
                 _ => {}
             }
         }
@@ -909,8 +942,9 @@ impl Mobile {
         let count =
             container(ui::styled(found, Type::LabelMedium).style(style::on_surface_variant))
                 .padding([0, 8]);
+        let field = component::search_bar(input, vec![count.into()], Fill);
         row![
-            component::search_bar(input, vec![count.into()], Fill),
+            Field::new(field).enter(Enter::Search),
             tool(Icon::ExpandLess, find(Find::Previous)),
             tool(Icon::ExpandMore, find(Find::Next)),
             tool(Icon::Close, Message::Search(false)),
@@ -926,19 +960,10 @@ enum Find {
     Previous,
 }
 
-/// Opens a web page or writes a mail; a file beside the document is not there to open.
-fn follow(address: &str) {
-    if let Some(web) = markdown::web_address(address) {
-        platform::open_url(&web);
-    } else if address.contains("://") || address.starts_with("mailto:") {
-        platform::open_url(address);
-    }
-}
-
 fn moved(window: &mut ImageWindow, gesture: Gesture) -> Task<image_window::Message> {
     match gesture {
         Gesture::Scroll(by) => window.scroll_by(by.x, by.y),
-        Gesture::Pinch { factor, around } => window.zoom_by(factor, (around.x, around.y)),
+        Gesture::Pinch { factor, around, .. } => window.zoom_by(factor, (around.x, around.y)),
         Gesture::DoubleTap(at) if window.is_fitted() => window.zoom_by(CLOSER, (at.x, at.y)),
         Gesture::DoubleTap(_) => window.fit_whole(),
         _ => Task::none(),
@@ -958,7 +983,7 @@ fn gestured(viewer: &mut PdfViewer, gesture: Gesture) -> Task<PdfMessage> {
         |viewer: &PdfViewer, at: iced::Point| (viewer.view.x + at.x, viewer.view.y + at.y);
     match gesture {
         Gesture::Scroll(by) => viewer.update(PdfMessage::ScrollBy { dx: by.x, dy: by.y }),
-        Gesture::Pinch { factor, around } => viewer.update(PdfMessage::Zoom(Zoom::By {
+        Gesture::Pinch { factor, around, .. } => viewer.update(PdfMessage::Zoom(Zoom::By {
             factor,
             anchor: (around.x, around.y),
         })),

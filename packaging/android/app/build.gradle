@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+ext.cargoManifest = file('../../../Cargo.toml')
+def metadata = providers.exec {
+    commandLine 'cargo', 'metadata', '--format-version', '1', '--locked', '--manifest-path', cargoManifest.toString()
+}.standardOutput.asText.get()
+def packages = new groovy.json.JsonSlurper().parseText(metadata).packages
+def kit = packages.find { it.name == 'scramble-ui' }
+apply from: new File(new File(kit.manifest_path).parentFile, 'android/app.gradle')
+
+android {
+    namespace 'run.prev'
+
+    defaultConfig {
+        // A name of its own, so it sits beside the prev that Google Play will have.
+        applicationId 'run.prev.trial'
+        versionCode((System.getenv('PREV_BUILD_NUMBER') ?: '1') as int)
+        versionName packages.find { it.name == 'prev-mobile' }.version
+    }
+}

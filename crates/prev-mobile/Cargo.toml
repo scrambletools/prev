@@ -17,17 +17,7 @@ i18n-embed-fl = "0.10"
 prev.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true
-
-[target.'cfg(target_os = "ios")'.dependencies]
-block2 = "0.6"
-objc2 = "0.6"
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSItemProvider", "NSNotification", "NSObjCRuntime", "NSOperation", "NSProgress", "NSString", "NSURL", "block2"] }
-objc2-photos-ui = { version = "0.3", default-features = false, features = ["std", "PHPicker"] }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIDocumentPickerViewController", "UIGeometry", "UIResponder", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
-objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }
+scramble-ui.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.22"
 log = "0.4"
-winit = { version = "0.30", default-features = false, features = ["android-native-activity"] }
