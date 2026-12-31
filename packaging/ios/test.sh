@@ -13,7 +13,8 @@ files=/tmp/prev-trial
 documents=$(cd ../../app-store/documents && pwd)
 mkdir -p "$files"
 cp "$documents/Planting plan.md" "$documents/Evening sail.jpg" "$files/"
-cp "$documents/Planting plan.md" "$files/Notes.txt"
+{ printf 'English, 日本語, العربية, Ελληνικά, 😀\n\n'; cat "$documents/Planting plan.md"; } >"$files/Notes.txt"
+printf '# Code\n\nSome `inline code`, and a block:\n\n```rust\nfn main() {\n    println!("Hello");\n}\n```\n\n日本語, العربية, Ελληνικά, 😀\n' >"$files/Code.md"
 sips -s format heic "$files/Evening sail.jpg" --out "$files/Evening sail.heic" >/dev/null
 xcodegen generate
 
@@ -34,7 +35,8 @@ for kind in "iPhone 17" "iPad Pro*"; do
     xcrun simctl spawn "$id" log stream --style compact --predicate 'process == "prev"' >"$results/$name.log" &
     log=$!
     xcodebuild test -project PrevTrial.xcodeproj -scheme TrialTests -destination "id=$id" \
-        -resultBundlePath "$results/$name.xcresult" | tail -60 || failed=1
+        -resultBundlePath "$results/$name.xcresult" >"$results/$name-test.log" || failed=1
+    grep -E "Test Case|error:|Executed" "$results/$name-test.log" || true
     kill "$log" || true
     xcrun xcresulttool export attachments --path "$results/$name.xcresult" --output-path "$results/$name" || true
     cp ~/Library/Logs/DiagnosticReports/prev-*.ips "$results/" 2>/dev/null || true

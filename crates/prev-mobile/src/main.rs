@@ -42,6 +42,7 @@ const BAR: f32 = 56.0;
 const NARROW: f32 = 600.0;
 const CLOSER: f32 = 2.5;
 const TEXT_STEP: f32 = 1.15;
+const FIXED_WIDTH: [&str; 3] = ["Menlo", "Courier New", "Courier"];
 
 static OPENED: Mutex<Option<UnboundedReceiver<PathBuf>>> = Mutex::new(None);
 
@@ -121,6 +122,7 @@ fn main() -> iced::Result {
     platform::start(move |path| {
         let _ = sender.unbounded_send(path);
     });
+    read_system_fonts();
     iced::application(Mobile::new, Mobile::update, Mobile::view)
         .settings(iced::Settings {
             fonts: ui::font::files()
@@ -136,6 +138,33 @@ fn main() -> iced::Result {
         .theme(Mobile::theme)
         .subscription(Mobile::subscription)
         .run()
+}
+
+/// Fonts for code and for the scripts prev's own font lacks, where the text library doesn't know the system's places.
+fn read_system_fonts() {
+    let folders = platform::font_folders();
+    if folders.is_empty() {
+        return;
+    }
+    let Ok(mut fonts) = iced::advanced::graphics::text::font_system().write() else {
+        return;
+    };
+    let fonts = fonts.raw().db_mut();
+    for folder in folders {
+        fonts.load_fonts_dir(folder);
+    }
+    let there = |name: &str| {
+        fonts
+            .faces()
+            .any(|face| face.families.iter().any(|(family, _)| family == name))
+    };
+    // Without a fixed width font, text in one would not show at all.
+    let fixed = FIXED_WIDTH.into_iter().find(|name| there(name));
+    let own = match ui::font::TEXT.family {
+        iced::font::Family::Name(name) => name,
+        _ => return,
+    };
+    fonts.set_monospace_family(fixed.unwrap_or(own));
 }
 
 fn opened() -> impl iced::futures::Stream<Item = PathBuf> {

@@ -225,6 +225,11 @@ pub fn open_url(url: &str) {
     }
 }
 
+pub fn font_folders() -> Vec<PathBuf> {
+    let system = std::env::var_os("SIMULATOR_ROOT").unwrap_or_else(|| "/".into());
+    vec![Path::new(&system).join("System/Library/Fonts")]
+}
+
 /// The room the notch, the home indicator and rounded corners take.
 pub fn insets() -> Padding {
     let Some(window) = MainThreadMarker::new().and_then(window) else {

@@ -88,7 +88,8 @@ final class TrialTests: XCTestCase {
         at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 118)).tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 60))
-        sleep(3)
+        // The system may show a banner over the picker at first.
+        sleep(15)
         shot("11-photos")
         photo.tap()
         sleep(6)
@@ -131,5 +132,7 @@ final class TrialTests: XCTestCase {
         shot("20-markdown-found")
         open("Notes.txt")
         shot("21-text")
+        open("Code.md")
+        shot("22-code")
     }
 }

@@ -12,6 +12,10 @@ pub fn pick_photo() {}
 
 pub fn open_url(_url: &str) {}
 
+pub fn font_folders() -> Vec<PathBuf> {
+    Vec::new()
+}
+
 pub fn insets() -> Padding {
     Padding::ZERO
 }
