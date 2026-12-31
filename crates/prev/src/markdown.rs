@@ -50,6 +50,10 @@ const PICTURE_SIDE: f32 = 16383.0;
 /// The id of the document's pictures, by which a printout finds them,
 /// so as not to cut one across two pages.
 const PICTURE: Id = Id::new("markdown-picture");
+/// The most bytes of a text file drawn as one paragraph.
+const RUN: usize = 2048;
+/// The largest file only to read, as all of it is laid out at once.
+const LARGEST_READ: u64 = 2 * 1024 * 1024;
 /// The editor's text size against the document's.
 const EDITOR_SCALE: f32 = 0.875;
 
@@ -364,6 +368,8 @@ pub struct MarkdownWindow {
     source: Option<source::Source>,
     /// The source shows; a text file's always does.
     source_shown: bool,
+    /// The file is only read: text is drawn rather than edited.
+    reading: bool,
     editing: Editing,
     editor_id: Id,
     /// A timer is running for the next save or redraw.
@@ -573,7 +579,7 @@ fn picture_address(document: &Path, picked: &Path) -> String {
 }
 
 /// The web address a link with no scheme means when it starts with a host name, as in `example.com/page`.
-fn web_address(reference: &str) -> Option<String> {
+pub fn web_address(reference: &str) -> Option<String> {
     if reference.contains("://") || reference.starts_with(['/', '.', '#', '~']) {
         return None;
     }
@@ -701,6 +707,15 @@ impl MarkdownWindow {
     }
 
     pub fn open(path: PathBuf, kind: Kind, editing: Editing) -> (Self, Task<Message>) {
+        Self::start(path, kind, editing, false)
+    }
+
+    /// As `open`, but the file is only read. `reading_view` shows it.
+    pub fn open_to_read(path: PathBuf, kind: Kind, editing: Editing) -> (Self, Task<Message>) {
+        Self::start(path, kind, editing, true)
+    }
+
+    fn start(path: PathBuf, kind: Kind, editing: Editing, reading: bool) -> (Self, Task<Message>) {
         let watching = Arc::new(AtomicBool::new(true));
         let source_share = if editing.share.is_finite() {
             editing.share.clamp(0.0, 1.0)
@@ -712,7 +727,8 @@ impl MarkdownWindow {
             kind,
             text: String::new(),
             source: None,
-            source_shown: kind == Kind::Text,
+            source_shown: kind == Kind::Text && !reading,
+            reading,
             editing,
             editor_id: Id::unique(),
             ticking: false,
@@ -762,8 +778,31 @@ impl MarkdownWindow {
         (window, Task::batch([load, changes]))
     }
 
+    /// The search, the match it is at, and how many the document had when last drawn.
+    pub fn search(&self) -> (&str, Option<usize>, usize) {
+        (&self.query, self.current, self.found.get())
+    }
+
+    /// Shows the text a size larger or smaller, the same part of it in view.
+    pub fn zoom_reading(&mut self, closer: bool) -> Task<Message> {
+        let zoom = self.update(if closer {
+            Message::ZoomIn
+        } else {
+            Message::ZoomOut
+        });
+        let place = scrollable::RelativeOffset {
+            x: 0.0,
+            y: self.scrolled,
+        };
+        Task::batch([zoom, operation::snap_to(self.scroll_id.clone(), place)])
+    }
+
     fn load(&self) -> Task<Message> {
-        let largest = (self.kind == Kind::Text).then_some(source::LARGEST);
+        let largest = if self.reading {
+            Some(LARGEST_READ)
+        } else {
+            (self.kind == Kind::Text).then_some(source::LARGEST)
+        };
         Task::perform(read(self.path.clone(), largest), |result| {
             Message::Loaded(result.unwrap_or_else(|_| Err(crate::fl!("markdown-reading-stopped"))))
         })
@@ -1245,7 +1284,7 @@ impl MarkdownWindow {
                 // The next save keeps the file as changed elsewhere.
                 source.kept = false;
             }
-            None if self.kind == Kind::Text => {
+            None if self.kind == Kind::Text && !self.reading => {
                 self.source = Some(source::Source::new(&text, self.editing.vim));
                 focus = operation::focus(self.editor_id.clone());
             }
@@ -3454,11 +3493,45 @@ impl MarkdownWindow {
             pictures,
             picture: if editable { self.picture_bar() } else { None },
         };
+        if self.kind == Kind::Text {
+            return viewer.plain(&self.text, self.editing.font, SIZES[self.size]);
+        }
         markdown::view_with(
             &self.items,
             settings(theme, SIZES[self.size], &self.editing),
             &viewer,
         )
+    }
+
+    /// The document alone, only to read, with `room` around it.
+    pub fn reading_view(&self, theme: &Theme, room: Padding) -> Element<'_, Message> {
+        if let Some(error) = &self.error {
+            return component::empty_state(
+                Icon::Error,
+                crate::fl!("markdown-read-failed"),
+                error.as_str(),
+            );
+        }
+        let page = container(self.rendered(theme, &self.query, &self.found, false))
+            .width(Fill)
+            .max_width(MAX_WIDTH * self.zoom());
+        self.scrolling(container(page).center_x(Fill).padding(room))
+    }
+
+    fn scrolling<'a>(&self, page: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+        container(
+            component::scroll(page)
+                .id(self.scroll_id.clone())
+                .on_scroll(|viewport| {
+                    let part = viewport.relative_offset().y;
+                    // Nothing to scroll divides by nothing.
+                    Message::Scrolled(if part.is_finite() { part } else { 0.0 })
+                })
+                .width(Fill)
+                .height(Fill),
+        )
+        .style(style::surface)
+        .into()
     }
 
     fn document(&self, theme: &Theme) -> Element<'_, Message> {
@@ -3491,19 +3564,7 @@ impl MarkdownWindow {
         if self.inline.is_some() {
             page = page.on_press(Message::PressOutside);
         }
-        container(
-            component::scroll(page)
-                .id(self.scroll_id.clone())
-                .on_scroll(|viewport| {
-                    let part = viewport.relative_offset().y;
-                    // Nothing to scroll divides by nothing.
-                    Message::Scrolled(if part.is_finite() { part } else { 0.0 })
-                })
-                .width(Fill)
-                .height(Fill),
-        )
-        .style(style::surface)
-        .into()
+        self.scrolling(page)
     }
 
     /// The editor with its status line under it, beside the document for Markdown.
@@ -4231,7 +4292,52 @@ struct Viewer<'a> {
     picture: Option<PictureBar>,
 }
 
+/// `text` in runs of whole lines, short enough that only those in view are drawn; a line that is too long is cut.
+fn runs(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        if text.is_empty() {
+            return None;
+        }
+        let most = text.floor_char_boundary(RUN);
+        let (run, rest) = match text[..most].rfind('\n') {
+            _ if most == text.len() => (text.strip_suffix('\n').unwrap_or(text), ""),
+            Some(end) => (&text[..end], &text[end + 1..]),
+            None => text.split_at(most),
+        };
+        text = rest;
+        Some(run.strip_suffix('\r').unwrap_or(run))
+    })
+}
+
 impl<'a> Viewer<'a> {
+    /// A text file as it is written.
+    fn plain(&self, written: &'a str, font: iced::Font, size: f32) -> Element<'a, Message> {
+        let size = size * EDITOR_SCALE;
+        column(runs(written).map(|run| {
+            if self.finder.idle() {
+                return text(run)
+                    .font(font)
+                    .size(size)
+                    .width(Fill)
+                    .wrapping(text::Wrapping::WordOrGlyph)
+                    .into();
+            }
+            let (spans, current) = self.finder.mark(&[text::Span::new(run.to_owned())]);
+            let run = rich_text(spans)
+                .font(font)
+                .size(size)
+                .width(Fill)
+                .wrapping(text::Wrapping::WordOrGlyph)
+                .on_link_click(Message::LinkClicked);
+            if current {
+                find::current(run)
+            } else {
+                run.into()
+            }
+        }))
+        .into()
+    }
+
     /// A list item, with its marker on the side its text starts from.
     fn list_item(
         &self,
@@ -4885,6 +4991,17 @@ impl<'a> Viewer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_file_is_drawn_whole_in_short_runs() {
+        let written = "One line of the file.\n\n".repeat(500) + "The end";
+        let drawn: Vec<&str> = runs(&written).collect();
+        assert!(drawn.len() > 1 && drawn.iter().all(|run| run.len() <= RUN));
+        assert_eq!(drawn.join("\n"), written);
+        let long = "é".repeat(RUN);
+        assert_eq!(runs(&long).collect::<String>(), long);
+        assert_eq!(runs("").count(), 0);
+    }
 
     #[test]
     fn local_targets_resolve_against_the_document() {

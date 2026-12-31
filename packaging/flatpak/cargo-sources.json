@@ -4891,6 +4891,19 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/objc2-photos-ui/objc2-photos-ui-0.3.2.crate",
+        "sha256": "fdddde9dfb986546746e3115021a85c4a83e1c5e9037b3c865a688fe9bf94ebb",
+        "dest": "cargo/vendor/objc2-photos-ui-0.3.2"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"fdddde9dfb986546746e3115021a85c4a83e1c5e9037b3c865a688fe9bf94ebb\", \"files\": {}}",
+        "dest": "cargo/vendor/objc2-photos-ui-0.3.2",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/objc2-quartz-core/objc2-quartz-core-0.2.2.crate",
         "sha256": "e42bee7bff906b14b167da2bac5efe6b6a07e6f7c0a21a7308d40c960242dc7a",
         "dest": "cargo/vendor/objc2-quartz-core-0.2.2"

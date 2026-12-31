@@ -37,7 +37,7 @@ final class TrialTests: XCTestCase {
     }
 
     func openSample() {
-        at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 148)).tap()
+        at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 182)).tap()
         sleep(4)
     }
 
@@ -78,9 +78,58 @@ final class TrialTests: XCTestCase {
     }
 
     func testPicking() {
-        at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 84)).tap()
+        at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 54)).tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 60))
         sleep(5)
         shot("10-picker")
+    }
+
+    func testPickingPhoto() {
+        at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 118)).tap()
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 60))
+        sleep(3)
+        shot("11-photos")
+        photo.tap()
+        sleep(6)
+        shot("12-photo")
+    }
+
+    func open(_ file: String) {
+        app.terminate()
+        app.launchArguments = ["/tmp/prev-trial/" + file]
+        app.launch()
+        sleep(5)
+    }
+
+    func testImages() {
+        open("Evening sail.jpg")
+        shot("13-image")
+        app.pinch(withScale: 3, velocity: 3)
+        sleep(2)
+        shot("14-image-pinched")
+        app.swipeLeft()
+        sleep(2)
+        shot("15-image-moved")
+        open("Evening sail.heic")
+        shot("16-heic")
+    }
+
+    func testText() {
+        open("Planting plan.md")
+        shot("17-markdown")
+        app.swipeUp()
+        sleep(3)
+        shot("18-markdown-scrolled")
+        app.pinch(withScale: 2, velocity: 2)
+        sleep(2)
+        shot("19-markdown-larger")
+        bar(fromRight: 78).tap()
+        sleep(3)
+        app.typeText("the")
+        sleep(3)
+        shot("20-markdown-found")
+        open("Notes.txt")
+        shot("21-text")
     }
 }

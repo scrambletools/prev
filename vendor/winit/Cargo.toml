@@ -429,6 +429,7 @@ features = [
     "NSOperation",
     "NSString",
     "NSProcessInfo",
+    "NSRunLoop",
     "NSThread",
     "NSSet",
 ]

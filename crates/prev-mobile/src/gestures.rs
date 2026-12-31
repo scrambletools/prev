@@ -23,11 +23,16 @@ const MOUSE: Finger = Finger(u64::MAX);
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Gesture {
     Scroll(Vector),
-    Pinch { factor: f32, around: Point },
+    Pinch {
+        factor: f32,
+        around: Point,
+    },
     Tap(Point),
     DoubleTap(Point),
     HoldStart(Point),
     HoldMove(Point),
+    /// Fingers that pinched left.
+    Pinched,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -48,6 +53,8 @@ struct State {
     trail: Vec<(Point, Instant)>,
     fling: Option<(Vector, Instant)>,
     last_tap: Option<(Point, Instant)>,
+    /// The way the scroll under way set out: across rather than down.
+    across: bool,
 }
 
 impl State {
@@ -83,6 +90,7 @@ impl State {
                     return Vec::new();
                 }
                 self.doing = Doing::Scrolling;
+                self.across = (at.x - start.x).abs() > (at.y - start.y).abs();
                 self.fingers[index].1 = at;
                 self.trail.push((at, now));
                 Vec::new()
@@ -122,11 +130,13 @@ impl State {
             return None;
         }
         if let Some((_, left)) = self.fingers.first() {
-            if self.fingers.len() == 1 {
-                self.doing = Doing::Scrolling;
-                self.trail = vec![(*left, now)];
+            if self.fingers.len() > 1 {
+                return None;
             }
-            return None;
+            self.doing = Doing::Scrolling;
+            self.start = Some((*left, now));
+            self.trail = vec![(*left, now)];
+            return Some(Gesture::Pinched);
         }
         match std::mem::take(&mut self.doing) {
             Doing::Undecided => {
@@ -148,10 +158,16 @@ impl State {
         }
     }
 
-    fn lost(&mut self) {
+    fn lost(&mut self) -> Option<Gesture> {
         self.fingers.clear();
         self.trail.clear();
-        self.doing = Doing::Nothing;
+        let doing = std::mem::take(&mut self.doing);
+        (doing == Doing::Pinching).then_some(Gesture::Pinched)
+    }
+
+    /// Where the gesture under way began.
+    fn touched(&self) -> Point {
+        self.start.map_or(Point::ORIGIN, |(at, _)| at)
     }
 
     /// The middle of the first two fingers and how far apart they are.
@@ -203,8 +219,17 @@ impl State {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Through {
+    /// One finger's scrolling, any way it goes.
+    Scrolling,
+    /// All scrolling, across or down, for what scrolls inside, and taps as clicks.
+    Everything,
+}
+
 pub struct Gestures<'a, Message> {
     content: Element<'a, Message>,
+    through: Option<Through>,
     on_gesture: Box<dyn Fn(Gesture) -> Message + 'a>,
 }
 
@@ -215,9 +240,46 @@ impl<'a, Message> Gestures<'a, Message> {
     ) -> Self {
         Self {
             content: content.into(),
+            through: None,
             on_gesture: Box::new(on_gesture),
         }
     }
+
+    /// The content also gets what a mouse can do. It scrolls at once, where a message would take a frame or more.
+    pub fn through(mut self, what: Through) -> Self {
+        self.through = Some(what);
+        self
+    }
+}
+
+/// What a mouse at the point would have done, where one can do the same.
+fn mouse_events(
+    gesture: Gesture,
+    through: Through,
+    touched: Point,
+    across: bool,
+) -> Option<(Point, Vec<Event>)> {
+    let button = mouse::Button::Left;
+    let (at, events) = match gesture {
+        Gesture::Tap(at) | Gesture::DoubleTap(at) if through == Through::Everything => (
+            at,
+            vec![
+                mouse::Event::ButtonPressed(button),
+                mouse::Event::ButtonReleased(button),
+            ],
+        ),
+        Gesture::Scroll(by) => {
+            let (x, y) = match through {
+                Through::Scrolling => (-by.x, -by.y),
+                Through::Everything if across => (-by.x, 0.0),
+                Through::Everything => (0.0, -by.y),
+            };
+            let delta = mouse::ScrollDelta::Pixels { x, y };
+            (touched, vec![mouse::Event::WheelScrolled { delta }])
+        }
+        _ => return None,
+    };
+    Some((at, events.into_iter().map(Event::Mouse).collect()))
 }
 
 /// A finger, or the mouse's button as one.
@@ -309,6 +371,30 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Gestures<'_, Message> {
         let bounds = layout.bounds();
         let inside = |point: Point| Point::new(point.x - bounds.x, point.y - bounds.y);
         let now = Instant::now();
+        let content = self.content.as_widget_mut();
+        let inner = &mut tree.children[0];
+        let through = self.through;
+        let mut act = |gesture, state: &State, shell: &mut Shell<'_, Message>| {
+            let through = through
+                .filter(|what| *what == Through::Everything || state.doing != Doing::Pinching);
+            let Some((at, events)) =
+                through.and_then(|what| mouse_events(gesture, what, state.touched(), state.across))
+            else {
+                shell.publish((self.on_gesture)(gesture));
+                return;
+            };
+            let cursor = mouse::Cursor::Available(Point::new(at.x + bounds.x, at.y + bounds.y));
+            for event in &events {
+                // Each event is on its own: one taken must not hide the next.
+                let mut messages = Vec::new();
+                let mut own = Shell::new(&mut messages);
+                content.update(
+                    inner, event, layout, cursor, renderer, clipboard, &mut own, viewport,
+                );
+                shell.merge(own, |message| message);
+            }
+            shell.request_redraw();
+        };
         if let Some(touch) = finger(event, cursor) {
             let gestures = match touch {
                 touch::Event::FingerPressed { id, position } => {
@@ -325,13 +411,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Gestures<'_, Message> {
                     .lifted(id, inside(position), now)
                     .into_iter()
                     .collect(),
-                touch::Event::FingerLost { .. } => {
-                    state.lost();
-                    Vec::new()
-                }
+                touch::Event::FingerLost { .. } => state.lost().into_iter().collect(),
             };
             for gesture in gestures {
-                shell.publish((self.on_gesture)(gesture));
+                act(gesture, state, shell);
             }
             if let Some(due) = state.hold_due() {
                 shell.request_redraw_at(window::RedrawRequest::At(due));
@@ -343,7 +426,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Gestures<'_, Message> {
         }
         if let Event::Window(window::Event::RedrawRequested(_)) = event {
             if let Some(gesture) = state.frame(now) {
-                shell.publish((self.on_gesture)(gesture));
+                act(gesture, state, shell);
             }
             if state.fling.is_some() {
                 shell.request_redraw();
@@ -513,5 +596,23 @@ mod tests {
             vec![Gesture::HoldMove(to)]
         );
         assert_eq!(state.lifted(A, to, after(start, 520)), None);
+    }
+
+    #[test]
+    fn what_is_scrolled_through_goes_one_way() {
+        let now = Instant::now();
+        let mut state = State::default();
+        state.pressed(A, Point::new(100.0, 100.0), now);
+        state.moved(A, Point::new(80.0, 104.0), after(now, 10));
+        let moved = state.moved(A, Point::new(60.0, 110.0), after(now, 20));
+        assert!(state.across);
+        let (at, events) =
+            mouse_events(moved[0], Through::Everything, state.touched(), state.across).unwrap();
+        assert_eq!(at, Point::new(100.0, 100.0));
+        let delta = mouse::ScrollDelta::Pixels { x: -20.0, y: 0.0 };
+        assert_eq!(
+            events,
+            [Event::Mouse(mouse::Event::WheelScrolled { delta })]
+        );
     }
 }

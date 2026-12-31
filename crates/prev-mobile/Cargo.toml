@@ -1,6 +1,6 @@
 [package]
 name = "prev-mobile"
-description = "A trial of prev on iPhone and iPad: opens and reads PDFs"
+description = "A trial of prev on iPhone and iPad: opens and reads files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,6 +22,7 @@ prev-store.workspace = true
 block2 = "0.6"
 objc2 = "0.6"
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSNotification", "NSObjCRuntime", "NSOperation", "NSString", "NSURL", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSItemProvider", "NSNotification", "NSObjCRuntime", "NSOperation", "NSProgress", "NSString", "NSURL", "block2"] }
+objc2-photos-ui = { version = "0.3", default-features = false, features = ["std", "PHPicker"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIDocumentPickerViewController", "UIGeometry", "UIResponder", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }

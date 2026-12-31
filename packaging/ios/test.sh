@@ -8,6 +8,13 @@ app=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 mkdir -p "$2"
 results=$(cd "$2" && pwd)
 cd "$(dirname "$0")/tests"
+# A simulated iPhone reads the Mac's own files.
+files=/tmp/prev-trial
+documents=$(cd ../../app-store/documents && pwd)
+mkdir -p "$files"
+cp "$documents/Planting plan.md" "$documents/Evening sail.jpg" "$files/"
+cp "$documents/Planting plan.md" "$files/Notes.txt"
+sips -s format heic "$files/Evening sail.jpg" --out "$files/Evening sail.heic" >/dev/null
 xcodegen generate
 
 device() {

@@ -3,7 +3,7 @@
 #![allow(unsafe_code)]
 
 use std::cell::OnceCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
@@ -11,22 +11,31 @@ use block2::RcBlock;
 use iced::Padding;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, extern_class, msg_send};
 use objc2_foundation::{
-    NSArray, NSDictionary, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol,
-    NSString, NSURL,
+    NSArray, NSDictionary, NSError, NSNotification, NSNotificationCenter, NSObject,
+    NSObjectProtocol, NSString, NSURL,
 };
+use objc2_photos_ui::{PHPickerConfiguration, PHPickerFilter, PHPickerResult};
 use objc2_ui_kit::{
     UIApplication, UIApplicationDelegate, UIApplicationDidFinishLaunchingNotification,
-    UIDocumentPickerDelegate, UIDocumentPickerViewController, UIWindow,
+    UIDocumentPickerDelegate, UIDocumentPickerViewController, UIResponder, UIViewController,
+    UIWindow,
 };
-use objc2_uniform_type_identifiers::UTTypePDF;
+use objc2_uniform_type_identifiers::{UTType, UTTypeImage, UTTypePDF, UTTypeText};
+use prev::filetype;
 
 static OPEN: OnceLock<Box<dyn Fn(PathBuf) + Send + Sync>> = OnceLock::new();
 
 thread_local! {
     static DELEGATE: OnceCell<Retained<Delegate>> = const { OnceCell::new() };
 }
+
+extern_class!(
+    #[unsafe(super(UIViewController, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct PHPickerViewController;
+);
 
 define_class!(
     // SAFETY: NSObject has no rules for its subclasses, and this has no Drop.
@@ -57,6 +66,31 @@ define_class!(
             }
         }
     }
+
+    impl Delegate {
+        #[unsafe(method(picker:didFinishPicking:))]
+        fn picked_photo(&self, picker: &PHPickerViewController, photos: &NSArray<PHPickerResult>) {
+            picker.dismissViewControllerAnimated_completion(true, None);
+            let Some(photo) = photos.firstObject() else {
+                return;
+            };
+            let copied = RcBlock::new(|url: *mut NSURL, _: *mut NSError| {
+                // SAFETY: the file, if there is one, is there until this returns.
+                if let Some(path) = unsafe { url.as_ref() }.and_then(NSURL::path) {
+                    copied(Path::new(&path.to_string()));
+                }
+            });
+            // SAFETY: the block only copies the file, which any thread may.
+            unsafe {
+                photo
+                    .itemProvider()
+                    .loadFileRepresentationForTypeIdentifier_completionHandler(
+                        &NSString::from_str("public.image"),
+                        &copied,
+                    );
+            }
+        }
+    }
 );
 
 impl Delegate {
@@ -78,6 +112,20 @@ fn opened(url: &NSURL) -> bool {
         open(PathBuf::from(path.to_string()));
     }
     true
+}
+
+fn copied(photo: &Path) {
+    let Some(copy) = photo
+        .file_name()
+        .map(|name| std::env::temp_dir().join(name))
+    else {
+        return;
+    };
+    if std::fs::copy(photo, &copy).is_ok()
+        && let Some(open) = OPEN.get()
+    {
+        open(copy);
+    }
 }
 
 /// Has files that other apps hand to prev go to `open`. Call it before the app runs.
@@ -111,23 +159,53 @@ fn window(mtm: MainThreadMarker) -> Option<Retained<UIWindow>> {
         .firstObject()
 }
 
-/// Shows the system's file picker for a PDF, which hands prev a copy.
+fn present(mtm: MainThreadMarker, picker: &UIViewController) {
+    if let Some(root) = window(mtm).and_then(|window| window.rootViewController()) {
+        root.presentViewController_animated_completion(picker, true, None);
+    }
+}
+
+/// Shows the system's file picker for what prev opens, which hands prev a copy.
 pub fn pick() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    let Some(root) = window(mtm).and_then(|window| window.rootViewController()) else {
-        return;
-    };
-    // SAFETY: a constant of the system's.
-    let types = NSArray::from_slice(&[unsafe { UTTypePDF }]);
+    let named = filetype::EXTENSIONS
+        .iter()
+        .chain(filetype::MARKDOWN_EXTENSIONS)
+        .chain(filetype::TEXT_EXTENSIONS)
+        .filter_map(|extension| UTType::typeWithFilenameExtension(&NSString::from_str(extension)));
+    // SAFETY: constants of the system's.
+    let mut types = unsafe { [UTTypePDF, UTTypeImage, UTTypeText] }
+        .map(|kind| kind.retain())
+        .to_vec();
+    types.extend(named);
+    let types = NSArray::from_retained_slice(&types);
     let picker = UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(
         UIDocumentPickerViewController::alloc(mtm),
         &types,
         true,
     );
     picker.setDelegate(Some(ProtocolObject::from_ref(&*Delegate::shared(mtm))));
-    root.presentViewController_animated_completion(&picker, true, None);
+    present(mtm, &picker);
+}
+
+/// Shows the system's photo picker, which gives prev only the photo picked.
+pub fn pick_photo() {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    // SAFETY: plain setters and the initializer the class documents; the delegate lives as long as the app.
+    unsafe {
+        let configuration = PHPickerConfiguration::new();
+        configuration.setFilter(Some(&PHPickerFilter::imagesFilter()));
+        let picker: Retained<PHPickerViewController> = msg_send![
+            PHPickerViewController::alloc(mtm),
+            initWithConfiguration: &*configuration
+        ];
+        let _: () = msg_send![&picker, setDelegate: &*Delegate::shared(mtm)];
+        present(mtm, &picker);
+    }
 }
 
 pub fn open_url(url: &str) {

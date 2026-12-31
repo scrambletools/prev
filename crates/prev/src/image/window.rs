@@ -1471,6 +1471,56 @@ impl ImageWindow {
         )
     }
 
+    /// Scrolls the image by what a finger moved, before the view tells where it is now.
+    pub fn scroll_by(&mut self, dx: f32, dy: f32) -> Task<Message> {
+        let Some(placement) = self.placement() else {
+            return Task::none();
+        };
+        self.settle(&placement, self.view.0 + dx, self.view.1 + dy)
+    }
+
+    /// Zooms by `factor`, the point of the image at `anchor` in the view staying there.
+    pub fn zoom_by(&mut self, factor: f32, anchor: (f32, f32)) -> Task<Message> {
+        let Some(before) = self.placement() else {
+            return Task::none();
+        };
+        let fraction =
+            view::image_fraction(&before, self.view.0 + anchor.0, self.view.1 + anchor.1);
+        let least = view::resolve_zoom(Fit::Fit, self.image_size(), (self.view.2, self.view.3));
+        let zoom = (before.zoom * factor).min(view::MAX_ZOOM);
+        self.fit = if zoom <= least {
+            Fit::Fit
+        } else {
+            Fit::Zoom(zoom)
+        };
+        let Some(after) = self.placement() else {
+            return Task::none();
+        };
+        let (x, y) = view::fraction_to_content(&after, fraction);
+        let scroll = self.settle(&after, x - anchor.0, y - anchor.1);
+        Task::batch([scroll, self.schedule()])
+    }
+
+    /// Whether the whole image shows.
+    pub fn is_fitted(&self) -> bool {
+        self.fit == Fit::Fit
+    }
+
+    pub fn fit_whole(&mut self) -> Task<Message> {
+        self.refit(Fit::Fit, None)
+    }
+
+    fn image_size(&self) -> (f32, f32) {
+        let size = self.items.get(self.current).and_then(|item| item.size);
+        size.map_or((1.0, 1.0), |(width, height)| (width as f32, height as f32))
+    }
+
+    fn settle(&mut self, placement: &Placement, x: f32, y: f32) -> Task<Message> {
+        self.view.0 = x.clamp(0.0, (placement.content.0 - self.view.2).max(0.0));
+        self.view.1 = y.clamp(0.0, (placement.content.1 - self.view.3).max(0.0));
+        self.scroll_to(placement, x, y)
+    }
+
     /// Changes the fit as `zoom_to` does, keeping the point under `anchor`.
     fn refit(&mut self, fit: Fit, anchor: Option<(f32, f32)>) -> Task<Message> {
         let Some(before) = self.placement() else {
@@ -2255,7 +2305,12 @@ impl ImageWindow {
                 side,
             );
         }
-        let canvas: Element<'_, Message> = match &self.items[self.current].state {
+        self.frame_view(self.canvas(), None, space().into(), side)
+    }
+
+    /// The image alone, with nothing around it.
+    pub fn canvas(&self) -> Element<'_, Message> {
+        match &self.items[self.current].state {
             ItemState::Failed(error) => component::empty_state(
                 Icon::BrokenImage,
                 crate::fl!("image-open-failed"),
@@ -2287,8 +2342,7 @@ impl ImageWindow {
                 .into(),
                 None => component::empty_state(Icon::Image, crate::fl!("image-opening"), ""),
             },
-        };
-        self.frame_view(canvas, None, space().into(), side)
+        }
     }
 
     /// The window around `canvas`: bars, sidebar, panel, notices and

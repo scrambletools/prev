@@ -51,6 +51,11 @@ impl<'a> Finder<'a> {
         }
     }
 
+    /// Whether nothing is looked for.
+    pub fn idle(&self) -> bool {
+        self.query.is_empty()
+    }
+
     /// How many matches were drawn.
     #[cfg(test)]
     pub fn count(&self) -> usize {

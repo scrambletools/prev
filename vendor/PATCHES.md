@@ -136,6 +136,12 @@ keeps to itself:
   winit does not have on iOS, and the keyboard's Return as Enter.
 - `src/platform_impl/ios/window.rs`: a window fills the screen whatever
   size it asks for, as iced always asks for one.
+- `src/platform_impl/ios/frame_clock.rs` (new) and `window.rs`: redraws
+  come from a `CADisplayLink`, one for each refresh of the screen, up to
+  120 a second. winit asked UIKit to draw the view, which also made and
+  cleared a picture of the whole screen for each frame, never in step
+  with the screen, so scrolling shook. A frame may also have a third
+  picture to draw in, where iced allows Metal two.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts prev, which puts
   up its menu bar, before winit's launch handler runs.

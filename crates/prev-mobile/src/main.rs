@@ -1,4 +1,4 @@
-//! A trial of prev on iPhone and iPad: prev's own PDF viewer under a small touch interface.
+//! A trial of prev on iPhone and iPad: prev's own viewers under a small touch interface.
 
 mod fingertip;
 mod gestures;
@@ -16,8 +16,12 @@ use iced::futures::channel::mpsc::{self, UnboundedReceiver};
 use iced::widget::scrollable::{AbsoluteOffset, Direction};
 use iced::widget::{Id, column, container, operation, row, scrollable, space, stack, text_input};
 use iced::{Center, Element, Fill, Padding, Subscription, Task, Theme, window};
+use prev::filetype::{self, FileKind};
 use prev::fl;
 use prev::i18n::{Describe, lasting};
+use prev::image::canvas::CanvasEvent;
+use prev::image::window::{self as image_window, ImageWindow, Source};
+use prev::markdown::{self, Editing, MarkdownWindow};
 use prev::pdf::canvas::PageCanvas;
 use prev::pdf::layout::Fit;
 use prev::pdf::viewer::{Granularity, PdfMessage, PdfViewer, Request, TextSelection, Zoom};
@@ -31,12 +35,13 @@ use prev_pdf::pdfium_engine::PdfiumEngine;
 use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten};
 
 use fingertip::Fingertip;
-use gestures::{Gesture, Gestures};
+use gestures::{Gesture, Gestures, Through};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const BAR: f32 = 56.0;
 const NARROW: f32 = 600.0;
 const CLOSER: f32 = 2.5;
+const TEXT_STEP: f32 = 1.15;
 
 static OPENED: Mutex<Option<UnboundedReceiver<PathBuf>>> = Mutex::new(None);
 
@@ -47,6 +52,7 @@ enum Message {
     Insets(Padding),
     Dark(bool),
     Pick,
+    PickPhoto,
     Sample,
     Open(PathBuf),
     Opened(u32, Result<Opened, Error>),
@@ -54,11 +60,21 @@ enum Message {
     Unlock,
     Unlocked(u32, Result<Option<DocumentInfo>, Error>),
     Viewer(PdfMessage),
+    Image(u32, image_window::Message),
+    Text(u32, markdown::Message),
     Gesture(Gesture),
+    Zoom(Step),
     Copy,
     Colors,
     Search(bool),
     Close,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Step {
+    Closer,
+    Away,
+    Whole,
 }
 
 enum Shown {
@@ -70,6 +86,12 @@ enum Shown {
         wrong: bool,
     },
     Document(Box<PdfViewer>),
+    Image(Box<ImageWindow>),
+    Text {
+        window: Box<MarkdownWindow>,
+        /// What a pinch has yet to change the text's size by.
+        pinched: f32,
+    },
 }
 
 struct Mobile {
@@ -84,6 +106,8 @@ struct Mobile {
     dark: bool,
     colors: PageColors,
     searching: bool,
+    /// Until the fingers leave, what is shown is where they put it, not where it was last drawn.
+    pinching: bool,
     pages: Id,
     search: Id,
 }
@@ -146,6 +170,7 @@ impl Mobile {
             dark: false,
             colors: PageColors::Original,
             searching: false,
+            pinching: false,
             pages: Id::unique(),
             search: Id::unique(),
         };
@@ -194,6 +219,10 @@ impl Mobile {
             }
             Message::Pick => {
                 platform::pick();
+                Task::none()
+            }
+            Message::PickPhoto => {
+                platform::pick_photo();
                 Task::none()
             }
             Message::Sample => match sample() {
@@ -255,8 +284,62 @@ impl Mobile {
                 }
                 Task::none()
             }
+            Message::Viewer(PdfMessage::ViewChanged(view)) if self.pinching => {
+                self.view_pages(|viewer| match (viewer.view.width, viewer.view.height) {
+                    size if size == (view.width, view.height) => Task::none(),
+                    _ => viewer.update(PdfMessage::ViewChanged(view)),
+                })
+            }
             Message::Viewer(message) => self.view_pages(|viewer| viewer.update(message)),
-            Message::Gesture(gesture) => self.view_pages(|viewer| gestured(viewer, gesture)),
+            Message::Image(_, image_window::Message::Canvas(CanvasEvent::ViewChanged { .. }))
+                if self.pinching =>
+            {
+                Task::none()
+            }
+            Message::Image(turn, message) => {
+                self.view_image(|window| window.update(message), Some(turn))
+            }
+            Message::Text(turn, markdown::Message::LinkClicked(address)) => {
+                if turn == self.turn {
+                    follow(&address);
+                }
+                Task::none()
+            }
+            Message::Text(turn, message) => {
+                self.view_text(|window| window.update(message), Some(turn))
+            }
+            Message::Gesture(Gesture::Pinched) => {
+                self.pinching = false;
+                Task::none()
+            }
+            Message::Gesture(gesture) => {
+                self.pinching = matches!(gesture, Gesture::Pinch { .. }) || self.pinching;
+                self.gestured(gesture)
+            }
+            Message::Zoom(step) => match &self.shown {
+                Shown::Document(_) => {
+                    let zoom = match step {
+                        Step::Closer => Zoom::In,
+                        Step::Away => Zoom::Out,
+                        Step::Whole => Zoom::FitPage,
+                    };
+                    self.view_pages(|viewer| viewer.update(PdfMessage::Zoom(zoom)))
+                }
+                Shown::Image(_) => {
+                    let message = match step {
+                        Step::Closer => image_window::Message::ZoomIn,
+                        Step::Away => image_window::Message::ZoomOut,
+                        Step::Whole => image_window::Message::FitToWindow,
+                    };
+                    self.view_image(|window| window.update(message), None)
+                }
+                Shown::Text { .. } => match step {
+                    Step::Closer => self.view_text(|window| window.zoom_reading(true), None),
+                    Step::Away => self.view_text(|window| window.zoom_reading(false), None),
+                    Step::Whole => Task::none(),
+                },
+                _ => Task::none(),
+            },
             Message::Copy => self.view_pages(|viewer| {
                 let copied = viewer.copy_selection();
                 viewer.selection = None;
@@ -275,6 +358,9 @@ impl Mobile {
                 self.searching = searching;
                 if searching {
                     operation::focus(self.search.clone())
+                } else if matches!(self.shown, Shown::Text { .. }) {
+                    let none = markdown::Message::SearchChanged(String::new());
+                    self.view_text(|window| window.update(none), None)
                 } else {
                     self.view_pages(|viewer| {
                         viewer.update(PdfMessage::SearchChanged(String::new()))
@@ -290,23 +376,114 @@ impl Mobile {
         }
     }
 
+    fn gestured(&mut self, gesture: Gesture) -> Task<Message> {
+        match &mut self.shown {
+            Shown::Document(_) => self.view_pages(|viewer| gestured(viewer, gesture)),
+            Shown::Image(_) => self.view_image(|window| moved(window, gesture), None),
+            Shown::Text { pinched, .. } => {
+                let Gesture::Pinch { factor, .. } = gesture else {
+                    return Task::none();
+                };
+                *pinched *= factor;
+                let closer = *pinched >= TEXT_STEP;
+                if !closer && *pinched > 1.0 / TEXT_STEP {
+                    return Task::none();
+                }
+                *pinched = 1.0;
+                self.view_text(|window| window.zoom_reading(closer), None)
+            }
+            _ => Task::none(),
+        }
+    }
+
     fn scaled(&mut self, scale: f32) -> Task<Message> {
         self.scale = scale;
+        if matches!(self.shown, Shown::Image(_)) {
+            return self.view_image(|window| window.set_device_scale(scale), None);
+        }
         self.view_pages(|viewer| viewer.update(PdfMessage::DeviceScale(scale)))
     }
 
     fn open(&mut self, path: PathBuf) -> Task<Message> {
         self.turn += 1;
         self.searching = false;
+        self.pinching = false;
         self.name = path
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let engine: Arc<dyn Engine> = Arc::new(PdfiumEngine);
-        let (handle, opened) = DocumentHandle::open(engine, path);
-        self.shown = Shown::Opening(handle);
         let turn = self.turn;
-        Task::perform(opened, move |result| Message::Opened(turn, flatten(result)))
+        let kind = match filetype::detect_path(&path) {
+            Ok(kind) => kind,
+            Err(error) => {
+                self.shown = Shown::Start(Some(error.to_string()));
+                return Task::none();
+            }
+        };
+        let text = |kind| {
+            let (window, task) =
+                MarkdownWindow::open_to_read(path.clone(), kind, Editing::default());
+            let shown = Shown::Text {
+                window: Box::new(window),
+                pinched: 1.0,
+            };
+            (shown, task.map(move |message| Message::Text(turn, message)))
+        };
+        let image = |source| {
+            let (window, task) = ImageWindow::open(vec![(path.clone(), source)]);
+            let shown = Shown::Image(Box::new(window));
+            (
+                shown,
+                task.map(move |message| Message::Image(turn, message)),
+            )
+        };
+        let (shown, task) = match kind {
+            Some(FileKind::Image(format)) => image(Source::Raster(format)),
+            Some(FileKind::Svg) => image(Source::Svg),
+            Some(FileKind::Markdown) => text(markdown::Kind::Markdown),
+            Some(FileKind::Text) => text(markdown::Kind::Text),
+            Some(FileKind::Pdf) => {
+                let engine: Arc<dyn Engine> = Arc::new(PdfiumEngine);
+                let (handle, opened) = DocumentHandle::open(engine, path);
+                let task =
+                    Task::perform(opened, move |result| Message::Opened(turn, flatten(result)));
+                (Shown::Opening(handle), task)
+            }
+            None => {
+                let unknown = "prev can't open this kind of file.";
+                (Shown::Start(Some(unknown.to_owned())), Task::none())
+            }
+        };
+        self.shown = shown;
+        Task::batch([task, self.scaled(self.scale)])
+    }
+
+    fn view_image(
+        &mut self,
+        change: impl FnOnce(&mut ImageWindow) -> Task<image_window::Message>,
+        of: Option<u32>,
+    ) -> Task<Message> {
+        let turn = self.turn;
+        match &mut self.shown {
+            Shown::Image(window) if of.is_none_or(|of| of == turn) => {
+                change(window).map(move |message| Message::Image(turn, message))
+            }
+            _ => Task::none(),
+        }
+    }
+
+    fn view_text(
+        &mut self,
+        change: impl FnOnce(&mut MarkdownWindow) -> Task<markdown::Message>,
+        of: Option<u32>,
+    ) -> Task<Message> {
+        let turn = self.turn;
+        match &mut self.shown {
+            Shown::Text { window, .. } if of.is_none_or(|of| of == turn) => {
+                change(window).map(move |message| Message::Text(turn, message))
+            }
+            _ => Task::none(),
+        }
     }
 
     fn ready(&mut self, info: DocumentInfo) -> Task<Message> {
@@ -354,16 +531,18 @@ impl Mobile {
                 password, wrong, ..
             } => self.locked(password, *wrong),
             Shown::Document(viewer) => self.document(viewer),
+            Shown::Image(window) => self.image(window),
+            Shown::Text { window, .. } => self.text(window),
         };
         container(content).style(style::surface).into()
     }
 
     fn start<'a>(&'a self, error: Option<&'a str>) -> Element<'a, Message> {
         let mut content = column![
-            icon::icon(Icon::PictureAsPdf, 56).style(style::primary_text),
+            icon::icon(Icon::Draft, 56).style(style::primary_text),
             ui::styled("prev", Type::HeadlineMedium),
             ui::styled(
-                "A trial for iPhone and iPad. It opens and reads PDFs, and changes nothing in them.",
+                "A trial for iPhone and iPad. It opens PDFs, images, Markdown and text files, and changes nothing in them.",
                 Type::BodyLarge
             )
             .center()
@@ -382,9 +561,14 @@ impl Mobile {
         content = content
             .push(space().height(8))
             .push(
-                ui::button(Kind::Filled, "Open a PDF")
+                ui::button(Kind::Filled, "Open a file")
                     .height(48.0)
                     .on_press(Message::Pick),
+            )
+            .push(
+                ui::button(Kind::Tonal, "Open a photo")
+                    .height(48.0)
+                    .on_press(Message::PickPhoto),
             )
             .push(
                 ui::button(Kind::Text, "Try a sample")
@@ -450,21 +634,20 @@ impl Mobile {
 
     fn document<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
         let bar = if self.searching {
-            self.search_bar(viewer)
+            self.search_pages(viewer)
         } else {
-            self.bar(viewer)
+            let page = format!(
+                "{} {}",
+                viewer.page_label(viewer.current),
+                fl!("pdf-page-of", count = viewer.page_count())
+            );
+            let page = ui::styled(page, Type::LabelLarge).style(style::on_surface_variant);
+            let tools = [
+                tool(Icon::DarkMode, Message::Colors),
+                tool(Icon::Search, Message::Search(true)),
+            ];
+            self.bar(Some(page.into()), true, tools)
         };
-        let bar = container(bar)
-            .width(Fill)
-            .height(BAR + self.insets.top)
-            .padding(Padding {
-                top: self.insets.top,
-                right: 8.0 + self.insets.right,
-                bottom: 0.0,
-                left: 8.0 + self.insets.left,
-            })
-            .align_y(Center)
-            .style(style::chrome);
         let scrollbar = component::thin_scrollbar();
         let pages = scrollable(PageCanvas::new(viewer, Message::Viewer))
             .id(self.pages.clone())
@@ -475,7 +658,7 @@ impl Mobile {
             .style(style::scrollbar)
             .width(Fill)
             .height(Fill);
-        let pages = Gestures::new(pages, Message::Gesture);
+        let pages = Gestures::new(pages, Message::Gesture).through(Through::Scrolling);
         let copy: Element<'_, Message> = if viewer.selection.is_some() {
             container(
                 prev::ui::button::with_icon(Kind::Filled, Icon::ContentCopy, "Copy")
@@ -489,15 +672,87 @@ impl Mobile {
         } else {
             space().into()
         };
-        column![Fingertip::new(bar), stack![pages, copy]].into()
+        self.under_bar(bar, stack![pages, copy])
     }
 
-    fn bar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
-        let page = format!(
-            "{} {}",
-            viewer.page_label(viewer.current),
-            fl!("pdf-page-of", count = viewer.page_count())
-        );
+    fn image<'a>(&'a self, window: &'a ImageWindow) -> Element<'a, Message> {
+        let turn = self.turn;
+        let image = window
+            .canvas()
+            .map(move |message| Message::Image(turn, message));
+        let bar = self.bar(None, true, []);
+        self.under_bar(
+            bar,
+            Gestures::new(image, Message::Gesture).through(Through::Scrolling),
+        )
+    }
+
+    fn text<'a>(&'a self, window: &'a MarkdownWindow) -> Element<'a, Message> {
+        let turn = self.turn;
+        let room = Padding {
+            top: 20.0,
+            right: 20.0 + self.insets.right,
+            bottom: 20.0 + self.insets.bottom,
+            left: 20.0 + self.insets.left,
+        };
+        // Made before the bar, as it counts the matches.
+        let page = window
+            .reading_view(&self.theme(), room)
+            .map(move |message| Message::Text(turn, message));
+        let bar = if self.searching {
+            let (query, current, found) = window.search();
+            let count = match (query.trim().is_empty(), current, found) {
+                (true, ..) => String::new(),
+                (_, _, 0) | (_, None, _) => fl!("pdf-search-not-found"),
+                (_, Some(current), found) => {
+                    let current = current + 1;
+                    fl!("pdf-search-match", current = current, total = found)
+                }
+            };
+            self.search_bar(query, count, move |step| {
+                Message::Text(
+                    turn,
+                    match step {
+                        Find::Typed(query) => markdown::Message::SearchChanged(query),
+                        Find::Next => markdown::Message::NextMatch,
+                        Find::Previous => markdown::Message::PreviousMatch,
+                    },
+                )
+            })
+        } else {
+            self.bar(None, false, [tool(Icon::Search, Message::Search(true))])
+        };
+        self.under_bar(
+            bar,
+            Gestures::new(page, Message::Gesture).through(Through::Everything),
+        )
+    }
+
+    fn under_bar<'a>(
+        &self,
+        bar: Element<'a, Message>,
+        content: impl Into<Element<'a, Message>>,
+    ) -> Element<'a, Message> {
+        let bar = container(bar)
+            .width(Fill)
+            .height(BAR + self.insets.top)
+            .padding(Padding {
+                top: self.insets.top,
+                right: 8.0 + self.insets.right,
+                bottom: 0.0,
+                left: 8.0 + self.insets.left,
+            })
+            .align_y(Center)
+            .style(style::chrome);
+        column![Fingertip::new(bar), content.into()].into()
+    }
+
+    fn bar<'a>(
+        &'a self,
+        place: Option<Element<'a, Message>>,
+        fits: bool,
+        tools: impl IntoIterator<Item = Element<'a, Message>>,
+    ) -> Element<'a, Message> {
         let title = container(
             ui::styled(self.name.as_str(), Type::TitleMedium)
                 .wrapping(iced::widget::text::Wrapping::None),
@@ -506,30 +761,22 @@ impl Mobile {
         .clip(true);
         let mut bar = row![tool(Icon::ArrowBack, Message::Close), title]
             .spacing(4)
-            .align_y(Center);
-        bar = bar.push(ui::styled(page, Type::LabelLarge).style(style::on_surface_variant));
+            .align_y(Center)
+            .push(place);
         if self.width >= NARROW {
             bar = bar
-                .push(tool(
-                    Icon::ZoomOut,
-                    Message::Viewer(PdfMessage::Zoom(Zoom::Out)),
-                ))
-                .push(tool(
-                    Icon::ZoomIn,
-                    Message::Viewer(PdfMessage::Zoom(Zoom::In)),
-                ))
-                .push(tool(
-                    Icon::FitPage,
-                    Message::Viewer(PdfMessage::Zoom(Zoom::FitPage)),
-                ));
+                .push(tool(Icon::ZoomOut, Message::Zoom(Step::Away)))
+                .push(tool(Icon::ZoomIn, Message::Zoom(Step::Closer)));
+            if fits {
+                bar = bar.push(tool(Icon::FitPage, Message::Zoom(Step::Whole)));
+            }
         }
-        bar.push(tool(Icon::DarkMode, Message::Colors))
-            .push(tool(Icon::Search, Message::Search(true)))
+        bar.extend(tools)
             .push(tool(Icon::FolderOpen, Message::Pick))
             .into()
     }
 
-    fn search_bar<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
+    fn search_pages<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
         let search = &viewer.search;
         let shown = search.current.map(|current| current + 1);
         let found = match (search.query.is_empty(), shown) {
@@ -542,21 +789,61 @@ impl Mobile {
             (_, None) if search.finished => fl!("pdf-search-not-found"),
             _ => fl!("pdf-searching"),
         };
-        let input = text_input(lasting(fl!("pdf-search")), &search.query)
+        self.search_bar(&search.query, found, |step| {
+            Message::Viewer(match step {
+                Find::Typed(query) => PdfMessage::SearchChanged(query),
+                Find::Next => PdfMessage::NextMatch,
+                Find::Previous => PdfMessage::PreviousMatch,
+            })
+        })
+    }
+
+    fn search_bar<'a>(
+        &'a self,
+        query: &'a str,
+        found: String,
+        find: impl Fn(Find) -> Message + Copy + 'a,
+    ) -> Element<'a, Message> {
+        let input = text_input(lasting(fl!("pdf-search")), query)
             .id(self.search.clone())
-            .on_input(|query| Message::Viewer(PdfMessage::SearchChanged(query)))
-            .on_submit(Message::Viewer(PdfMessage::NextMatch));
+            .on_input(move |query| find(Find::Typed(query)))
+            .on_submit(find(Find::Next));
         let count =
             container(ui::styled(found, Type::LabelMedium).style(style::on_surface_variant))
                 .padding([0, 8]);
         row![
             component::search_bar(input, vec![count.into()], Fill),
-            tool(Icon::ExpandLess, Message::Viewer(PdfMessage::PreviousMatch)),
-            tool(Icon::ExpandMore, Message::Viewer(PdfMessage::NextMatch)),
+            tool(Icon::ExpandLess, find(Find::Previous)),
+            tool(Icon::ExpandMore, find(Find::Next)),
             tool(Icon::Close, Message::Search(false)),
         ]
         .align_y(Center)
         .into()
+    }
+}
+
+enum Find {
+    Typed(String),
+    Next,
+    Previous,
+}
+
+/// Opens a web page or writes a mail; a file beside the document is not there to open.
+fn follow(address: &str) {
+    if let Some(web) = markdown::web_address(address) {
+        platform::open_url(&web);
+    } else if address.contains("://") || address.starts_with("mailto:") {
+        platform::open_url(address);
+    }
+}
+
+fn moved(window: &mut ImageWindow, gesture: Gesture) -> Task<image_window::Message> {
+    match gesture {
+        Gesture::Scroll(by) => window.scroll_by(by.x, by.y),
+        Gesture::Pinch { factor, around } => window.zoom_by(factor, (around.x, around.y)),
+        Gesture::DoubleTap(at) if window.is_fitted() => window.zoom_by(CLOSER, (at.x, at.y)),
+        Gesture::DoubleTap(_) => window.fit_whole(),
+        _ => Task::none(),
     }
 }
 
@@ -620,5 +907,6 @@ fn gestured(viewer: &mut PdfViewer, gesture: Gesture) -> Task<PdfMessage> {
             }
             Task::none()
         }
+        Gesture::Pinched => Task::none(),
     }
 }

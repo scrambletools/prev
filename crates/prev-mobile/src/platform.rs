@@ -8,6 +8,8 @@ pub fn start(_open: impl Fn(PathBuf) + Send + Sync + 'static) {}
 
 pub fn pick() {}
 
+pub fn pick_photo() {}
+
 pub fn open_url(_url: &str) {}
 
 pub fn insets() -> Padding {

@@ -1,6 +1,6 @@
 diff -ruN a/Cargo.toml b/Cargo.toml
---- a/Cargo.toml	2026-12-30 05:49:46.416223208 +0000
-+++ b/Cargo.toml	2026-12-30 05:49:46.433182291 +0000
+--- a/Cargo.toml	2026-12-31 05:15:22.224107838 +0000
++++ b/Cargo.toml	2026-12-31 05:15:22.237794998 +0000
 @@ -77,6 +77,8 @@
      "wayland-dlopen",
      "wayland-csd-adwaita",
@@ -10,7 +10,15 @@ diff -ruN a/Cargo.toml b/Cargo.toml
  mint = ["dpi/mint"]
  rwh_04 = [
      "dep:rwh_04",
-@@ -509,6 +511,7 @@
+@@ -427,6 +429,7 @@
+     "NSOperation",
+     "NSString",
+     "NSProcessInfo",
++    "NSRunLoop",
+     "NSThread",
+     "NSSet",
+ ]
+@@ -509,6 +512,7 @@
      "NSRunLoop",
      "NSString",
      "NSThread",
@@ -20,7 +28,7 @@ diff -ruN a/Cargo.toml b/Cargo.toml
  
 diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 --- a/src/platform/drag_drop.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/drag_drop.rs	2026-12-30 05:49:46.420295002 +0000
++++ b/src/platform/drag_drop.rs	2026-12-31 05:15:22.228362833 +0000
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -61,7 +69,7 @@ diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 +}
 diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 --- a/src/platform/keyboard_layout.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/keyboard_layout.rs	2026-12-30 05:49:46.420420209 +0000
++++ b/src/platform/keyboard_layout.rs	2026-12-31 05:15:22.228425308 +0000
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -84,8 +92,8 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-30 05:49:46.414181250 +0000
-+++ b/src/platform/mod.rs	2026-12-30 05:49:46.420647401 +0000
+--- a/src/platform/mod.rs	2026-12-31 05:15:22.221129534 +0000
++++ b/src/platform/mod.rs	2026-12-31 05:15:22.228528156 +0000
 @@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -110,8 +118,8 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
  ))]
  pub mod modifier_supplement;
 diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_supplement.rs
---- a/src/platform/modifier_supplement.rs	2026-12-30 05:49:46.414187836 +0000
-+++ b/src/platform/modifier_supplement.rs	2026-12-30 05:49:46.420699028 +0000
+--- a/src/platform/modifier_supplement.rs	2026-12-31 05:15:22.221166682 +0000
++++ b/src/platform/modifier_supplement.rs	2026-12-31 05:15:22.228538525 +0000
 @@ -22,6 +22,20 @@
      fn key_without_modifiers(&self) -> Key;
  }
@@ -135,7 +143,7 @@ diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_suppleme
      fn text_with_all_modifiers(&self) -> Option<&str> {
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/open_files.rs	2026-12-30 05:49:46.420754201 +0000
++++ b/src/platform/open_files.rs	2026-12-31 05:15:22.228584839 +0000
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -174,7 +182,7 @@ diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 +}
 diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 --- a/src/platform/pinch.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/pinch.rs	2026-12-30 05:49:46.420856963 +0000
++++ b/src/platform/pinch.rs	2026-12-31 05:15:22.228674700 +0000
 @@ -0,0 +1,32 @@
 +//! prev: two fingers pinching on a Mac's trackpad, told in a way that
 +//! passes through iced.
@@ -208,9 +216,184 @@ diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 +    *zoom = (before + magnification).max(LEAST);
 +    (*zoom / before).ln() * SCALE
 +}
+diff -ruN a/src/platform_impl/ios/app_state.rs b/src/platform_impl/ios/app_state.rs
+--- a/src/platform_impl/ios/app_state.rs	2026-12-31 05:15:22.221448053 +0000
++++ b/src/platform_impl/ios/app_state.rs	2026-12-31 05:15:22.229498732 +0000
+@@ -437,24 +437,6 @@
+     window.makeKeyAndVisible();
+ }
+ 
+-pub(crate) fn queue_gl_or_metal_redraw(mtm: MainThreadMarker, window: Retained<WinitUIWindow>) {
+-    let mut this = AppState::get_mut(mtm);
+-    match this.state_mut() {
+-        &mut AppStateImpl::NotLaunched { ref mut queued_gpu_redraws, .. }
+-        | &mut AppStateImpl::Launching { ref mut queued_gpu_redraws, .. }
+-        | &mut AppStateImpl::ProcessingEvents { ref mut queued_gpu_redraws, .. }
+-        | &mut AppStateImpl::InUserCallback { ref mut queued_gpu_redraws, .. } => {
+-            let _ = queued_gpu_redraws.insert(window);
+-        },
+-        s @ &mut AppStateImpl::ProcessingRedraws { .. }
+-        | s @ &mut AppStateImpl::Waiting { .. }
+-        | s @ &mut AppStateImpl::PollFinished { .. } => bug!("unexpected state {:?}", s),
+-        &mut AppStateImpl::Terminated => {
+-            panic!("Attempt to create a `Window` after the app has terminated")
+-        },
+-    }
+-}
+-
+ pub(crate) fn will_launch(mtm: MainThreadMarker, queued_handler: EventLoopHandler) {
+     AppState::get_mut(mtm).will_launch_transition(queued_handler)
+ }
+diff -ruN a/src/platform_impl/ios/frame_clock.rs b/src/platform_impl/ios/frame_clock.rs
+--- a/src/platform_impl/ios/frame_clock.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform_impl/ios/frame_clock.rs	2026-12-31 05:15:22.229481177 +0000
+@@ -0,0 +1,132 @@
++//! Redraws in step with the screen, at the full rate it has.
++
++use std::cell::Cell;
++
++use objc2::encode::{Encode, Encoding};
++use objc2::rc::Retained;
++use objc2::runtime::{AnyObject, NSObject};
++use objc2::{
++    class, declare_class, msg_send, msg_send_id, mutability, sel, ClassType, DeclaredClass,
++};
++use objc2_foundation::{NSArray, MainThreadMarker, NSObjectProtocol, NSRunLoop, NSRunLoopCommonModes};
++
++use super::app_state::{self, EventWrapper};
++use super::window::WinitUIWindow;
++use crate::event::{Event, WindowEvent};
++use crate::window::WindowId as RootWindowId;
++
++#[repr(C)]
++struct FrameRateRange {
++    minimum: f32,
++    maximum: f32,
++    preferred: f32,
++}
++
++unsafe impl Encode for FrameRateRange {
++    const ENCODING: Encoding =
++        Encoding::Struct("CAFrameRateRange", &[f32::ENCODING, f32::ENCODING, f32::ENCODING]);
++}
++
++pub(crate) struct State {
++    window: Retained<WinitUIWindow>,
++    wanted: Cell<bool>,
++}
++
++declare_class!(
++    struct Target;
++
++    unsafe impl ClassType for Target {
++        type Super = NSObject;
++        type Mutability = mutability::MainThreadOnly;
++        const NAME: &'static str = "WinitFrameClockTarget";
++    }
++
++    impl DeclaredClass for Target {
++        type Ivars = State;
++    }
++
++    unsafe impl Target {
++        #[method(tick:)]
++        fn tick(&self, link: &AnyObject) {
++            let state = self.ivars();
++            if !state.wanted.replace(false) {
++                let _: () = unsafe { msg_send![link, setPaused: true] };
++                return;
++            }
++            allow_three_drawables(&state.window);
++            app_state::handle_nonuser_event(
++                MainThreadMarker::new().unwrap(),
++                EventWrapper::StaticEvent(Event::WindowEvent {
++                    window_id: RootWindowId(state.window.id()),
++                    event: WindowEvent::RedrawRequested,
++                }),
++            );
++        }
++    }
++
++    unsafe impl NSObjectProtocol for Target {}
++);
++
++/// iced allows two, one of which the screen shows, so a frame often had to wait for the other.
++fn allow_three_drawables(window: &WinitUIWindow) {
++    let Some(controller) = window.rootViewController() else {
++        return;
++    };
++    unsafe {
++        let view: Option<Retained<AnyObject>> = msg_send_id![&controller, view];
++        let Some(view) = view else { return };
++        let layer: Retained<AnyObject> = msg_send_id![&view, layer];
++        let layers: Option<Retained<NSArray<NSObject>>> = msg_send_id![&layer, sublayers];
++        for layer in layers.iter().flatten() {
++            if !layer.isKindOfClass(class!(CAMetalLayer)) {
++                continue;
++            }
++            let count: usize = msg_send![layer, maximumDrawableCount];
++            if count < 3 {
++                let _: () = msg_send![layer, setMaximumDrawableCount: 3usize];
++            }
++        }
++    }
++}
++
++pub(crate) struct FrameClock {
++    link: Retained<AnyObject>,
++    target: Retained<Target>,
++}
++
++impl FrameClock {
++    pub(crate) fn new(mtm: MainThreadMarker, window: Retained<WinitUIWindow>) -> Self {
++        let target = mtm.alloc().set_ivars(State { window, wanted: Cell::new(false) });
++        let target: Retained<Target> = unsafe { msg_send_id![super(target), init] };
++        let rate = FrameRateRange { minimum: 80.0, maximum: 120.0, preferred: 120.0 };
++        let link: Retained<AnyObject> = unsafe {
++            msg_send_id![
++                class!(CADisplayLink),
++                displayLinkWithTarget: &*target,
++                selector: sel!(tick:)
++            ]
++        };
++        unsafe {
++            let _: () = msg_send![&link, setPreferredFrameRateRange: rate];
++            let _: () = msg_send![&link, setPaused: true];
++            let _: () = msg_send![
++                &link,
++                addToRunLoop: &*NSRunLoop::mainRunLoop(),
++                forMode: NSRunLoopCommonModes
++            ];
++        }
++        Self { link, target }
++    }
++
++    pub(crate) fn request(&self) {
++        if !self.target.ivars().wanted.replace(true) {
++            let _: () = unsafe { msg_send![&self.link, setPaused: false] };
++        }
++    }
++}
++
++impl Drop for FrameClock {
++    fn drop(&mut self) {
++        let _: () = unsafe { msg_send![&self.link, invalidate] };
++    }
++}
+diff -ruN a/src/platform_impl/ios/mod.rs b/src/platform_impl/ios/mod.rs
+--- a/src/platform_impl/ios/mod.rs	2026-12-31 05:15:22.221489058 +0000
++++ b/src/platform_impl/ios/mod.rs	2026-12-31 05:15:22.229532879 +0000
+@@ -2,6 +2,7 @@
+ 
+ mod app_state;
+ mod event_loop;
++mod frame_clock;
+ mod monitor;
+ mod notification_center;
+ mod view;
 diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
---- a/src/platform_impl/ios/view.rs	2026-12-30 05:49:46.414396217 +0000
-+++ b/src/platform_impl/ios/view.rs	2026-12-30 05:49:46.421901501 +0000
+--- a/src/platform_impl/ios/view.rs	2026-12-31 05:15:22.221526596 +0000
++++ b/src/platform_impl/ios/view.rs	2026-12-31 05:15:22.229566299 +0000
 @@ -563,7 +563,11 @@
                                  state,
                                  location: KeyLocation::Standard,
@@ -225,9 +408,61 @@ diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
                                      NativeKeyCode::Unidentified,
                                  ),
 diff -ruN a/src/platform_impl/ios/window.rs b/src/platform_impl/ios/window.rs
---- a/src/platform_impl/ios/window.rs	2026-12-30 05:49:46.414418497 +0000
-+++ b/src/platform_impl/ios/window.rs	2026-12-30 05:49:46.421928631 +0000
-@@ -508,17 +508,7 @@
+--- a/src/platform_impl/ios/window.rs	2026-12-31 05:15:22.221559432 +0000
++++ b/src/platform_impl/ios/window.rs	2026-12-31 05:15:22.229601751 +0000
+@@ -4,9 +4,9 @@
+ 
+ use objc2::rc::Retained;
+ use objc2::runtime::{AnyObject, NSObject};
+-use objc2::{class, declare_class, msg_send, msg_send_id, mutability, ClassType, DeclaredClass};
++use objc2::{declare_class, msg_send, msg_send_id, mutability, ClassType, DeclaredClass};
+ use objc2_foundation::{
+-    CGFloat, CGPoint, CGRect, CGSize, MainThreadBound, MainThreadMarker, NSObjectProtocol,
++    CGFloat, CGPoint, CGRect, CGSize, MainThreadBound, MainThreadMarker,
+ };
+ use objc2_ui_kit::{
+     UIApplication, UICoordinateSpace, UIResponder, UIScreen, UIScreenOverscanCompensation,
+@@ -15,6 +15,7 @@
+ use tracing::{debug, warn};
+ 
+ use super::app_state::EventWrapper;
++use super::frame_clock::FrameClock;
+ use super::view::WinitView;
+ use super::view_controller::WinitViewController;
+ use crate::cursor::Cursor;
+@@ -110,7 +111,7 @@
+     window: Retained<WinitUIWindow>,
+     view_controller: Retained<WinitViewController>,
+     view: Retained<WinitView>,
+-    gl_or_metal_backed: bool,
++    frame_clock: FrameClock,
+ }
+ 
+ impl Inner {
+@@ -136,21 +137,7 @@
+     }
+ 
+     pub fn request_redraw(&self) {
+-        if self.gl_or_metal_backed {
+-            let mtm = MainThreadMarker::new().unwrap();
+-            // `setNeedsDisplay` does nothing on UIViews which are directly backed by CAEAGLLayer or
+-            // CAMetalLayer. Ordinarily the OS sets up a bunch of UIKit state before
+-            // calling drawRect: on a UIView, but when using raw or gl/metal for drawing
+-            // this work is completely avoided.
+-            //
+-            // The docs for `setNeedsDisplay` don't mention `CAMetalLayer`; however, this has been
+-            // confirmed via testing.
+-            //
+-            // https://developer.apple.com/documentation/uikit/uiview/1622437-setneedsdisplay?language=objc
+-            app_state::queue_gl_or_metal_redraw(mtm, self.window.clone());
+-        } else {
+-            self.view.setNeedsDisplay();
+-        }
++        self.frame_clock.request();
+     }
+ 
+     pub fn pre_present_notify(&self) {}
+@@ -508,23 +495,10 @@
  
          let screen_bounds = screen.bounds();
  
@@ -246,9 +481,25 @@ diff -ruN a/src/platform_impl/ios/window.rs b/src/platform_impl/ios/window.rs
  
          let view = WinitView::new(mtm, &window_attributes, frame);
  
+-        let gl_or_metal_backed =
+-            view.isKindOfClass(class!(CAMetalLayer)) || view.isKindOfClass(class!(CAEAGLLayer));
+-
+         let view_controller = WinitViewController::new(mtm, &window_attributes, &view);
+         let window = WinitUIWindow::new(mtm, &window_attributes, frame, &view_controller);
+ 
+@@ -560,7 +534,8 @@
+             );
+         }
+ 
+-        let inner = Inner { window, view_controller, view, gl_or_metal_backed };
++        let frame_clock = FrameClock::new(mtm, window.clone());
++        let inner = Inner { window, view_controller, view, frame_clock };
+         Ok(Window { inner: MainThreadBound::new(inner, mtm) })
+     }
+ 
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-30 05:49:46.414549580 +0000
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-30 05:49:46.422774975 +0000
+--- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 05:15:22.221807699 +0000
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 05:15:22.229715783 +0000
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -338,8 +589,8 @@ diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linu
  
      /// Reload the modifiers.
 diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-30 05:49:46.414604725 +0000
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-30 05:49:46.423005430 +0000
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 05:15:22.221880368 +0000
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 05:15:22.229773505 +0000
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -391,8 +642,8 @@ diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_imp
                  }
  
 diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
---- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-30 05:49:46.414698065 +0000
-+++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-30 05:49:46.423421485 +0000
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 05:15:22.222042798 +0000
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 05:15:22.229902325 +0000
 @@ -203,10 +203,12 @@
                          )
                      } else {
@@ -411,8 +662,8 @@ diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_i
  
                      self.events_sink.push_window_event(
 diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-30 05:49:46.414831921 +0000
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-30 05:49:46.424174944 +0000
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 05:15:22.222262908 +0000
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 05:15:22.230089354 +0000
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -459,8 +710,8 @@ diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/li
  
  impl TryFrom<&str> for Theme {
 diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-30 05:49:46.415280671 +0000
-+++ b/src/platform_impl/macos/app_state.rs	2026-12-30 05:49:46.427064053 +0000
+--- a/src/platform_impl/macos/app_state.rs	2026-12-31 05:15:22.222858481 +0000
++++ b/src/platform_impl/macos/app_state.rs	2026-12-31 05:15:22.231451186 +0000
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -504,8 +755,8 @@ diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_s
              // overriding of the default menu even if it's created
              menu::initialize(&app);
 diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
---- a/src/platform_impl/macos/cursor.rs	2026-12-30 05:49:46.415290971 +0000
-+++ b/src/platform_impl/macos/cursor.rs	2026-12-30 05:49:46.427179345 +0000
+--- a/src/platform_impl/macos/cursor.rs	2026-12-31 05:15:22.222874185 +0000
++++ b/src/platform_impl/macos/cursor.rs	2026-12-31 05:15:22.231597696 +0000
 @@ -6,6 +6,7 @@
  use objc2::runtime::Sel;
  use objc2::{msg_send, msg_send_id, sel, ClassType};
@@ -636,8 +887,8 @@ diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.r
      unsafe { load_webkit_cursor(ns_string!("cell")) }
  }
 diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
---- a/src/platform_impl/macos/ffi.rs	2026-12-30 05:49:46.415335037 +0000
-+++ b/src/platform_impl/macos/ffi.rs	2026-12-30 05:49:46.427512948 +0000
+--- a/src/platform_impl/macos/ffi.rs	2026-12-31 05:15:22.222928347 +0000
++++ b/src/platform_impl/macos/ffi.rs	2026-12-31 05:15:22.231900080 +0000
 @@ -10,7 +10,9 @@
  use core_foundation::uuid::CFUUIDRef;
  use core_graphics::base::CGError;
@@ -659,8 +910,8 @@ diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
          connection_id: *mut AnyObject,
          window_id: NSInteger,
 diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-30 05:49:46.415385577 +0000
-+++ b/src/platform_impl/macos/view.rs	2026-12-30 05:49:46.427907424 +0000
+--- a/src/platform_impl/macos/view.rs	2026-12-31 05:15:22.223000890 +0000
++++ b/src/platform_impl/macos/view.rs	2026-12-31 05:15:22.232557408 +0000
 @@ -24,13 +24,14 @@
  };
  use super::window::WinitWindow;
@@ -807,8 +1058,8 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          let mut cursor_state = self.ivars().cursor_state.borrow_mut();
          cursor_state.cursor = icon;
 diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-30 05:49:46.415410280 +0000
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-12-30 05:49:46.428117748 +0000
+--- a/src/platform_impl/macos/window_delegate.rs	2026-12-31 05:15:22.223046371 +0000
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-31 05:15:22.232920436 +0000
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -981,8 +1232,8 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
  
      #[inline]
 diff -ruN a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-30 05:49:46.416192934 +0000
-+++ b/src/window.rs	2026-12-30 05:49:46.433020585 +0000
+--- a/src/window.rs	2026-12-31 05:15:22.224069874 +0000
++++ b/src/window.rs	2026-12-31 05:15:22.237701893 +0000
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]
