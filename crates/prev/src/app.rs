@@ -1886,7 +1886,7 @@ impl Prev {
             iced::system::theme_changes().map(Message::SystemTheme),
             Subscription::run(portal::accent_changes).map(Message::SystemAccent),
             Subscription::run(crate::external_events).map(Message::External),
-            Subscription::run(prev::input::keyboard_changes).map(Message::KeyboardDirection),
+            Subscription::run(ui::input::keyboard_changes).map(Message::KeyboardDirection),
             match &self.models_path {
                 Some(path) => Subscription::run_with(path.clone(), |path| {
                     ui::assistant::changes(path.clone())
@@ -2139,7 +2139,7 @@ impl Prev {
             let draft = &self.storage_drafts[storage.index()];
             let changed = *draft != shown_path(storage.path(&self.settings));
             let mut entry = prev::line![
-                container(component::text_field(
+                container(ui::labelled_field(
                     storage.label(),
                     draft,
                     Backdrop::ContainerHigh,
@@ -2152,17 +2152,17 @@ impl Prev {
                 .width(Fill),
             ]
             .spacing(8)
-            .align_y(Center);
+            .align_y(iced::Bottom);
             if changed {
-                entry = entry.push(component::beside_field(
+                entry = entry.push(
                     ui::button(Kind::Filled, prev::fl!("settings-storage-apply"))
                         .on_press(Message::StorageApply(storage)),
-                ));
+                );
             }
-            entry = entry.push(component::beside_field(
+            entry = entry.push(
                 ui::button(Kind::Tonal, prev::fl!("settings-storage-choose"))
                     .on_press(Message::StorageChoose(storage)),
-            ));
+            );
             rows = rows.push(entry);
             if let Some(problem) = &self.storage_errors[storage.index()] {
                 rows = rows.push(ui::aligned(

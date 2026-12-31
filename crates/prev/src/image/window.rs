@@ -2999,13 +2999,13 @@ impl ImageWindow {
                 Type::BodyMedium
             )
             .style(style::on_surface_variant),
-            component::text_field(
+            ui::labelled_field(
                 crate::fl!("image-width"),
                 &self.size_input.0,
                 Backdrop::ContainerLow,
                 |input| input.on_input(Message::SizeWidth),
             ),
-            component::text_field(
+            ui::labelled_field(
                 crate::fl!("image-height"),
                 &self.size_input.1,
                 Backdrop::ContainerLow,
@@ -3110,13 +3110,13 @@ impl ImageWindow {
         };
         content = content
             .push(component::section(crate::fl!("image-keywords-description")))
-            .push(component::text_field(
+            .push(ui::labelled_field(
                 crate::fl!("image-keywords-hint"),
                 &inspector.keywords,
                 Backdrop::ContainerLow,
                 |input| input.on_input(Message::KeywordsChanged),
             ))
-            .push(component::text_field(
+            .push(ui::labelled_field(
                 crate::fl!("image-description"),
                 &inspector.description,
                 Backdrop::ContainerLow,

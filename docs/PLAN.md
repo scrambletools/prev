@@ -214,7 +214,7 @@ a Windows and a macOS side; the rest of the app is shared.
 | Menus | in the window | in the window | the menu bar (muda), built in the interface language |
 | Keyboard layout, for the input language | XKB layout from winit | the input locale | the input source (TIS) |
 | Clipboard images and prev's page marker | `wl-copy`, `wl-paste` | clipboard-win | the general pasteboard |
-| Drag and drop | vendored smithay-clipboard with a drag and drop patch ([PATCHES.md](../vendor/PATCHES.md)) | OLE drop target, data object and drop source (`dnd_windows.rs`) | AppKit dragging, through the vendored winit's drag hook ([PATCHES.md](../vendor/PATCHES.md), `dnd_macos.rs`) |
+| Drag and drop | smithay-clipboard with a drag and drop patch, from scramble-ui | OLE drop target, data object and drop source (`dnd_windows.rs`) | AppKit dragging, through the vendored winit's drag hook ([PATCHES.md](../vendor/PATCHES.md), `dnd_macos.rs`) |
 | Theme | desktop theme's accent, system light or dark, through the settings portal, watched | accent color (DWM), light or dark, the title bar's color | accent color (NSColor), light or dark, the title bar's color, prev's chrome drawn behind the transparent title bar |
 | Assistant's API keys | Secret Service (keyring) | Credential Manager (keyring) | Keychain (keyring) |
 | Pictures dropped as web addresses | curl | curl, which Windows includes | curl, which macOS includes |

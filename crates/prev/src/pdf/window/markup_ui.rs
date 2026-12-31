@@ -1310,7 +1310,7 @@ impl PdfWindow {
             .spacing(8)
             .into(),
             SignatureTab::Type => column![
-                component::text_field(
+                ui::labelled_field(
                     &dialog.text.your_name,
                     &dialog.typed,
                     Backdrop::ContainerHigh,
@@ -1386,7 +1386,7 @@ impl PdfWindow {
                 tab(&dialog.text.image, SignatureTab::Image),
             ]),
             surface,
-            component::text_field(
+            ui::labelled_field(
                 &dialog.text.description,
                 &dialog.description,
                 Backdrop::ContainerHigh,

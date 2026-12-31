@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["vendor"]
 
 [workspace.package]
 version = "3.0.0"
@@ -18,7 +17,7 @@ prev-store = { path = "crates/prev-store", version = "3.0.0" }
 prev-assist = { path = "crates/prev-assist", version = "3.0.0" }
 prev-tesseract = { path = "crates/prev-tesseract", version = "3.0.0" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
-scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b", version = "0.1.0" }
+scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -31,17 +30,12 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
-# Adds file drag and drop to the clipboard's data device; see vendor/PATCHES.md.
+# Patched copies that live with scramble-ui; see its vendor/PATCHES.md.
 [patch.crates-io]
-smithay-clipboard = { path = "vendor/smithay-clipboard" }
-# Right to left text in text inputs; the copies live with scramble-ui, see
-# its vendor/PATCHES.md.
-iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b" }
-iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b" }
-# CPU fallback, the GPU's own texture limit and Wayland mailbox; see scramble-ui's vendor/PATCHES.md.
-iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "79ce32c031f67edaeb03d6171fa42ba629b9afff" }
-# The keyboard layout in use, for the side empty text fields start on; see
-# vendor/PATCHES.md.
-winit = { path = "vendor/winit" }
-# The fix of RUSTSEC-2026-0724, which has no zbus 5 release; see vendor/PATCHES.md.
-zbus = { path = "vendor/zbus" }
+iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+iced_winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+smithay-clipboard = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0" }
+android-activity = { git = "https://github.com/Santuzius/android-activity", tag = "iced_android-v0.1.2" }

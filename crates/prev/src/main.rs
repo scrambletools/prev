@@ -49,7 +49,7 @@ fn main() -> iced::Result {
     attach_console();
     // The input language Windows keeps for this thread, where iced runs.
     #[cfg(windows)]
-    prev::input::remember_interface_thread();
+    prev::ui::input::remember_interface_thread();
     let mut paths: Vec<PathBuf> = Vec::new();
     let mut options_done = false;
     for argument in std::env::args_os().skip(1) {
