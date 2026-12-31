@@ -28,7 +28,8 @@ Mac has one or the other in Applications.
   add nothing to itself.
 - **No private API.** winit blurs windows through the window server's
   private library and takes some cursors by undocumented names; its
-  feature `app-store` leaves these out (`vendor/PATCHES.md`).
+  feature `macos-public-api` leaves these out (scramble-ui's
+  `vendor/PATCHES.md`).
 - **Privacy Policy** in the app's menu opens `https://prev.run/privacy`.
 
 `packaging/macos/app-store.entitlements` lists what the sandbox allows and

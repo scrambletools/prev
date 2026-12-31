@@ -19,7 +19,7 @@ use super::layout::{Area, visible_tiles};
 use super::markup::{self, Handle, Tool};
 use super::overlay::{self, Mapping};
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
-use crate::pinch;
+use crate::ui::pinch;
 use prev_pdf::annotation::{FieldKind, Kind};
 
 const LINE_SCROLL_ZOOM: f32 = 1.1;
@@ -81,11 +81,12 @@ const PIXELS_PER_ZOOM_STEP: f32 = if cfg!(target_os = "macos") { 3.0 } else { 40
 
 /// How much a wheel event zooms by, if it does: a pinch, and the wheel with
 /// the command key held.
-pub fn wheel_zoom(delta: &ScrollDelta, modifiers: Modifiers) -> Option<f32> {
-    pinch::zoom(delta).or_else(|| {
-        modifiers
-            .command()
-            .then(|| LINE_SCROLL_ZOOM.powf(wheel_steps(delta)))
+pub fn wheel_zoom(event: &Event, modifiers: Modifiers) -> Option<f32> {
+    pinch::factor(event).or_else(|| match event {
+        Event::Mouse(mouse::Event::WheelScrolled { delta }) if modifiers.command() => {
+            Some(LINE_SCROLL_ZOOM.powf(wheel_steps(delta)))
+        }
+        _ => None,
     })
 }
 
@@ -318,11 +319,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let (x, y) = cursor.land().position().map_or((0.0, 0.0), to_document);
                 shell.publish((self.on_message)(PdfMessage::Release { x, y }));
             }
-            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) => {
                 let Some(position) = cursor.position_over(*viewport) else {
                     return;
                 };
-                let Some(factor) = wheel_zoom(delta, state.modifiers) else {
+                let Some(factor) = wheel_zoom(event, state.modifiers) else {
                     return;
                 };
                 if factor != 1.0 {
@@ -918,14 +919,14 @@ mod tests {
         let mut stage = stage(&dir);
         let zoom = stage.play.viewer.layout.zoom;
         let pointed = under(&stage, 300.0, 200.0);
-        stage.send(vec![wheel(0.0, 1.5_f32.ln() * 1e-30)]);
+        stage.send(vec![pinch::event(1.5)]);
         let zoomed = stage.play.viewer.layout.zoom;
         assert!((zoomed / zoom - 1.5).abs() < 0.001);
         let still = under(&stage, 300.0, 200.0);
         assert!((still.x - pointed.x).abs() < 0.5 && (still.y - pointed.y).abs() < 0.5);
         // It stops where the other ways to zoom do.
         for _ in 0..20 {
-            stage.send(vec![wheel(0.0, 2.0_f32.ln() * 1e-30)]);
+            stage.send(vec![pinch::event(2.0)]);
         }
         let most = stage.play.viewer.layout.zoom;
         let zoom_in = stage.play.update(PdfMessage::Zoom(Zoom::In));

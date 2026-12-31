@@ -16,7 +16,6 @@ pub mod i18n;
 pub mod icons;
 pub mod image;
 pub mod info;
-pub mod input;
 #[cfg(unix)]
 pub mod instance;
 #[cfg(windows)]
@@ -29,7 +28,6 @@ pub mod menu_macos;
 pub mod omarchy;
 pub mod paste;
 pub mod pdf;
-pub mod pinch;
 pub mod portal;
 pub mod print;
 #[cfg(target_os = "macos")]

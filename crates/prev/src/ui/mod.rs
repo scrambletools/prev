@@ -6,7 +6,28 @@ pub use scramble_ui::*;
 
 pub mod export;
 
-use iced::Element;
+use iced::widget::{self, text_input};
+use iced::{Element, Fill};
+
+/// A text field with `label` above it, where it stays once the field has text.
+pub fn labelled_field<'a, Message: Clone + 'a>(
+    label: impl Into<String>,
+    value: &'a str,
+    backdrop: component::Backdrop,
+    configure: impl FnOnce(text_input::TextInput<'a, Message>) -> text_input::TextInput<'a, Message>,
+) -> Element<'a, Message> {
+    let label = label.into();
+    let field = component::text_field("", value, backdrop, configure);
+    widget::column![
+        styled(label.clone(), Type::BodySmall)
+            .width(Fill)
+            .align_x(widget::text::Alignment::from(dir::horizontal_start()))
+            .style(style::on_surface_variant),
+        spoken::spoken(spoken::Meaning::hint(label), field),
+    ]
+    .spacing(4)
+    .into()
+}
 
 /// The open button a window's toolbar starts with.
 pub fn open_file<'a, Message: Clone + 'a>(message: Message) -> Element<'a, Message> {

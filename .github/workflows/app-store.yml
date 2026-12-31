@@ -12,7 +12,7 @@ on:
       - scripts/fetch-tessdata.sh
       - crates/prev-store/src/sandbox.rs
       - crates/prev-store/src/atomic.rs
-      - vendor/winit/src/platform_impl/macos/**
+      - Cargo.lock
   release:
     types: [published]
   workflow_dispatch:

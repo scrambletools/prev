@@ -768,8 +768,8 @@ impl PdfWindow {
                 ExportMessage::Encrypt,
             ));
             if export.encrypt {
-                body = body.push(component::text_field(
-                    crate::i18n::lasting(crate::fl!("pages-export-password")),
+                body = body.push(ui::labelled_field(
+                    crate::fl!("pages-export-password"),
                     &export.password,
                     Backdrop::ContainerHigh,
                     |input| {
@@ -778,8 +778,8 @@ impl PdfWindow {
                             .on_input(|value| Message::Export(ExportMessage::Password(value)))
                     },
                 ));
-                body = body.push(component::text_field(
-                    crate::i18n::lasting(crate::fl!("pages-export-verify-password")),
+                body = body.push(ui::labelled_field(
+                    crate::fl!("pages-export-verify-password"),
                     &export.confirm,
                     Backdrop::ContainerHigh,
                     |input| {

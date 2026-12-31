@@ -298,11 +298,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ImageCanvas<'_, Message
             Event::Mouse(mouse::Event::WheelScrolled { .. }) if grabbed => {
                 shell.capture_event();
             }
-            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
+            Event::Mouse(mouse::Event::WheelScrolled { .. }) => {
                 let Some(position) = cursor.position_over(*viewport) else {
                     return;
                 };
-                let Some(factor) = wheel_zoom(delta, state.modifiers) else {
+                let Some(factor) = wheel_zoom(event, state.modifiers) else {
                     return;
                 };
                 if factor != 1.0 {
@@ -504,7 +504,7 @@ mod tests {
     fn a_pinch_zooms_the_picture_and_not_the_toolbar() {
         let dir = tempfile::tempdir().unwrap();
         let mut stage = stage(&dir);
-        let pinch = wheel(0.0, 1.5_f32.ln() * 1e-30);
+        let pinch = crate::ui::pinch::event(1.5);
         stage.send(vec![pinch.clone()]);
         assert!((stage.play.zoomed() - 3.0).abs() < 0.01);
         stage.point_at(300.0, 10.0);
