@@ -2316,7 +2316,7 @@ dependencies = [
 [[package]]
 name = "iced_wgpu"
 version = "0.14.0"
-source = "git+https://github.com/scrambletools/scramble-ui?rev=dd2b656d81711a1eaeee4b138a3e1c87ccf8885b#dd2b656d81711a1eaeee4b138a3e1c87ccf8885b"
+source = "git+https://github.com/scrambletools/scramble-ui?rev=79ce32c031f67edaeb03d6171fa42ba629b9afff#79ce32c031f67edaeb03d6171fa42ba629b9afff"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

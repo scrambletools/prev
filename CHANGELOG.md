@@ -49,6 +49,8 @@ All notable changes to prev. Versions follow
 
 ### Fixed
 
+- prev starts on older PCs and RISC-V computers that draw without a graphics
+  card. It could close at once there.
 - The Linux packages install the X11 libraries prev needs. Without them it
   closed at once on an X11 desktop that lacked one.
 - Printing on Linux prints only the pages chosen in the print dialog. It

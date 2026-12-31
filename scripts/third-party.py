@@ -63,7 +63,7 @@ BUNDLED = [
     ("smithay-clipboard", "MIT", "vendored with a drag and drop patch, see vendor/PATCHES.md", "https://github.com/Smithay/smithay-clipboard"),
     ("scramble-ui", "MIT OR Apache-2.0", "the Material Design 3 interface shared by Scramble Tools apps", "https://github.com/scrambletools/scramble-ui"),
     ("iced_graphics, iced_widget", "MIT", "with right to left text input patches, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
-    ("iced_wgpu", "MIT", "with a fallback to drawing on the CPU when the GPU's window surface cannot be set up, textures as large as the GPU allows, and mailbox presenting on Wayland, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
+    ("iced_wgpu", "MIT", "with a fallback to drawing on the CPU when the GPU's window surface cannot be set up, textures as large as the GPU allows, mailbox presenting on Wayland, and colors that need no half floats in hardware, from scramble-ui's vendor/", "https://github.com/iced-rs/iced"),
     ("winit", "Apache-2.0", "vendored with patches for the keyboard layout in use, the files macOS opens, drag and drop, cursors, the standard arrow where a hand is asked for, and sizes a window takes at once on Wayland, see vendor/PATCHES.md", "https://github.com/rust-windowing/winit"),
     ("KDE's blur protocol", "LGPL-2.1-or-later", "the description of the window blur, compiled into prev on Linux by the crate wayland-protocols-plasma", "https://invent.kde.org/libraries/plasma-wayland-protocols"),
     ("zbus", "MIT", "vendored with the fix of RUSTSEC-2026-0724, see vendor/PATCHES.md", "https://github.com/z-galaxy/zbus"),

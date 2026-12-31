@@ -39,7 +39,7 @@ smithay-clipboard = { path = "vendor/smithay-clipboard" }
 iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b" }
 iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b" }
 # CPU fallback, the GPU's own texture limit and Wayland mailbox; see scramble-ui's vendor/PATCHES.md.
-iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "dd2b656d81711a1eaeee4b138a3e1c87ccf8885b" }
+iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "79ce32c031f67edaeb03d6171fa42ba629b9afff" }
 # The keyboard layout in use, for the side empty text fields start on; see
 # vendor/PATCHES.md.
 winit = { path = "vendor/winit" }
