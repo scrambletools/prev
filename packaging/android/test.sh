@@ -10,6 +10,7 @@ documents="$(cd "$(dirname "$0")/../app-store/documents" && pwd)"
 app=run.prev.trial
 wait=${WAIT:-3}
 mkdir -p "$results"
+failed=0
 
 density=$(adb shell wm density | awk '{ print $NF }')
 size=$(adb shell wm size | awk '{ print $NF }')
@@ -21,6 +22,20 @@ px() { echo $(($1 * density / 160)); }
 tap() { adb shell input tap "$1" "$2"; sleep "$wait"; }
 bar() { tap $((width - $(px "$1"))) $((${top:-0} + $(px 28))); }
 shot() { adb exec-out screencap -p >"$results/$1.png"; }
+pixels() { adb exec-out screencap | tail -c +$((width * ${top:-0} * 4 + 65)) | md5sum; }
+# Runs a step and says whether the screen, without its status bar, is another one after it.
+changes() {
+    local before after what=$1
+    before=$(pixels)
+    "${@:2}"
+    for _ in 1 2 3 4 5; do
+        sleep "$wait"
+        after=$(pixels)
+        [ "$before" != "$after" ] && { echo "$what: ok"; return; }
+    done
+    echo "$what: the screen did not change" >&2
+    failed=1
+}
 alive() { adb shell pidof "$app" >/dev/null || { echo "prev is not running after $1" >&2; exit 1; }; }
 launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
 stop() { adb shell am force-stop "$app"; sleep 1; }
@@ -53,13 +68,12 @@ done
 stop
 launch
 shot 01-start
-sample
+changes "opening the sample" sample
 shot 02-opened
-adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 120
-sleep "$wait"
+changes "scrolling" adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 120
 shot 03-flung
-adb shell "input tap $((width / 2)) $((height / 2)) & input tap $((width / 2)) $((height / 2)); wait"
-sleep "$wait"
+twice="input tap $((width / 2)) $((height / 2))"
+changes "zooming" adb shell "$twice & $twice; wait"
 shot 04-closer
 alive "reading"
 
@@ -68,18 +82,18 @@ sleep "$wait"
 launch
 shot 05-back-again
 alive "coming back"
+changes "scrolling after coming back" \
+    adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 2)) 300
 
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
-sleep "$wait"
+changes "turning" adb shell settings put system user_rotation 1
 shot 06-landscape
 adb shell settings put system user_rotation 0
 sleep "$wait"
 
-bar 78
+changes "search and its keyboard" bar 78
 shot 07-keyboard
-adb shell input text the
-sleep "$wait"
+changes "typing" adb shell input text the
 shot 08-found
 alive "searching"
 adb shell input keyevent BACK
@@ -90,13 +104,11 @@ adb shell input keyevent BACK
 sleep "$wait"
 shot 09-start-again
 
-adb shell cmd uimode night yes >/dev/null
-sleep "$wait"
+changes "dark mode" adb shell cmd uimode night yes
 shot 10-dark
 adb shell cmd uimode night no >/dev/null
 
-tap $((width / 2)) $((height / 2 + $(px 54)))
-sleep "$wait"
+changes "the picker" tap $((width / 2)) $((height / 2 + $(px 54)))
 shot 11-picker
 stop
 
@@ -105,4 +117,6 @@ shot 12-image
 give Planting-plan.md text/markdown
 shot 13-markdown
 alive "opening files"
+sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 ! grep -E "FATAL EXCEPTION|panicked at|Fatal signal" "$results/log.txt" | grep -v grep
+exit $failed
