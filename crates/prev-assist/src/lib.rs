@@ -217,7 +217,7 @@ impl ModelChoice {
 /// API keys, kept in the system's keychain: the Keychain on macOS, the
 /// Credential Manager on Windows, and the Secret Service on Linux. Each
 /// model's key is under its id, in `service`.
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub mod keys {
     fn entry(service: &str, id: &str) -> Result<keyring::Entry, String> {
         keyring::Entry::new(service, id).map_err(|error| error.to_string())
@@ -246,9 +246,9 @@ pub mod keys {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub mod keys {
-    const NONE: &str = "prev keeps no keys on iOS yet";
+    const NONE: &str = "prev keeps no keys here yet";
 
     pub fn set(_service: &str, _id: &str, _key: &str) -> Result<(), String> {
         Err(NONE.into())

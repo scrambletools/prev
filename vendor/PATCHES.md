@@ -133,7 +133,7 @@ keeps to itself:
 - `src/platform/mod.rs`: the new modules.
 - `src/platform/modifier_supplement.rs` and
   `src/platform_impl/ios/view.rs`: what iced asks of a key event, which
-  winit does not have on iOS, and the keyboard's Return as Enter.
+  winit does not have on iOS or Android, and the keyboard's Return as Enter.
 - `src/platform_impl/ios/window.rs`: a window fills the screen whatever
   size it asks for, as iced always asks for one.
 - `src/platform_impl/ios/frame_clock.rs` (new) and `window.rs`: redraws
@@ -142,6 +142,18 @@ keeps to itself:
   cleared a picture of the whole screen for each frame, never in step
   with the screen, so scrolling shook. A frame may also have a third
   picture to draw in, where iced allows Metal two.
+- `src/platform_impl/android/hooks.rs` (new), `mod.rs` and
+  `src/platform/android.rs`: what winit needs to run under iced on
+  Android. The event loop finds the `AndroidApp` that iced cannot hand
+  it, and starts once Android has given the app a window, as iced opens
+  its own at once. When Android takes the window away and gives a new one,
+  as on the way back from another app, nothing is drawn until prev, told of
+  it, has opened its window again: iced can't swap a dead surface where
+  the GPU is used through OpenGL. The app gives the size of its surface,
+  as the native window keeps the first one after a turn, and two more
+  frames follow a resize. It can show its own keyboard, pass on what it
+  types, and ask for the window's size again when its insets change. The
+  system's light or dark theme is reported.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts prev, which puts
   up its menu bar, before winit's launch handler runs.

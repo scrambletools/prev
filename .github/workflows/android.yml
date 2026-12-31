@@ -1,0 +1,65 @@
+name: Android trial
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/android/bundle.sh --phone
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prev-android-phone
+          path: target/android/*.apk
+
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/android/bundle.sh --emulator
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null || true
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+              -gpu swiftshader_indirect >emulator.log 2>&1 &
+      - name: Try it
+        run: |
+          timeout 600 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          sleep 20
+          packaging/android/test.sh target/android/*.apk target/android-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prev-android-results
+          path: |
+            target/android-results
+            emulator.log

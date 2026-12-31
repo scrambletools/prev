@@ -56,6 +56,7 @@ pub mod pump_events;
     wayland_platform,
     orbital_platform,
     ios_platform,
+    android_platform,
     docsrs
 ))]
 pub mod modifier_supplement;

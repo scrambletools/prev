@@ -6,10 +6,10 @@ use std::path::PathBuf;
 #[cfg(target_os = "linux")]
 pub use portal::*;
 
-#[cfg(not(any(target_os = "linux", target_os = "ios")))]
+#[cfg(not(any(target_os = "linux", target_os = "ios", target_os = "android")))]
 pub use native::*;
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub use none::*;
 
 /// A drop-down menu in a file dialog: id, label, initial option id, and
@@ -194,7 +194,7 @@ mod portal {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "ios")))]
+#[cfg(not(any(target_os = "linux", target_os = "ios", target_os = "android")))]
 mod native {
     use std::path::PathBuf;
 
@@ -355,14 +355,14 @@ mod native {
     }
 }
 
-/// iOS has its own pickers, which `prev-mobile` shows.
-#[cfg(target_os = "ios")]
+/// iOS and Android have their own pickers, which `prev-mobile` shows.
+#[cfg(any(target_os = "ios", target_os = "android"))]
 mod none {
     use std::path::PathBuf;
 
     use super::{Menu, SavedWithMenus};
 
-    const NONE: &str = "prev has no file dialogs on iOS yet";
+    const NONE: &str = "prev has no file dialogs here yet";
 
     pub async fn open_files() -> Result<Vec<PathBuf>, String> {
         Err(NONE.into())

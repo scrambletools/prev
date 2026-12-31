@@ -10,6 +10,12 @@ pub fn pick() {}
 
 pub fn pick_photo() {}
 
+/// iced's own clipboard copies here.
+pub fn copy(_text: &str) {}
+
+/// Only Android has a Back button.
+pub fn leave() {}
+
 pub fn open_url(_url: &str) {}
 
 pub fn font_folders() -> Vec<PathBuf> {

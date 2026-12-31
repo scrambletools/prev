@@ -166,6 +166,9 @@ fn system() -> &'static System {
     SYSTEM.get_or_init(|| {
         let mut database = fontdb::Database::new();
         database.load_system_fonts();
+        if cfg!(target_os = "android") {
+            database.load_fonts_dir("/system/fonts");
+        }
         for folder in ["/run/host/fonts", "/run/host/user-fonts"] {
             if std::path::Path::new(folder).is_dir() {
                 database.load_fonts_dir(folder);

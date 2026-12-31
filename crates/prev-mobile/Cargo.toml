@@ -1,6 +1,6 @@
 [package]
 name = "prev-mobile"
-description = "A trial of prev on iPhone and iPad: opens and reads files"
+description = "A trial of prev on iPhone, iPad and Android: opens and reads files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -26,3 +26,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-photos-ui = { version = "0.3", default-features = false, features = ["std", "PHPicker"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIDocumentPickerViewController", "UIGeometry", "UIResponder", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+log = "0.4"
+winit = { version = "0.30", default-features = false, features = ["android-native-activity"] }

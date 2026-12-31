@@ -239,9 +239,12 @@ fn api() -> Result<&'static Api> {
 
 fn load() -> std::result::Result<Api, String> {
     let places = places();
+    // Android loads it by name, from inside the app's package.
+    let in_package = PathBuf::from(FILE);
     let place = places
         .iter()
         .find(|place| place.exists())
+        .or(cfg!(target_os = "android").then_some(&in_package))
         .ok_or_else(|| format!("there is no {FILE} beside prev"))?;
     // SAFETY: the library is the one that comes with prev, and stays loaded.
     let library = unsafe { libloading::Library::new(place) }.map_err(|error| error.to_string())?;
@@ -284,6 +287,8 @@ fn font_folders() -> Vec<PathBuf> {
         "/run/host/local-fonts",
         "/run/host/user-fonts",
         "/run/current-system/sw/share/X11/fonts",
+        // Android's.
+        "/system/fonts",
     ]
     .map(PathBuf::from)
     .into();

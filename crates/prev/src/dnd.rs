@@ -97,10 +97,10 @@ mod other {
         control_held, register, set_accepted_mimes, set_drag_handler, set_prefer_move, start_drag,
     };
 
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     pub use none::*;
 
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     mod none {
         use super::{Drag, DragEvent};
 

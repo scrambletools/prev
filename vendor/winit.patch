@@ -1,6 +1,6 @@
 diff -ruN a/Cargo.toml b/Cargo.toml
---- a/Cargo.toml	2026-12-31 05:15:22.224107838 +0000
-+++ b/Cargo.toml	2026-12-31 05:15:22.237794998 +0000
+--- a/Cargo.toml	2026-12-31 07:35:35.837985117 +0000
++++ b/Cargo.toml	2026-12-31 07:35:35.843661187 +0000
 @@ -77,6 +77,8 @@
      "wayland-dlopen",
      "wayland-csd-adwaita",
@@ -26,9 +26,24 @@ diff -ruN a/Cargo.toml b/Cargo.toml
      "NSValue",
  ]
  
+diff -ruN a/src/platform/android.rs b/src/platform/android.rs
+--- a/src/platform/android.rs	2026-12-31 07:35:35.833925344 +0000
++++ b/src/platform/android.rs	2026-12-31 07:35:35.840645467 +0000
+@@ -145,6 +145,11 @@
+     }
+ }
+ 
++#[cfg(android_platform)]
++pub use crate::platform_impl::{
++    commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size,
++};
++
+ /// Re-export of the `android_activity` API
+ ///
+ /// Winit re-exports the `android_activity` API for convenience so that most
 diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 --- a/src/platform/drag_drop.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/drag_drop.rs	2026-12-31 05:15:22.228362833 +0000
++++ b/src/platform/drag_drop.rs	2026-12-31 07:35:35.840674248 +0000
 @@ -0,0 +1,37 @@
 +//! prev: drags over a window, for the application to handle itself.
 +//!
@@ -69,7 +84,7 @@ diff -ruN a/src/platform/drag_drop.rs b/src/platform/drag_drop.rs
 +}
 diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 --- a/src/platform/keyboard_layout.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/keyboard_layout.rs	2026-12-31 05:15:22.228425308 +0000
++++ b/src/platform/keyboard_layout.rs	2026-12-31 07:35:35.840701722 +0000
 @@ -0,0 +1,20 @@
 +//! prev: the keyboard layout the user is typing with.
 +//!
@@ -92,8 +107,8 @@ diff -ruN a/src/platform/keyboard_layout.rs b/src/platform/keyboard_layout.rs
 +    *LETTERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(letters);
 +}
 diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2026-12-31 05:15:22.221129534 +0000
-+++ b/src/platform/mod.rs	2026-12-31 05:15:22.228528156 +0000
+--- a/src/platform/mod.rs	2026-12-31 07:35:35.833976561 +0000
++++ b/src/platform/mod.rs	2026-12-31 07:35:35.840730570 +0000
 @@ -11,6 +11,14 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -109,22 +124,23 @@ diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
  pub mod startup_notify;
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
-@@ -47,6 +55,7 @@
+@@ -47,6 +55,8 @@
      x11_platform,
      wayland_platform,
      orbital_platform,
 +    ios_platform,
++    android_platform,
      docsrs
  ))]
  pub mod modifier_supplement;
 diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_supplement.rs
---- a/src/platform/modifier_supplement.rs	2026-12-31 05:15:22.221166682 +0000
-+++ b/src/platform/modifier_supplement.rs	2026-12-31 05:15:22.228538525 +0000
+--- a/src/platform/modifier_supplement.rs	2026-12-31 07:35:35.833987430 +0000
++++ b/src/platform/modifier_supplement.rs	2026-12-31 07:35:35.840663716 +0000
 @@ -22,6 +22,20 @@
      fn key_without_modifiers(&self) -> Key;
  }
  
-+#[cfg(ios_platform)]
++#[cfg(any(ios_platform, android_platform))]
 +impl KeyEventExtModifierSupplement for KeyEvent {
 +    #[inline]
 +    fn text_with_all_modifiers(&self) -> Option<&str> {
@@ -137,13 +153,13 @@ diff -ruN a/src/platform/modifier_supplement.rs b/src/platform/modifier_suppleme
 +    }
 +}
 +
-+#[cfg(not(ios_platform))]
++#[cfg(not(any(ios_platform, android_platform)))]
  impl KeyEventExtModifierSupplement for KeyEvent {
      #[inline]
      fn text_with_all_modifiers(&self) -> Option<&str> {
 diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 --- a/src/platform/open_files.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/open_files.rs	2026-12-31 05:15:22.228584839 +0000
++++ b/src/platform/open_files.rs	2026-12-31 07:35:35.840780513 +0000
 @@ -0,0 +1,35 @@
 +//! prev: files macOS asks the application to open.
 +//!
@@ -182,7 +198,7 @@ diff -ruN a/src/platform/open_files.rs b/src/platform/open_files.rs
 +}
 diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 --- a/src/platform/pinch.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform/pinch.rs	2026-12-31 05:15:22.228674700 +0000
++++ b/src/platform/pinch.rs	2026-12-31 07:35:35.840804316 +0000
 @@ -0,0 +1,32 @@
 +//! prev: two fingers pinching on a Mac's trackpad, told in a way that
 +//! passes through iced.
@@ -216,9 +232,354 @@ diff -ruN a/src/platform/pinch.rs b/src/platform/pinch.rs
 +    *zoom = (before + magnification).max(LEAST);
 +    (*zoom / before).ln() * SCALE
 +}
+diff -ruN a/src/platform_impl/android/hooks.rs b/src/platform_impl/android/hooks.rs
+--- a/src/platform_impl/android/hooks.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/src/platform_impl/android/hooks.rs	2026-12-31 07:35:35.841011187 +0000
+@@ -0,0 +1,93 @@
++//! What an app under a toolkit such as iced cannot reach through winit: the `AndroidApp` it starts
++//! with, a keyboard of the app's own, the text it types and a new layout when the insets change.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
++
++use android_activity::{AndroidApp, AndroidAppWaker};
++
++static APP: OnceLock<(AndroidApp, AndroidAppWaker)> = OnceLock::new();
++static KEYBOARD: OnceLock<fn(bool)> = OnceLock::new();
++static RETURNED: OnceLock<fn()> = OnceLock::new();
++static TEXT: Mutex<Vec<String>> = Mutex::new(Vec::new());
++static SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
++static RELAYOUT: AtomicBool = AtomicBool::new(false);
++
++fn text() -> MutexGuard<'static, Vec<String>> {
++    TEXT.lock().unwrap_or_else(PoisonError::into_inner)
++}
++
++fn wake() {
++    if let Some((_, waker)) = APP.get() {
++        waker.wake();
++    }
++}
++
++/// The app of event loops built without [`with_android_app`].
++///
++/// [`with_android_app`]: crate::platform::android::EventLoopBuilderExtAndroid::with_android_app
++pub fn set_android_app(app: AndroidApp) {
++    let waker = app.create_waker();
++    let _ = APP.set((app, waker));
++}
++
++/// Shows or hides the keyboard in place of the activity's own call.
++pub fn set_keyboard_handler(handler: fn(bool)) {
++    let _ = KEYBOARD.set(handler);
++}
++
++/// Called when Android gives the app a new window to draw in, as on the way back from another app.
++/// The surfaces of the one before are dead, so the app has to make its window again; until it does,
++/// it is asked to draw nothing.
++pub fn set_return_handler(handler: fn()) {
++    let _ = RETURNED.set(handler);
++}
++
++/// Reports `text` as an input method's.
++pub fn commit_text(typed: String) {
++    text().push(typed);
++    wake();
++}
++
++/// The size of the window's surface, as Android's `surfaceChanged` has it. The native window's own
++/// is of no use after the first frame: it stays at what the swapchain asked for.
++pub fn set_size(width: u32, height: u32) {
++    *SIZE.lock().unwrap_or_else(PoisonError::into_inner) = Some((width, height));
++    relayout();
++}
++
++/// Reports the window's size again, such as when its insets changed.
++pub fn relayout() {
++    RELAYOUT.store(true, Ordering::Release);
++    wake();
++}
++
++pub(super) fn size() -> Option<(u32, u32)> {
++    *SIZE.lock().unwrap_or_else(PoisonError::into_inner)
++}
++
++pub(super) fn android_app() -> Option<AndroidApp> {
++    APP.get().map(|(app, _)| app.clone())
++}
++
++pub(super) fn window_returned() {
++    if let Some(handler) = RETURNED.get() {
++        handler();
++    }
++}
++
++pub(super) fn show_keyboard(show: bool) -> bool {
++    KEYBOARD.get().map(|handler| handler(show)).is_some()
++}
++
++pub(super) fn take_text() -> Vec<String> {
++    std::mem::take(&mut *text())
++}
++
++pub(super) fn take_relayout() -> bool {
++    RELAYOUT.swap(false, Ordering::AcqRel)
++}
++
++pub(super) fn has_incoming() -> bool {
++    RELAYOUT.load(Ordering::Acquire) || !text().is_empty()
++}
+diff -ruN a/src/platform_impl/android/mod.rs b/src/platform_impl/android/mod.rs
+--- a/src/platform_impl/android/mod.rs	2026-12-31 07:35:35.834172380 +0000
++++ b/src/platform_impl/android/mod.rs	2026-12-31 07:35:35.840966622 +0000
+@@ -25,13 +25,18 @@
+     WindowButtons, WindowLevel,
+ };
+ 
++mod hooks;
+ mod keycodes;
+ 
++pub use hooks::{commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size};
++
+ pub(crate) use crate::cursor::{
+     NoCustomCursor as PlatformCustomCursor, NoCustomCursor as PlatformCustomCursorSource,
+ };
+ pub(crate) use crate::icon::NoIcon as PlatformIcon;
+ 
++/// Whether the app has a window made since Android last gave it one to draw in.
++static DRAWABLE: AtomicBool = AtomicBool::new(false);
+ static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
+ 
+ /// Returns the minimum `Option<Duration>`, taking into account that `None`
+@@ -41,6 +46,13 @@
+     a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+ }
+ 
++fn theme(app: &AndroidApp) -> Theme {
++    match app.config().ui_mode_night() {
++        android_activity::ndk::configuration::UiModeNight::Yes => Theme::Dark,
++        _ => Theme::Light,
++    }
++}
++
+ struct PeekableReceiver<T> {
+     recv: mpsc::Receiver<T>,
+     first: Option<T>,
+@@ -139,7 +151,10 @@
+     user_events_receiver: PeekableReceiver<T>, // must wake looper whenever something gets sent
+     loop_running: bool,                        // Dispatched `NewEvents<Init>`
+     running: bool,
++    has_window: bool,
+     pending_redraw: bool,
++    // Frames still to draw after a resize: with GL the first can have the old size.
++    settling: u8,
+     cause: StartCause,
+     ignore_volume_keys: bool,
+     combining_accent: Option<char>,
+@@ -163,7 +178,8 @@
+     ) -> Result<Self, EventLoopError> {
+         let (user_events_sender, user_events_receiver) = mpsc::channel();
+ 
+-        let android_app = attributes.android_app.as_ref().expect(
++        let shared = hooks::android_app();
++        let android_app = attributes.android_app.as_ref().or(shared.as_ref()).expect(
+             "An `AndroidApp` as passed to android_main() is required to create an `EventLoop` on \
+              Android",
+         );
+@@ -188,7 +204,9 @@
+             user_events_receiver: PeekableReceiver::from_recv(user_events_receiver),
+             loop_running: false,
+             running: false,
++            has_window: false,
+             pending_redraw: false,
++            settling: 0,
+             cause: StartCause::Init,
+             ignore_volume_keys: attributes.ignore_volume_keys,
+             combining_accent: None,
+@@ -203,7 +221,7 @@
+ 
+         let cause = self.cause;
+         let mut pending_redraw = self.pending_redraw;
+-        let mut resized = false;
++        let mut resized = hooks::take_relayout();
+ 
+         callback(event::Event::NewEvents(cause), self.window_target());
+ 
+@@ -212,9 +230,13 @@
+ 
+             match event {
+                 MainEvent::InitWindow { .. } => {
++                    self.has_window = true;
+                     callback(event::Event::Resumed, self.window_target());
++                    hooks::window_returned();
+                 },
+                 MainEvent::TerminateWindow { .. } => {
++                    self.has_window = false;
++                    DRAWABLE.store(false, Ordering::Relaxed);
+                     callback(event::Event::Suspended, self.window_target());
+                 },
+                 MainEvent::WindowResized { .. } => resized = true,
+@@ -261,6 +283,14 @@
+                         };
+                         callback(event, self.window_target());
+                     }
++                    let theme = theme(&self.android_app);
++                    callback(
++                        event::Event::WindowEvent {
++                            window_id: window::WindowId(WindowId),
++                            event: event::WindowEvent::ThemeChanged(theme),
++                        },
++                        self.window_target(),
++                    );
+                 },
+                 MainEvent::LowMemory => {
+                     callback(event::Event::MemoryWarning, self.window_target());
+@@ -322,6 +352,16 @@
+             },
+         }
+ 
++        for text in hooks::take_text() {
++            callback(
++                event::Event::WindowEvent {
++                    window_id: window::WindowId(WindowId),
++                    event: event::WindowEvent::Ime(event::Ime::Commit(text)),
++                },
++                self.window_target(),
++            );
++        }
++
+         // Empty the user event buffer
+         {
+             while let Ok(event) = self.user_events_receiver.try_recv() {
+@@ -329,25 +369,21 @@
+             }
+         }
+ 
+-        if self.running {
++        if self.running && DRAWABLE.load(Ordering::Relaxed) {
+             if resized {
+-                let size = if let Some(native_window) = self.android_app.native_window().as_ref() {
+-                    let width = native_window.width() as _;
+-                    let height = native_window.height() as _;
+-                    PhysicalSize::new(width, height)
+-                } else {
+-                    PhysicalSize::new(0, 0)
+-                };
++                let size = MonitorHandle::new(self.android_app.clone()).size();
+                 let event = event::Event::WindowEvent {
+                     window_id: window::WindowId(WindowId),
+                     event: event::WindowEvent::Resized(size),
+                 };
+                 callback(event, self.window_target());
++                self.settling = 2;
+             }
+ 
+             pending_redraw |= self.redraw_flag.get_and_reset();
+-            if pending_redraw {
+-                pending_redraw = false;
++            if pending_redraw || self.settling > 0 {
++                pending_redraw = self.settling > 0;
++                self.settling = self.settling.saturating_sub(1);
+                 let event = event::Event::WindowEvent {
+                     window_id: window::WindowId(WindowId),
+                     event: event::WindowEvent::RedrawRequested,
+@@ -520,6 +556,22 @@
+             self.pending_redraw = false;
+             self.cause = StartCause::Init;
+ 
++            // Nothing can be drawn, or a surface made, before Android gives the app its window.
++            while !(self.running && self.has_window) && !self.exiting() {
++                let app = self.android_app.clone();
++                app.poll_events(None, |event| {
++                    if let android_activity::PollEvent::Main(event) = event {
++                        match event {
++                            MainEvent::Resume { .. } => self.running = true,
++                            MainEvent::Pause => self.running = false,
++                            MainEvent::InitWindow { .. } => self.has_window = true,
++                            MainEvent::TerminateWindow { .. } => self.has_window = false,
++                            _ => {},
++                        }
++                    }
++                });
++            }
++
+             // run the initial loop iteration
+             self.single_iteration(None, &mut callback);
+         }
+@@ -549,7 +601,11 @@
+         self.pending_redraw |= self.redraw_flag.get_and_reset();
+ 
+         timeout =
+-            if self.running && (self.pending_redraw || self.user_events_receiver.has_incoming()) {
++            if self.running
++                && ((self.pending_redraw && DRAWABLE.load(Ordering::Relaxed))
++                    || self.user_events_receiver.has_incoming()
++                    || hooks::has_incoming())
++            {
+                 // If we already have work to do then we don't want to block on the next poll
+                 Some(Duration::ZERO)
+             } else {
+@@ -580,7 +636,9 @@
+                     // We also ignore wake ups while suspended.
+                     self.pending_redraw |= self.redraw_flag.get_and_reset();
+                     if !self.running
+-                        || (!self.pending_redraw && !self.user_events_receiver.has_incoming())
++                        || (!self.pending_redraw
++                            && !self.user_events_receiver.has_incoming()
++                            && !hooks::has_incoming())
+                     {
+                         return;
+                     }
+@@ -686,7 +744,7 @@
+ 
+     #[inline]
+     pub fn system_theme(&self) -> Option<Theme> {
+-        None
++        Some(theme(&self.app))
+     }
+ 
+     #[cfg(feature = "rwh_06")]
+@@ -785,6 +843,7 @@
+         _window_attrs: window::WindowAttributes,
+     ) -> Result<Self, error::OsError> {
+         // FIXME this ignores requested window attributes
++        DRAWABLE.store(true, Ordering::Relaxed);
+ 
+         Ok(Self { app: el.app.clone(), redraw_requester: el.redraw_requester.clone() })
+     }
+@@ -916,6 +975,9 @@
+     pub fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
+ 
+     pub fn set_ime_allowed(&self, allowed: bool) {
++        if hooks::show_keyboard(allowed) {
++            return;
++        }
+         if allowed {
+             self.app.show_soft_input(true);
+         } else {
+@@ -1030,7 +1092,7 @@
+     pub fn set_theme(&self, _theme: Option<Theme>) {}
+ 
+     pub fn theme(&self) -> Option<Theme> {
+-        None
++        Some(theme(&self.app))
+     }
+ 
+     pub fn set_content_protected(&self, _protected: bool) {}
+@@ -1081,7 +1143,9 @@
+     }
+ 
+     pub fn size(&self) -> PhysicalSize<u32> {
+-        if let Some(native_window) = self.app.native_window() {
++        if let Some((width, height)) = hooks::size() {
++            PhysicalSize::new(width, height)
++        } else if let Some(native_window) = self.app.native_window() {
+             PhysicalSize::new(native_window.width() as _, native_window.height() as _)
+         } else {
+             PhysicalSize::new(0, 0)
 diff -ruN a/src/platform_impl/ios/app_state.rs b/src/platform_impl/ios/app_state.rs
---- a/src/platform_impl/ios/app_state.rs	2026-12-31 05:15:22.221448053 +0000
-+++ b/src/platform_impl/ios/app_state.rs	2026-12-31 05:15:22.229498732 +0000
+--- a/src/platform_impl/ios/app_state.rs	2026-12-31 07:35:35.834210989 +0000
++++ b/src/platform_impl/ios/app_state.rs	2026-12-31 07:35:35.841039972 +0000
 @@ -437,24 +437,6 @@
      window.makeKeyAndVisible();
  }
@@ -246,7 +607,7 @@ diff -ruN a/src/platform_impl/ios/app_state.rs b/src/platform_impl/ios/app_state
  }
 diff -ruN a/src/platform_impl/ios/frame_clock.rs b/src/platform_impl/ios/frame_clock.rs
 --- a/src/platform_impl/ios/frame_clock.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/src/platform_impl/ios/frame_clock.rs	2026-12-31 05:15:22.229481177 +0000
++++ b/src/platform_impl/ios/frame_clock.rs	2026-12-31 07:35:35.841090116 +0000
 @@ -0,0 +1,132 @@
 +//! Redraws in step with the screen, at the full rate it has.
 +
@@ -381,8 +742,8 @@ diff -ruN a/src/platform_impl/ios/frame_clock.rs b/src/platform_impl/ios/frame_c
 +    }
 +}
 diff -ruN a/src/platform_impl/ios/mod.rs b/src/platform_impl/ios/mod.rs
---- a/src/platform_impl/ios/mod.rs	2026-12-31 05:15:22.221489058 +0000
-+++ b/src/platform_impl/ios/mod.rs	2026-12-31 05:15:22.229532879 +0000
+--- a/src/platform_impl/ios/mod.rs	2026-12-31 07:35:35.834251838 +0000
++++ b/src/platform_impl/ios/mod.rs	2026-12-31 07:35:35.841107620 +0000
 @@ -2,6 +2,7 @@
  
  mod app_state;
@@ -392,8 +753,8 @@ diff -ruN a/src/platform_impl/ios/mod.rs b/src/platform_impl/ios/mod.rs
  mod notification_center;
  mod view;
 diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
---- a/src/platform_impl/ios/view.rs	2026-12-31 05:15:22.221526596 +0000
-+++ b/src/platform_impl/ios/view.rs	2026-12-31 05:15:22.229566299 +0000
+--- a/src/platform_impl/ios/view.rs	2026-12-31 07:35:35.834294851 +0000
++++ b/src/platform_impl/ios/view.rs	2026-12-31 07:35:35.841142745 +0000
 @@ -563,7 +563,11 @@
                                  state,
                                  location: KeyLocation::Standard,
@@ -408,8 +769,8 @@ diff -ruN a/src/platform_impl/ios/view.rs b/src/platform_impl/ios/view.rs
                                      NativeKeyCode::Unidentified,
                                  ),
 diff -ruN a/src/platform_impl/ios/window.rs b/src/platform_impl/ios/window.rs
---- a/src/platform_impl/ios/window.rs	2026-12-31 05:15:22.221559432 +0000
-+++ b/src/platform_impl/ios/window.rs	2026-12-31 05:15:22.229601751 +0000
+--- a/src/platform_impl/ios/window.rs	2026-12-31 07:35:35.834327903 +0000
++++ b/src/platform_impl/ios/window.rs	2026-12-31 07:35:35.841173972 +0000
 @@ -4,9 +4,9 @@
  
  use objc2::rc::Retained;
@@ -498,8 +859,8 @@ diff -ruN a/src/platform_impl/ios/window.rs b/src/platform_impl/ios/window.rs
      }
  
 diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linux/common/xkb/state.rs
---- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 05:15:22.221807699 +0000
-+++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 05:15:22.229715783 +0000
+--- a/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 07:35:35.834461615 +0000
++++ b/src/platform_impl/linux/common/xkb/state.rs	2026-12-31 07:35:35.841302951 +0000
 @@ -7,7 +7,8 @@
  #[cfg(x11_platform)]
  use x11_dl::xlib_xcb::xcb_connection_t;
@@ -589,8 +950,8 @@ diff -ruN a/src/platform_impl/linux/common/xkb/state.rs b/src/platform_impl/linu
  
      /// Reload the modifiers.
 diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
---- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 05:15:22.221880368 +0000
-+++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 05:15:22.229773505 +0000
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 07:35:35.834529013 +0000
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-31 07:35:35.841376787 +0000
 @@ -359,8 +359,13 @@
          // Drain the pending compositor updates.
          self.with_state(|state| compositor_updates.append(&mut state.window_compositor_updates));
@@ -642,8 +1003,8 @@ diff -ruN a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_imp
                  }
  
 diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
---- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 05:15:22.222042798 +0000
-+++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 05:15:22.229902325 +0000
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 07:35:35.834670837 +0000
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs	2026-12-31 07:35:35.841515119 +0000
 @@ -203,10 +203,12 @@
                          )
                      } else {
@@ -662,8 +1023,8 @@ diff -ruN a/src/platform_impl/linux/wayland/seat/pointer/mod.rs b/src/platform_i
  
                      self.events_sink.push_window_event(
 diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 05:15:22.222262908 +0000
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 05:15:22.230089354 +0000
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 07:35:35.834924947 +0000
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-31 07:35:35.841716604 +0000
 @@ -190,6 +190,7 @@
          let window_requests = WindowRequests {
              redraw_requested: AtomicBool::new(true),
@@ -710,8 +1071,8 @@ diff -ruN a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/li
  
  impl TryFrom<&str> for Theme {
 diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_state.rs
---- a/src/platform_impl/macos/app_state.rs	2026-12-31 05:15:22.222858481 +0000
-+++ b/src/platform_impl/macos/app_state.rs	2026-12-31 05:15:22.231451186 +0000
+--- a/src/platform_impl/macos/app_state.rs	2026-12-31 07:35:35.836369267 +0000
++++ b/src/platform_impl/macos/app_state.rs	2026-12-31 07:35:35.842388979 +0000
 @@ -8,7 +8,9 @@
  use objc2_app_kit::{
      NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSRunningApplication,
@@ -755,8 +1116,8 @@ diff -ruN a/src/platform_impl/macos/app_state.rs b/src/platform_impl/macos/app_s
              // overriding of the default menu even if it's created
              menu::initialize(&app);
 diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.rs
---- a/src/platform_impl/macos/cursor.rs	2026-12-31 05:15:22.222874185 +0000
-+++ b/src/platform_impl/macos/cursor.rs	2026-12-31 05:15:22.231597696 +0000
+--- a/src/platform_impl/macos/cursor.rs	2026-12-31 07:35:35.836386427 +0000
++++ b/src/platform_impl/macos/cursor.rs	2026-12-31 07:35:35.842405983 +0000
 @@ -6,6 +6,7 @@
  use objc2::runtime::Sel;
  use objc2::{msg_send, msg_send_id, sel, ClassType};
@@ -887,8 +1248,8 @@ diff -ruN a/src/platform_impl/macos/cursor.rs b/src/platform_impl/macos/cursor.r
      unsafe { load_webkit_cursor(ns_string!("cell")) }
  }
 diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
---- a/src/platform_impl/macos/ffi.rs	2026-12-31 05:15:22.222928347 +0000
-+++ b/src/platform_impl/macos/ffi.rs	2026-12-31 05:15:22.231900080 +0000
+--- a/src/platform_impl/macos/ffi.rs	2026-12-31 07:35:35.836458076 +0000
++++ b/src/platform_impl/macos/ffi.rs	2026-12-31 07:35:35.842468460 +0000
 @@ -10,7 +10,9 @@
  use core_foundation::uuid::CFUUIDRef;
  use core_graphics::base::CGError;
@@ -910,8 +1271,8 @@ diff -ruN a/src/platform_impl/macos/ffi.rs b/src/platform_impl/macos/ffi.rs
          connection_id: *mut AnyObject,
          window_id: NSInteger,
 diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
---- a/src/platform_impl/macos/view.rs	2026-12-31 05:15:22.223000890 +0000
-+++ b/src/platform_impl/macos/view.rs	2026-12-31 05:15:22.232557408 +0000
+--- a/src/platform_impl/macos/view.rs	2026-12-31 07:35:35.836570896 +0000
++++ b/src/platform_impl/macos/view.rs	2026-12-31 07:35:35.842542485 +0000
 @@ -24,13 +24,14 @@
  };
  use super::window::WinitWindow;
@@ -1058,8 +1419,8 @@ diff -ruN a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          let mut cursor_state = self.ivars().cursor_state.borrow_mut();
          cursor_state.cursor = icon;
 diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos/window_delegate.rs
---- a/src/platform_impl/macos/window_delegate.rs	2026-12-31 05:15:22.223046371 +0000
-+++ b/src/platform_impl/macos/window_delegate.rs	2026-12-31 05:15:22.232920436 +0000
+--- a/src/platform_impl/macos/window_delegate.rs	2026-12-31 07:35:35.836626043 +0000
++++ b/src/platform_impl/macos/window_delegate.rs	2026-12-31 07:35:35.842575641 +0000
 @@ -367,15 +367,19 @@
      unsafe impl NSDraggingDestination for WindowDelegate {
          /// Invoked when the dragged image enters destination bounds or frame
@@ -1232,8 +1593,8 @@ diff -ruN a/src/platform_impl/macos/window_delegate.rs b/src/platform_impl/macos
  
      #[inline]
 diff -ruN a/src/window.rs b/src/window.rs
---- a/src/window.rs	2026-12-31 05:15:22.224069874 +0000
-+++ b/src/window.rs	2026-12-31 05:15:22.237701893 +0000
+--- a/src/window.rs	2026-12-31 07:35:35.837943306 +0000
++++ b/src/window.rs	2026-12-31 07:35:35.843621878 +0000
 @@ -1423,7 +1423,13 @@
      ///   cursor is shown.
      #[inline]

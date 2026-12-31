@@ -22,7 +22,7 @@ pub trait KeyEventExtModifierSupplement {
     fn key_without_modifiers(&self) -> Key;
 }
 
-#[cfg(ios_platform)]
+#[cfg(any(ios_platform, android_platform))]
 impl KeyEventExtModifierSupplement for KeyEvent {
     #[inline]
     fn text_with_all_modifiers(&self) -> Option<&str> {
@@ -35,7 +35,7 @@ impl KeyEventExtModifierSupplement for KeyEvent {
     }
 }
 
-#[cfg(not(ios_platform))]
+#[cfg(not(any(ios_platform, android_platform)))]
 impl KeyEventExtModifierSupplement for KeyEvent {
     #[inline]
     fn text_with_all_modifiers(&self) -> Option<&str> {

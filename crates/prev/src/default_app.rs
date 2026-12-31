@@ -622,7 +622,7 @@ mod platform {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 mod platform {
     use super::{Failure, Outcome, Status};
 

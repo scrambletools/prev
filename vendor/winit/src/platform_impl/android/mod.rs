@@ -25,13 +25,18 @@ use crate::window::{
     WindowButtons, WindowLevel,
 };
 
+mod hooks;
 mod keycodes;
+
+pub use hooks::{commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size};
 
 pub(crate) use crate::cursor::{
     NoCustomCursor as PlatformCustomCursor, NoCustomCursor as PlatformCustomCursorSource,
 };
 pub(crate) use crate::icon::NoIcon as PlatformIcon;
 
+/// Whether the app has a window made since Android last gave it one to draw in.
+static DRAWABLE: AtomicBool = AtomicBool::new(false);
 static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
 
 /// Returns the minimum `Option<Duration>`, taking into account that `None`
@@ -39,6 +44,13 @@ static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
     a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+}
+
+fn theme(app: &AndroidApp) -> Theme {
+    match app.config().ui_mode_night() {
+        android_activity::ndk::configuration::UiModeNight::Yes => Theme::Dark,
+        _ => Theme::Light,
+    }
 }
 
 struct PeekableReceiver<T> {
@@ -139,7 +151,10 @@ pub struct EventLoop<T: 'static> {
     user_events_receiver: PeekableReceiver<T>, // must wake looper whenever something gets sent
     loop_running: bool,                        // Dispatched `NewEvents<Init>`
     running: bool,
+    has_window: bool,
     pending_redraw: bool,
+    // Frames still to draw after a resize: with GL the first can have the old size.
+    settling: u8,
     cause: StartCause,
     ignore_volume_keys: bool,
     combining_accent: Option<char>,
@@ -163,7 +178,8 @@ impl<T: 'static> EventLoop<T> {
     ) -> Result<Self, EventLoopError> {
         let (user_events_sender, user_events_receiver) = mpsc::channel();
 
-        let android_app = attributes.android_app.as_ref().expect(
+        let shared = hooks::android_app();
+        let android_app = attributes.android_app.as_ref().or(shared.as_ref()).expect(
             "An `AndroidApp` as passed to android_main() is required to create an `EventLoop` on \
              Android",
         );
@@ -188,7 +204,9 @@ impl<T: 'static> EventLoop<T> {
             user_events_receiver: PeekableReceiver::from_recv(user_events_receiver),
             loop_running: false,
             running: false,
+            has_window: false,
             pending_redraw: false,
+            settling: 0,
             cause: StartCause::Init,
             ignore_volume_keys: attributes.ignore_volume_keys,
             combining_accent: None,
@@ -203,7 +221,7 @@ impl<T: 'static> EventLoop<T> {
 
         let cause = self.cause;
         let mut pending_redraw = self.pending_redraw;
-        let mut resized = false;
+        let mut resized = hooks::take_relayout();
 
         callback(event::Event::NewEvents(cause), self.window_target());
 
@@ -212,9 +230,13 @@ impl<T: 'static> EventLoop<T> {
 
             match event {
                 MainEvent::InitWindow { .. } => {
+                    self.has_window = true;
                     callback(event::Event::Resumed, self.window_target());
+                    hooks::window_returned();
                 },
                 MainEvent::TerminateWindow { .. } => {
+                    self.has_window = false;
+                    DRAWABLE.store(false, Ordering::Relaxed);
                     callback(event::Event::Suspended, self.window_target());
                 },
                 MainEvent::WindowResized { .. } => resized = true,
@@ -261,6 +283,14 @@ impl<T: 'static> EventLoop<T> {
                         };
                         callback(event, self.window_target());
                     }
+                    let theme = theme(&self.android_app);
+                    callback(
+                        event::Event::WindowEvent {
+                            window_id: window::WindowId(WindowId),
+                            event: event::WindowEvent::ThemeChanged(theme),
+                        },
+                        self.window_target(),
+                    );
                 },
                 MainEvent::LowMemory => {
                     callback(event::Event::MemoryWarning, self.window_target());
@@ -322,6 +352,16 @@ impl<T: 'static> EventLoop<T> {
             },
         }
 
+        for text in hooks::take_text() {
+            callback(
+                event::Event::WindowEvent {
+                    window_id: window::WindowId(WindowId),
+                    event: event::WindowEvent::Ime(event::Ime::Commit(text)),
+                },
+                self.window_target(),
+            );
+        }
+
         // Empty the user event buffer
         {
             while let Ok(event) = self.user_events_receiver.try_recv() {
@@ -329,25 +369,21 @@ impl<T: 'static> EventLoop<T> {
             }
         }
 
-        if self.running {
+        if self.running && DRAWABLE.load(Ordering::Relaxed) {
             if resized {
-                let size = if let Some(native_window) = self.android_app.native_window().as_ref() {
-                    let width = native_window.width() as _;
-                    let height = native_window.height() as _;
-                    PhysicalSize::new(width, height)
-                } else {
-                    PhysicalSize::new(0, 0)
-                };
+                let size = MonitorHandle::new(self.android_app.clone()).size();
                 let event = event::Event::WindowEvent {
                     window_id: window::WindowId(WindowId),
                     event: event::WindowEvent::Resized(size),
                 };
                 callback(event, self.window_target());
+                self.settling = 2;
             }
 
             pending_redraw |= self.redraw_flag.get_and_reset();
-            if pending_redraw {
-                pending_redraw = false;
+            if pending_redraw || self.settling > 0 {
+                pending_redraw = self.settling > 0;
+                self.settling = self.settling.saturating_sub(1);
                 let event = event::Event::WindowEvent {
                     window_id: window::WindowId(WindowId),
                     event: event::WindowEvent::RedrawRequested,
@@ -520,6 +556,22 @@ impl<T: 'static> EventLoop<T> {
             self.pending_redraw = false;
             self.cause = StartCause::Init;
 
+            // Nothing can be drawn, or a surface made, before Android gives the app its window.
+            while !(self.running && self.has_window) && !self.exiting() {
+                let app = self.android_app.clone();
+                app.poll_events(None, |event| {
+                    if let android_activity::PollEvent::Main(event) = event {
+                        match event {
+                            MainEvent::Resume { .. } => self.running = true,
+                            MainEvent::Pause => self.running = false,
+                            MainEvent::InitWindow { .. } => self.has_window = true,
+                            MainEvent::TerminateWindow { .. } => self.has_window = false,
+                            _ => {},
+                        }
+                    }
+                });
+            }
+
             // run the initial loop iteration
             self.single_iteration(None, &mut callback);
         }
@@ -549,7 +601,11 @@ impl<T: 'static> EventLoop<T> {
         self.pending_redraw |= self.redraw_flag.get_and_reset();
 
         timeout =
-            if self.running && (self.pending_redraw || self.user_events_receiver.has_incoming()) {
+            if self.running
+                && ((self.pending_redraw && DRAWABLE.load(Ordering::Relaxed))
+                    || self.user_events_receiver.has_incoming()
+                    || hooks::has_incoming())
+            {
                 // If we already have work to do then we don't want to block on the next poll
                 Some(Duration::ZERO)
             } else {
@@ -580,7 +636,9 @@ impl<T: 'static> EventLoop<T> {
                     // We also ignore wake ups while suspended.
                     self.pending_redraw |= self.redraw_flag.get_and_reset();
                     if !self.running
-                        || (!self.pending_redraw && !self.user_events_receiver.has_incoming())
+                        || (!self.pending_redraw
+                            && !self.user_events_receiver.has_incoming()
+                            && !hooks::has_incoming())
                     {
                         return;
                     }
@@ -686,7 +744,7 @@ impl ActiveEventLoop {
 
     #[inline]
     pub fn system_theme(&self) -> Option<Theme> {
-        None
+        Some(theme(&self.app))
     }
 
     #[cfg(feature = "rwh_06")]
@@ -785,6 +843,7 @@ impl Window {
         _window_attrs: window::WindowAttributes,
     ) -> Result<Self, error::OsError> {
         // FIXME this ignores requested window attributes
+        DRAWABLE.store(true, Ordering::Relaxed);
 
         Ok(Self { app: el.app.clone(), redraw_requester: el.redraw_requester.clone() })
     }
@@ -916,6 +975,9 @@ impl Window {
     pub fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
 
     pub fn set_ime_allowed(&self, allowed: bool) {
+        if hooks::show_keyboard(allowed) {
+            return;
+        }
         if allowed {
             self.app.show_soft_input(true);
         } else {
@@ -1030,7 +1092,7 @@ impl Window {
     pub fn set_theme(&self, _theme: Option<Theme>) {}
 
     pub fn theme(&self) -> Option<Theme> {
-        None
+        Some(theme(&self.app))
     }
 
     pub fn set_content_protected(&self, _protected: bool) {}
@@ -1081,7 +1143,9 @@ impl MonitorHandle {
     }
 
     pub fn size(&self) -> PhysicalSize<u32> {
-        if let Some(native_window) = self.app.native_window() {
+        if let Some((width, height)) = hooks::size() {
+            PhysicalSize::new(width, height)
+        } else if let Some(native_window) = self.app.native_window() {
             PhysicalSize::new(native_window.width() as _, native_window.height() as _)
         } else {
             PhysicalSize::new(0, 0)
