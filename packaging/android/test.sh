@@ -74,7 +74,7 @@ shot 02-opened
 changes "scrolling" adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 120
 shot 03-flung
 twice="input tap $((width / 2)) $((height / 2))"
-changes "zooming" adb shell "$twice & $twice; wait"
+changes "zooming" adb shell "$twice & sleep 0.15; $twice; wait"
 shot 04-closer
 alive "reading"
 
