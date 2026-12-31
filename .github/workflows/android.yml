@@ -47,15 +47,19 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | "$sdk/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null || true
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu swiftshader_indirect >emulator.log 2>&1 &
       - name: Try it
         run: |
-          timeout 600 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          timeout 400 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
           sleep 20
           packaging/android/test.sh target/android/*.apk target/android-results
+      - if: failure()
+        run: tail -40 emulator.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
