@@ -19,7 +19,8 @@ use winit::window::Theme;
 type Open = Box<dyn Fn(PathBuf) + Send + Sync>;
 
 /// Markdown often comes as `application/octet-stream`.
-const OPENS: &str = "application/pdf image/* text/* application/octet-stream";
+const OPENS: &str = "application/pdf image/* text/* application/json application/xml \
+    application/yaml application/x-yaml application/toml application/octet-stream";
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 static OPEN: OnceLock<Open> = OnceLock::new();

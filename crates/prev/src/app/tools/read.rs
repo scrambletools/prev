@@ -620,7 +620,7 @@ fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
             };
             answer.clone().later(Task::perform(
                 async move {
-                    let text = off_thread(move || std::fs::read_to_string(&path))
+                    let text = off_thread(move || prev::encoding::read(&path))
                         .await?
                         .map_err(failed)?;
                     Ok(Output::Text(text))
@@ -688,7 +688,7 @@ fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
             };
             answer.clone().later(Task::perform(
                 async move {
-                    let text = off_thread(move || std::fs::read_to_string(&path))
+                    let text = off_thread(move || prev::encoding::read(&path))
                         .await?
                         .map_err(failed)?;
                     let needle = query.to_lowercase();

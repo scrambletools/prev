@@ -24,6 +24,7 @@ winresource = "0.1"
 
 [dependencies]
 bytes = "1"
+encoding_rs = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "image-without-codecs", "markdown"] }
 iced_runtime = "0.14"

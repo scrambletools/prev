@@ -4230,6 +4230,7 @@ dependencies = [
  "bytes",
  "chrono",
  "clipboard-win",
+ "encoding_rs",
  "i18n-embed",
  "i18n-embed-fl",
  "iced",

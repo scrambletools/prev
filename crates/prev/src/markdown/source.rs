@@ -76,7 +76,7 @@ pub fn write_text(path: &Path, text: &str, keep: bool) -> Result<(), String> {
             .keep(path)
             .map_err(|error| crate::fl!("editor-keep-failed", error = error.to_string()))?;
     }
-    prev_store::atomic::write(path, text.as_bytes())
+    prev_store::atomic::write(path, &crate::encoding::for_file(path, text))
         .map_err(|error| crate::fl!("editor-save-failed", error = error.to_string()))
 }
 

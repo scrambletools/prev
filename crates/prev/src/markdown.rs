@@ -454,7 +454,7 @@ fn read(path: PathBuf, largest: Option<u64>) -> oneshot::Receiver<Result<String,
         let result = if too_large {
             Err(crate::fl!("editor-too-large"))
         } else {
-            std::fs::read_to_string(&path).map_err(|error| error.to_string())
+            crate::encoding::read(&path).map_err(|error| error.to_string())
         };
         let _ = sender.send(result);
     });
@@ -2969,7 +2969,7 @@ impl MarkdownWindow {
                         crate::fl!("editor-revert-failed", error = error.to_string())
                     };
                     store.restore(&path, &version).map_err(failed)?;
-                    std::fs::read_to_string(&path).map_err(failed)
+                    crate::encoding::read(&path).map_err(failed)
                 })
             }),
             |result| {

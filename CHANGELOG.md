@@ -20,6 +20,11 @@ All notable changes to prev. Versions follow
   keep their own colors. Only the screen changes, never the file, a print
   or an export.
 
+- Text files list prev under "Open with", as Markdown files do. Making prev
+  the default app leaves plain text files with the app they had.
+- Text and Markdown files in older Windows encodings open: UTF-16 with a byte
+  order mark, and Windows-1252. Saving keeps the encoding, unless the new
+  text needs characters it lacks, which makes the file UTF-8.
 - A ready-made Arch package on each release, for x86_64, ARM64 and RISC-V,
   beside the PKGBUILD that builds prev from source.
 - The Windows and Linux packages carry the full license texts of the

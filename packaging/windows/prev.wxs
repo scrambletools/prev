@@ -9,7 +9,7 @@
   opens. Windows lets only the user choose the default app.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <?define Extensions = pdf;png;jpg;jpeg;jpe;jfif;gif;webp;avif;heic;heif;bmp;ico;tif;tiff;tga;pnm;pbm;pgm;ppm;qoi;hdr;exr;jp2;svg;svgz;md;markdown;3fr;arw;cr2;cr3;crw;dcr;dng;erf;iiq;kdc;mef;mos;mrw;nef;nrw;orf;pef;raf;rw2;rwl;sr2;srf;srw;x3f ?>
+  <?define Extensions = pdf;png;jpg;jpeg;jpe;jfif;gif;webp;avif;heic;heif;bmp;ico;tif;tiff;tga;pnm;pbm;pgm;ppm;qoi;hdr;exr;jp2;svg;svgz;md;markdown;mdown;mkd;mkdn;3fr;arw;cr2;cr3;crw;dcr;dng;erf;iiq;kdc;mef;mos;mrw;nef;nrw;orf;pef;raf;rw2;rwl;sr2;srf;srw;x3f;txt;text;log;csv;tsv;conf;cfg;ini;toml;yaml;yml;json;xml ?>
   <?define AppKey = Software\Scramble Tools\prev ?>
 
   <Package Name="prev" Manufacturer="Scramble Tools" Version="$(var.Version)"

@@ -172,6 +172,19 @@ cat > "$app/Contents/Info.plist" <<EOF
             <key>LSHandlerRank</key><string>Alternate</string>
             <key>LSItemContentTypes</key><array><string>net.daringfireball.markdown</string></array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Text file</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.plain-text</string>
+                <string>public.json</string>
+                <string>public.xml</string>
+                <string>public.yaml</string>
+                <string>public.delimited-values-text</string>
+            </array>
+        </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
     <array>
@@ -182,7 +195,7 @@ cat > "$app/Contents/Info.plist" <<EOF
             <key>UTTypeTagSpecification</key>
             <dict>
                 <key>public.filename-extension</key>
-                <array><string>md</string><string>markdown</string></array>
+                <array><string>md</string><string>markdown</string><string>mdown</string><string>mkd</string><string>mkdn</string></array>
             </dict>
         </dict>
     </array>

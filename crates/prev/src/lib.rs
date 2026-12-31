@@ -9,6 +9,7 @@ mod dnd_macos;
 #[cfg(windows)]
 mod dnd_windows;
 pub mod drag;
+pub mod encoding;
 pub mod filetype;
 pub mod grab;
 pub mod i18n;

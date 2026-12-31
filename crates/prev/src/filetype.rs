@@ -14,7 +14,7 @@ pub enum FileKind {
     Image(ImageFormat),
     Svg,
     Markdown,
-    /// Any other text: UTF-8 without NUL bytes, opened in the text editor.
+    /// Any other text, opened in the text editor.
     Text,
 }
 
@@ -71,7 +71,7 @@ pub const SVG_MIME_TYPES: &[&str] = &["image/svg+xml", "image/svg+xml-compressed
 
 pub const MARKDOWN_MIME_TYPES: &[&str] = &["text/markdown"];
 
-/// Every MIME type prev opens, in the order listed in the desktop file.
+/// Every MIME type prev can be made the default app for; the desktop file adds `TEXT_MIME_TYPES`.
 pub fn supported_mime_types() -> impl Iterator<Item = &'static str> {
     [
         PDF_MIME_TYPES,
@@ -96,14 +96,18 @@ pub const TEXT_EXTENSIONS: &[&str] = &[
     "swift", "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "lua", "tex", "rst", "org", "adoc",
 ];
 
-/// Every file extension prev opens, as the Windows installer registers
-/// them and macOS maps them to content types.
+/// Text files Windows lists prev for under "Open with".
+pub const LISTED_TEXT_EXTENSIONS: &[&str] = &[
+    "txt", "text", "log", "csv", "tsv", "conf", "cfg", "ini", "toml", "yaml", "yml", "json", "xml",
+];
+
+/// Every file extension prev can be made the default app for; the Windows installer adds `LISTED_TEXT_EXTENSIONS`.
 pub const EXTENSIONS: &[&str] = &[
     "pdf", "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "avif", "heic", "heif", "bmp",
     "ico", "tif", "tiff", "tga", "pnm", "pbm", "pgm", "ppm", "qoi", "hdr", "exr", "jp2", "svg",
-    "svgz", "md", "markdown", "3fr", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "kdc",
-    "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2", "rwl", "sr2", "srf", "srw",
-    "x3f",
+    "svgz", "md", "markdown", "mdown", "mkd", "mkdn", "3fr", "arw", "cr2", "cr3", "crw", "dcr",
+    "dng", "erf", "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "rw2",
+    "rwl", "sr2", "srf", "srw", "x3f",
 ];
 
 pub fn detect_path(path: &Path) -> io::Result<Option<FileKind>> {
@@ -143,12 +147,16 @@ pub fn detect(header: &[u8], extension: Option<&str>) -> Option<FileKind> {
             (!extension.is_some_and(|ext| EXTENSIONS.contains(&ext))).then_some(FileKind::Text)
         }
         _ if is_text(header) => Some(FileKind::Text),
+        Some(ext) if TEXT_EXTENSIONS.contains(&ext) && !header.contains(&0) => Some(FileKind::Text),
         _ => None,
     }
 }
 
-/// UTF-8 without NUL bytes, allowing a character cut off where the header ends.
+/// UTF-8 or marked UTF-16 without NULs, allowing a character cut off where the header ends.
 fn is_text(header: &[u8]) -> bool {
+    if let Some(units) = crate::encoding::utf16_units(header) {
+        return !units.contains(&0);
+    }
     if header.contains(&0) {
         return false;
     }
@@ -350,8 +358,12 @@ mod tests {
         // Empty files named as pictures or documents are not text.
         assert_eq!(detect(b"", Some("png")), None);
         assert_eq!(detect(b"text\0with a NUL", None), None);
-        assert_eq!(detect(&[0xff, 0xfe, b'a', 0], None), None);
+        assert_eq!(detect(&[0xff, 0xfe, b'a', 0], None), Some(Text));
+        assert_eq!(detect(&[0xfe, 0xff, 0, b'a'], Some("txt")), Some(Text));
+        assert_eq!(detect(&[0xff, 0xfe, 0, 0, b'a', 0, 0, 0], None), None);
         assert_eq!(detect(b"caf\xe9", None), None);
+        assert_eq!(detect(b"caf\xe9", Some("txt")), Some(Text));
+        assert_eq!(detect(b"\xe9\0", Some("txt")), None);
         // A character cut off by the end of the header still counts.
         let mut cut = vec![b'a'; SNIFF_LEN - 1];
         cut.push(0xd7);
@@ -367,7 +379,9 @@ mod tests {
             .find_map(|line| line.strip_prefix("MimeType="))
             .expect("MimeType line");
         let listed: Vec<&str> = listed.split(';').filter(|mime| !mime.is_empty()).collect();
-        let supported: Vec<&str> = supported_mime_types().collect();
+        let supported: Vec<&str> = supported_mime_types()
+            .chain(TEXT_MIME_TYPES.iter().copied())
+            .collect();
         assert_eq!(listed, supported);
     }
 
@@ -380,7 +394,7 @@ mod tests {
             .and_then(|rest| rest.strip_suffix(" ?>"))
             .expect("Extensions line");
         let listed: Vec<&str> = listed.split(';').collect();
-        assert_eq!(listed, EXTENSIONS);
+        assert_eq!(listed, [EXTENSIONS, LISTED_TEXT_EXTENSIONS].concat());
     }
 
     #[test]
