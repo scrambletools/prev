@@ -16,13 +16,20 @@ density=$(adb shell wm density | awk '{ print $NF }')
 size=$(adb shell wm size | awk '{ print $NF }')
 width=${size%x*}
 height=${size#*x}
-top=$(adb shell dumpsys window | sed -n 's/.*statusBars.*frame=\[0,0\]\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)
+top=
+# Android tells of the status bar only once it has drawn it.
+for _ in $(seq 30); do
+    top=$(adb shell dumpsys window | sed -n 's/.*statusBars.*frame=\[0,0\]\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)
+    [ "${top:-0}" -gt 0 ] && break
+    sleep 2
+done
+[ "${top:-0}" -gt 0 ] || { echo "Android shows no status bar" >&2; exit 1; }
 
 px() { echo $(($1 * density / 160)); }
 tap() { adb shell input tap "$1" "$2"; sleep "$wait"; }
-bar() { tap $((width - $(px "$1"))) $((${top:-0} + $(px 28))); }
+bar() { tap $((width - $(px "$1"))) $((top + $(px 28))); }
 shot() { adb exec-out screencap -p >"$results/$1.png"; }
-pixels() { adb exec-out screencap | tail -c +$((width * ${top:-0} * 4 + 65)) | md5sum; }
+pixels() { adb exec-out screencap | tail -c +$((width * top * 4 + 65)) | md5sum; }
 # Runs a step and says whether the screen, without its status bar, is another one after it.
 changes() {
     local before after what=$1
