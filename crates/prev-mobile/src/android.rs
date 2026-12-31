@@ -7,12 +7,14 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use iced::Padding;
 use jni::objects::{JObject, JString, JValue};
-use jni::sys::jint;
+use jni::sys::{jboolean, jint};
 use jni::{EnvUnowned, JavaVM, jni_sig, jni_str};
 use winit::platform::android::activity::AndroidApp;
 use winit::platform::android::{
     commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size,
+    set_theme,
 };
+use winit::window::Theme;
 
 type Open = Box<dyn Fn(PathBuf) + Send + Sync>;
 
@@ -171,6 +173,15 @@ extern "system" fn Java_run_prev_MainActivity_sized(
     height: jint,
 ) {
     set_size(width.unsigned_abs(), height.unsigned_abs());
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_run_prev_MainActivity_themed(
+    _env: EnvUnowned<'_>,
+    _activity: JObject<'_>,
+    dark: jboolean,
+) {
+    set_theme(if dark { Theme::Dark } else { Theme::Light });
 }
 
 /// Has files that other apps hand to prev go to `open`.

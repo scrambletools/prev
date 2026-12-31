@@ -28,7 +28,7 @@ use crate::window::{
 mod hooks;
 mod keycodes;
 
-pub use hooks::{commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size};
+pub use hooks::{commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size, set_theme};
 
 pub(crate) use crate::cursor::{
     NoCustomCursor as PlatformCustomCursor, NoCustomCursor as PlatformCustomCursorSource,
@@ -47,6 +47,9 @@ fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
 }
 
 fn theme(app: &AndroidApp) -> Theme {
+    if let Some(theme) = hooks::theme() {
+        return theme;
+    }
     match app.config().ui_mode_night() {
         android_activity::ndk::configuration::UiModeNight::Yes => Theme::Dark,
         _ => Theme::Light,

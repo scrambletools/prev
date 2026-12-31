@@ -153,7 +153,8 @@ keeps to itself:
   as the native window keeps the first one after a turn, and two more
   frames follow a resize. It can show its own keyboard, pass on what it
   types, and ask for the window's size again when its insets change. The
-  system's light or dark theme is reported.
+  system's light or dark theme is reported, and the app gives it once it
+  changes.
 - `src/platform_impl/macos/app_state.rs`: winit's default menu goes up
   only when the application has none, since iced starts prev, which puts
   up its menu bar, before winit's launch handler runs.

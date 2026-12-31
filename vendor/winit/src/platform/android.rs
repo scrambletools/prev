@@ -147,7 +147,7 @@ impl<T> EventLoopBuilderExtAndroid for EventLoopBuilder<T> {
 
 #[cfg(android_platform)]
 pub use crate::platform_impl::{
-    commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size,
+    commit_text, relayout, set_android_app, set_keyboard_handler, set_return_handler, set_size, set_theme,
 };
 
 /// Re-export of the `android_activity` API

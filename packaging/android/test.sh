@@ -44,7 +44,6 @@ sample() { tap $((width / 2)) $((height / 2 + $(px 182))); sleep "$wait"; }
 # Hands prev a file as another app would: the system's own list of files holds it.
 give() {
     local id
-    stop
     id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" |
         sed -n "s/.*_id=\([0-9]*\), _display_name=$1\r*$/\1/p" | tail -1)
     [ -n "$id" ] || { echo "Android does not list $1" >&2; exit 1; }
@@ -64,6 +63,8 @@ for file in "Planting plan.md" "Evening sail.jpg"; do
     adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
         -d "file:///sdcard/Download/${file// /-}" >/dev/null
 done
+
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null
 
 stop
 launch
@@ -112,11 +113,12 @@ changes "the picker" tap $((width / 2)) $((height / 2 + $(px 54)))
 shot 11-picker
 stop
 
-give Evening-sail.jpg image/jpeg
+launch
+changes "opening an image" give Evening-sail.jpg image/jpeg
 shot 12-image
-give Planting-plan.md text/markdown
+changes "opening Markdown" give Planting-plan.md text/markdown
 shot 13-markdown
 alive "opening files"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
-! grep -E "FATAL EXCEPTION|panicked at|Fatal signal" "$results/log.txt" | grep -v grep
+grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1
 exit $failed

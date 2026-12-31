@@ -6,11 +6,14 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use android_activity::{AndroidApp, AndroidAppWaker};
 
+use crate::window::Theme;
+
 static APP: OnceLock<(AndroidApp, AndroidAppWaker)> = OnceLock::new();
 static KEYBOARD: OnceLock<fn(bool)> = OnceLock::new();
 static RETURNED: OnceLock<fn()> = OnceLock::new();
 static TEXT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+static THEME: Mutex<Option<Theme>> = Mutex::new(None);
 static RELAYOUT: AtomicBool = AtomicBool::new(false);
 
 fn text() -> MutexGuard<'static, Vec<String>> {
@@ -56,6 +59,11 @@ pub fn set_size(width: u32, height: u32) {
     relayout();
 }
 
+/// The system's theme, once it has changed: the native configuration can keep the one before.
+pub fn set_theme(theme: Theme) {
+    *THEME.lock().unwrap_or_else(PoisonError::into_inner) = Some(theme);
+}
+
 /// Reports the window's size again, such as when its insets changed.
 pub fn relayout() {
     RELAYOUT.store(true, Ordering::Release);
@@ -64,6 +72,10 @@ pub fn relayout() {
 
 pub(super) fn size() -> Option<(u32, u32)> {
     *SIZE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub(super) fn theme() -> Option<Theme> {
+    *THEME.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(super) fn android_app() -> Option<AndroidApp> {

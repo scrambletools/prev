@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
@@ -21,6 +22,7 @@ import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -53,6 +55,8 @@ public final class MainActivity extends NativeActivity {
     private native void typed(String text);
 
     private native void sized(int width, int height);
+
+    private native void themed(boolean dark);
 
     private native void inset(int top, int right, int bottom, int left);
 
@@ -94,6 +98,23 @@ public final class MainActivity extends NativeActivity {
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         sized(width, height);
         super.surfaceChanged(holder, format, width, height);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onConfigurationChanged(Configuration changed) {
+        boolean dark = (changed.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        themed(dark);
+        super.onConfigurationChanged(changed);
+        View decor = getWindow().getDecorView();
+        int dim = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int shown = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? shown & ~dim : shown | dim);
+        if (Build.VERSION.SDK_INT >= 30) {
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
+        }
     }
 
     @SuppressWarnings("deprecation")
