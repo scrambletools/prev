@@ -88,10 +88,10 @@ final class TrialTests: XCTestCase {
         at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 118)).tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 60))
-        // The system may show a banner over the picker at first.
-        sleep(15)
+        sleep(3)
         shot("11-photos")
-        photo.tap()
+        // By its place, as the picker is another process and says nothing there can be tapped.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(6)
         shot("12-photo")
     }
