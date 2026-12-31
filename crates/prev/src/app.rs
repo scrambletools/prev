@@ -27,11 +27,12 @@ use prev::{column, row};
 use prev::{dialog, ui};
 use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
+use scramble_control::{Answer, Output};
 
 use crate::External;
 
-mod agents;
-pub(crate) mod assistant;
+pub(crate) mod agents;
+mod assistant;
 mod keep;
 mod recognition;
 mod settings_view;
@@ -79,9 +80,7 @@ pub struct Prev {
     settings: Settings,
     settings_path: Option<PathBuf>,
     settings_error: Option<String>,
-    /// The assistant's models, as the file the apps share has them.
-    assistant_models: Vec<assistant::AssistantModel>,
-    models_path: Option<PathBuf>,
+    assistant: ui::assistant::Assistant,
     system: following::System,
     theme: Theme,
     /// Documents still being written after their windows closed.
@@ -91,9 +90,9 @@ pub struct Prev {
     keyboard_rtl: Option<bool>,
     /// The window that last had the focus, which menu bar items act on.
     focused: Option<window::Id>,
-    /// Agents waiting to be allowed to control prev, and the ones turned
-    /// away.
-    agents: agents::Agents,
+    consent: agents::Consent,
+    /// Image exports agents asked for, by window, answered once done.
+    agent_exports: Vec<(TabId, Answer)>,
     /// The Settings tab shown, kept for the next time Settings opens.
     settings_tab: settings_view::SettingsTab,
     /// The fixed width fonts installed, listed as Settings opens.
@@ -104,8 +103,6 @@ pub struct Prev {
     updater: ui::update::Updater,
     /// Whether Update and Restart waits for markup, as last told to the updater.
     updates_held: bool,
-    /// The model being added in Settings' Assistant tab.
-    model_form: assistant::ModelForm,
     /// The notices each tab showed after the last update, so new ones
     /// get their timer.
     notices_seen: BTreeMap<TabId, Vec<String>>,
@@ -324,12 +321,9 @@ pub enum Message {
     SystemAccentToggled(bool),
     OutsideControlToggled(bool),
     SettingsTab(settings_view::SettingsTab),
-    ModelSettings(assistant::ModelMessage),
+    ModelSettings(ui::assistant::Message),
     /// Open or close a window's assistant panel.
-    ToggleAssistant(TabId),
-    Assistant(TabId, assistant::PanelMessage),
-    /// The assistant's models, saved again by prev or another app.
-    Models(Result<Vec<assistant::AssistantModel>, String>),
+    Assistant(TabId, ui::assistant::PanelMessage),
     /// A task finished with nothing to do.
     Nothing,
     /// Forget the agents allowed to control prev, so they are asked about
@@ -344,32 +338,28 @@ pub enum Message {
     /// Settings: ask before a tool of this kind runs, or not.
     AskBeforeToggled(tools::Kind, bool),
     /// A tool that waited on something answers.
-    ToolAnswer(tools::Answer, Result<tools::Output, prev::control::Error>),
+    ToolAnswer(Answer, Result<Output, scramble_control::Error>),
     /// point_at found the text to outline on a page, or not.
     ToolPoint(
         TabId,
-        tools::Answer,
+        Answer,
         usize,
         f32,
-        Result<prev_pdf::geometry::Rect, prev::control::Error>,
+        Result<prev_pdf::geometry::Rect, scramble_control::Error>,
     ),
     /// A tool waiting for an image's markup to open looks again.
-    ToolDeferred(tools::Answer, &'static str, serde_json::Value, u32),
+    ToolDeferred(Answer, &'static str, serde_json::Value, u32),
     /// apply_redactions counted the marks to apply, or found none.
-    ToolRedact(TabId, tools::Answer, Result<usize, prev::control::Error>),
+    ToolRedact(TabId, Answer, Result<usize, scramble_control::Error>),
     /// replace_image saved the new image, or could not.
-    ToolReplaced(
-        TabId,
-        tools::Answer,
-        Result<(u32, u32), prev::control::Error>,
-    ),
+    ToolReplaced(TabId, Answer, Result<(u32, u32), scramble_control::Error>),
     /// A markup tool found the edits to make in a window, then answers.
     ToolMarkup(
         TabId,
         tools::Route,
-        tools::Answer,
+        Answer,
         Vec<prev::pdf::viewer::editing::AgentEdit>,
-        tools::Output,
+        Output,
     ),
     /// A color picked for the scheme, as "#RRGGBB".
     AccentPicked(String),
@@ -421,6 +411,7 @@ impl Prev {
         prev_store::paths::set_locations(settings.locations());
         recents::set_remembering(settings.remember_files);
         prev::i18n::set_language(settings.chosen_language());
+        let assistant = assistant::models(settings.assistant_model.clone());
         let mut prev = Self {
             drag_origin: None,
             control: false,
@@ -431,8 +422,7 @@ impl Prev {
             settings,
             settings_path,
             settings_error,
-            assistant_models: Vec::new(),
-            models_path: ui::assistant::file(prev_store::APP.is_production()),
+            assistant,
             system: following::System::new(),
             theme: Theme::Light,
             pending_saves: 0,
@@ -442,17 +432,17 @@ impl Prev {
             default_app_status: None,
             keyboard_rtl: None,
             focused: None,
-            agents: agents::Agents::default(),
+            consent: agents::consent(),
+            agent_exports: Vec::new(),
             settings_tab: settings_view::SettingsTab::default(),
             editor_fonts: Vec::new(),
             document_fonts: Vec::new(),
             updater: prev::update::updater(),
             updates_held: false,
-            model_form: assistant::ModelForm::default(),
             notices_seen: BTreeMap::new(),
             downloads: recognition::Downloads::default(),
         };
-        let models = prev.load_models();
+        let models = prev.share_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
         prev::pdf::colors::choose(prev.settings.page_colors);
         ui::shape::set_surface(prev.settings.corner_radius);
@@ -858,7 +848,6 @@ impl Prev {
             }
             Message::External(External::OpenPaths(paths)) => self.open_paths(paths),
             Message::External(External::Control(call)) => self.control(call),
-            Message::External(External::Assistant(id, heard)) => self.panel_heard(id, heard),
             #[cfg(target_os = "macos")]
             Message::External(External::Menu(Chosen::Action(action))) => {
                 match (self.focused_window(), action) {
@@ -1035,13 +1024,10 @@ impl Prev {
             }
             Message::Pdf(id, pdf_window::Message::ToggleAssistant)
             | Message::Image(id, image_window::Message::ToggleAssistant)
-            | Message::Markdown(id, markdown::Message::ToggleAssistant)
-            | Message::ToggleAssistant(id) => self.toggle_assistant(id),
-            Message::Assistant(id, message) => self.panel_update(id, message),
-            Message::Models(models) => {
-                self.models_loaded(models);
-                Task::none()
+            | Message::Markdown(id, markdown::Message::ToggleAssistant) => {
+                self.toggle_assistant(id)
             }
+            Message::Assistant(id, message) => self.panel_update(id, message),
             Message::Nothing => Task::none(),
             // The assistant's messages, back from the window's side.
             Message::Pdf(_, pdf_window::Message::Side(outside))
@@ -1432,7 +1418,7 @@ impl Prev {
             Message::OutsideControlToggled(enabled) => {
                 self.settings.outside_control = enabled;
                 if !enabled {
-                    self.outside_control_off();
+                    self.consent.turned_off();
                 }
                 self.save_settings();
                 Task::none()
@@ -1460,7 +1446,7 @@ impl Prev {
                 self.point(id, &answer, page, seconds, rect)
             }
             Message::ToolDeferred(answer, name, arguments, tries) => match tools::find(name) {
-                Some(tool) => tool.start_after(self, arguments, answer, tries),
+                Some(tool) => tools::start(tool, self, arguments, &answer, tries),
                 None => Task::none(),
             },
             Message::ToolMarkup(id, route, answer, edits, output) => {
@@ -1810,13 +1796,7 @@ impl Prev {
             following::changes().map(Message::System),
             Subscription::run(crate::external_events).map(Message::External),
             Subscription::run(ui::input::keyboard_changes).map(Message::KeyboardDirection),
-            match &self.models_path {
-                Some(path) => Subscription::run_with(path.clone(), |path| {
-                    ui::assistant::changes(path.clone())
-                })
-                .map(Message::Models),
-                None => Subscription::none(),
-            },
+            self.assistant.subscription().map(Message::ModelSettings),
             window::close_events().map(Message::WindowClosed),
             window::close_requests().map(Message::CloseRequested),
             event::listen_with(|event, status, id| match (event, status) {

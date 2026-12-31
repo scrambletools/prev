@@ -4,7 +4,6 @@
 //! it is talking about.
 
 use iced::{Point, Size, Task, window};
-use prev::control::{Error, code};
 use prev::image::window::{self as image_window, Panel};
 use prev::markdown;
 use prev::pdf::layout::{Fit, ViewMode};
@@ -12,10 +11,11 @@ use prev::pdf::viewer::{PdfMessage, Zoom};
 use prev::pdf::window::{self as pdf_window, ModeChoice, Sidebar};
 use prev_pdf::geometry::{self, Rect};
 use schemars::JsonSchema;
+use scramble_control::{Answer, Error, Output, code};
 use serde::Deserialize;
 
 use super::read::Shown;
-use super::{Answer, Kind, On, Output, Tool, number, reply, tool};
+use super::{Kind, On, Tool, number, reply};
 use crate::app::{Message, Prev, TabId};
 
 /// How many outlines `point_at` has drawn, which tells each from the next.
@@ -23,14 +23,14 @@ static POINTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
-        tool(
+        Tool::new(
             "go_to_page",
             "Go to a page",
             Kind::View,
             "Shows a PDF page from its top, or in an image window the image with that number.",
             go_to_page,
         ),
-        tool(
+        Tool::new(
             "scroll_to",
             "Show a place on a page",
             Kind::View,
@@ -38,7 +38,7 @@ pub(super) fn tools() -> Vec<Tool> {
              optionally at a zoom, as when showing the user what is being talked about.",
             scroll_to,
         ),
-        tool(
+        Tool::new(
             "set_zoom",
             "Set the zoom",
             Kind::View,
@@ -47,7 +47,7 @@ pub(super) fn tools() -> Vec<Tool> {
              percent or fit.",
             set_zoom,
         ),
-        tool(
+        Tool::new(
             "set_view_mode",
             "Set the view mode",
             Kind::View,
@@ -55,7 +55,7 @@ pub(super) fn tools() -> Vec<Tool> {
              by side.",
             set_view_mode,
         ),
-        tool(
+        Tool::new(
             "point_at",
             "Point at an area",
             Kind::View,
@@ -64,7 +64,7 @@ pub(super) fn tools() -> Vec<Tool> {
              text and marks it. It marks nothing up and changes nothing in the file.",
             point_at,
         ),
-        tool(
+        Tool::new(
             "show_panel",
             "Show a panel",
             Kind::View,
@@ -74,7 +74,7 @@ pub(super) fn tools() -> Vec<Tool> {
              tools open by themselves. Markdown: inspector, and search with a query.",
             show_panel,
         ),
-        tool(
+        Tool::new(
             "hide_panel",
             "Hide a panel",
             Kind::View,
@@ -82,7 +82,7 @@ pub(super) fn tools() -> Vec<Tool> {
              whichever tab it shows, and search clears the search.",
             hide_panel,
         ),
-        tool(
+        Tool::new(
             "set_window",
             "Size and place a window",
             Kind::View,
@@ -91,7 +91,7 @@ pub(super) fn tools() -> Vec<Tool> {
              screen apply there, and a tiling window manager keeps a tiled window's size.",
             set_window,
         ),
-        tool(
+        Tool::new(
             "close_window",
             "Close a window",
             Kind::View,

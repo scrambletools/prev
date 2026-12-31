@@ -6,6 +6,7 @@ mod app;
 use std::path::PathBuf;
 
 use prev::ui::{self, inbox::Inbox};
+use scramble_control::channel;
 use scramble_system::instance::{self, Role};
 use scramble_system::process;
 
@@ -22,9 +23,7 @@ pub(crate) enum External {
     Drag(prev::dnd::DragEvent),
     /// A request on the control channel, for `prev --mcp` and other
     /// clients.
-    Control(prev::control::Call),
-    /// What a window's assistant chat or one of its tool calls said.
-    Assistant(app::TabId, app::assistant::Heard),
+    Control(scramble_control::Call),
 }
 
 static EXTERNAL_EVENTS: Inbox<External> = Inbox::new();
@@ -73,7 +72,11 @@ fn main() -> iced::Result {
                     return Ok(());
                 }
                 Some("--mcp") => {
-                    if let Err(error) = prev::mcp::run() {
+                    if let Err(error) = scramble_control::mcp::run(
+                        &prev_store::APP,
+                        env!("CARGO_PKG_VERSION"),
+                        app::agents::INSTRUCTIONS,
+                    ) {
                         eprintln!("prev: {error}");
                         std::process::exit(1);
                     }
@@ -151,10 +154,8 @@ fn main() -> iced::Result {
 /// Opens the control channel, whose calls the app answers. prev runs
 /// without it if it cannot be opened.
 fn serve_control() {
-    let opened = prev::control::address()
-        // A call the app can no longer take is dropped, which answers it
-        // with an error.
-        .and_then(|address| prev::control::serve(address, |call| post(External::Control(call))));
+    let opened = channel::Address::of(&prev_store::APP)
+        .and_then(|address| channel::serve(address, |call| post(External::Control(call))));
     if let Err(error) = opened {
         eprintln!("prev: running without the control channel: {error}");
     }

@@ -30,8 +30,9 @@ iced = { version = "0.14", features = ["advanced", "canvas", "highlighter", "ima
 iced_runtime = "0.14"
 # Where a code block starts and ends, with the options iced's Markdown parses with.
 pulldown-cmark = "0.12"
-scramble-system = { workspace = true, features = ["default-app", "files", "instance", "process", "words"] }
-scramble-ui = { workspace = true, features = ["update"] }
+scramble-control = { workspace = true, features = ["channel", "chat", "mcp", "tools"] }
+scramble-system = { workspace = true, features = ["default-app", "files", "instance", "process", "secrets", "words"] }
+scramble-ui = { workspace = true, features = ["assistant", "update"] }
 # The interface's text, from i18n/<language>/prev.ftl (Project Fluent).
 i18n-embed-fl = "0.10"
 rust-embed = { version = "8", features = ["debug-embed"] }
@@ -40,7 +41,6 @@ raw-window-handle = "0.6"
 resvg = "0.46"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-interprocess = "2"
 tempfile = "3"
 tiff = { version = "0.11", default-features = false, features = ["lzw"] }
 tiny-skia = "0.11"
@@ -56,9 +56,6 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 prev-image.workspace = true
 prev-pdf.workspace = true
 prev-store.workspace = true
-prev-assist.workspace = true
-rmcp = { version = "3", default-features = false, features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["rt", "sync"] }
 schemars = "1"
 base64 = "0.22"
 

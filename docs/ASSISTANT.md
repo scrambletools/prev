@@ -16,15 +16,19 @@ describes both for users; this document covers how they work.
   click does, so every change is one step of Undo and saves by itself. A
   tool acts on the window it names, or the one in front.
 - **Outside control.** An agent starts `prev --mcp`, which serves MCP
-  over standard input and output with `rmcp` and relays each call to the
+  over standard input and output (`scramble-control`, shared with the
+  other Scramble Tools apps) and relays each call to the
   running prev over a control channel of its own (`control.sock`, a
   named pipe on Windows), private to the user and beside the
   single-instance socket, starting prev when it is not running. Nothing
   listens on the network. The first time an agent connects, prev asks
   whether to let it in; Settings turns outside control off. A call held
   for the user's answer tells the agent so as MCP progress.
-- **The assistant panel.** `crates/prev-assist` talks to the model
-  through rig-core, pinned and known to that crate alone: Anthropic,
+- **The assistant panel.** The panel and the Assistant tab of Settings come
+  from scramble-ui, shared with the other Scramble Tools apps, and prev
+  gives them its tools and instructions (`crates/prev/src/app/assistant.rs`).
+  `scramble-control` talks to the model through rig-core, pinned and
+  known to that crate alone: Anthropic,
   OpenAI (its Responses API), Google Gemini, Ollama, and any
   OpenAI-compatible server (Chat Completions). A chat runs on its own
   thread with a tokio runtime; prev sends it what the user says and the
@@ -34,8 +38,10 @@ describes both for users; this document covers how they work.
   unless a call names another. The model is told which window and file
   the panel belongs to. Settings finds the models to add (a running
   server's, or a cloud provider's once its key works) and tries one
-  before adding it. API keys are kept in the system keychain with the
-  `keyring` crate, once per provider; `prev.toml` keeps the rest. Ollama
+  before adding it. The models are kept in `scramble/assistant.toml`
+  in the config folder and their API keys in the system keychain, once
+  per provider, so a model added in one of the apps is there in the
+  others; `prev.toml` keeps which one prev uses. Ollama
   models get a context size, 32K tokens unless set, as Ollama's own 4096
   is too small for prev's tools. A model that cannot see pictures gets
   the render tools' text without them.
@@ -63,10 +69,10 @@ describes both for users; this document covers how they work.
   to model and is mostly far more than a chat needs.
 - **Tests.** The tools are tested against sample PDFs and images without
   a model, and a scripted MCP session tests the server end to end.
-  `prev-assist` plays back each provider's streaming format from a local
+  `scramble-control` plays back each provider's streaming format from a local
   server (`tests/recorded.rs`), so CI covers them without keys; a live
   test talks to a local Ollama, and one checks the keychain, both run by
-  hand. With `PREV_ASSIST_LOG` naming a file, the panel adds a line of
+  hand. With `SCRAMBLE_CHAT_LOG` naming a file, the panel adds a line of
   JSON to it for each request: its sizes, its tokens and how many came
   from the cache, its time and the tools it called.
   `scripts/assistant-bench/bench.sh` asks a build the questions of a

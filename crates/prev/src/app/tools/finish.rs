@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
-use prev::control::Error;
 use prev::image::editor;
 use prev::pdf::export::{self as pdf_export, Format};
 use prev::pdf::viewer::editing::AgentEdit;
@@ -19,12 +18,13 @@ use prev_pdf::geometry::Rect;
 use prev_pdf::worker::flatten;
 use prev_store::signatures::SignatureStore;
 use schemars::JsonSchema;
+use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::markup::later_edits;
 use super::read::{Shown, answered, display, failed, invalid, off_thread};
-use super::{Answer, Kind, Nothing, On, Output, Tool, number, reply, tool};
+use super::{Kind, Nothing, On, Tool, later, number, reply};
 use crate::app::{Message, Prev, TabId};
 
 /// How wide a signature goes on a page when no width is given, in points.
@@ -32,7 +32,7 @@ const SIGNATURE_WIDTH: f32 = 180.0;
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
-        tool(
+        Tool::new(
             "place_signature",
             "Sign",
             Kind::Sign,
@@ -41,7 +41,7 @@ pub(super) fn tools() -> Vec<Tool> {
              Add the date with add_text_box.",
             place_signature,
         ),
-        tool(
+        Tool::new(
             "apply_redactions",
             "Apply redactions",
             Kind::Redact,
@@ -49,7 +49,7 @@ pub(super) fn tools() -> Vec<Tool> {
              PDF, and the file's earlier versions with them. Undo cannot bring any of it back.",
             apply_redactions,
         ),
-        tool(
+        Tool::new(
             "export",
             "Export",
             Kind::Export,
@@ -63,7 +63,7 @@ pub(super) fn tools() -> Vec<Tool> {
              overwrite.",
             export,
         ),
-        tool(
+        Tool::new(
             "print",
             "Print",
             Kind::Print,
@@ -74,7 +74,7 @@ pub(super) fn tools() -> Vec<Tool> {
              user to finish.",
             print,
         ),
-        tool(
+        Tool::new(
             "list_printers",
             "List printers",
             Kind::Read,
@@ -306,10 +306,10 @@ impl Prev {
 
     /// An image window finished an export that an agent asked for.
     pub(in crate::app) fn image_exported(&mut self, id: TabId, result: &Result<PathBuf, String>) {
-        let (answers, kept) = std::mem::take(&mut self.agents.exports)
+        let (answers, kept) = std::mem::take(&mut self.agent_exports)
             .into_iter()
             .partition(|(window, _)| *window == id);
-        self.agents.exports = kept;
+        self.agent_exports = kept;
         for (_, answer) in answers {
             answer.send(match result {
                 Ok(path) => Ok(Output::Json(
@@ -436,37 +436,43 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                             .map_err(|error| error.to_string())
                     }),
                 );
-                return answer.clone().later(Task::perform(
-                    async move {
-                        flatten(receiver.await).map_err(failed)?;
-                        Ok(Output::Json(
-                            json!({ "files": [target.display().to_string()] }),
-                        ))
-                    },
-                    |result| result,
-                ));
+                return later(
+                    &answer,
+                    Task::perform(
+                        async move {
+                            flatten(receiver.await).map_err(failed)?;
+                            Ok(Output::Json(
+                                json!({ "files": [target.display().to_string()] }),
+                            ))
+                        },
+                        |result| result,
+                    ),
+                );
             }
             let pages = pages.unwrap_or_else(|| (0..count).collect());
             let dpi = input.dpi.unwrap_or(150.0).clamp(72.0, 600.0);
-            answer.clone().later(Task::perform(
-                async move {
-                    let mut displays: Vec<Arc<dyn PageDisplay>> = Vec::new();
-                    for page in pages {
-                        displays.push(display(&handle, page).await?);
-                    }
-                    let written = off_thread(move || {
-                        pdf_export::write_images(&target, &displays, format, dpi, quality)
-                    })
-                    .await?
-                    .map_err(failed)?;
-                    let files: Vec<String> = written
-                        .iter()
-                        .map(|path| path.display().to_string())
-                        .collect();
-                    Ok(Output::Json(json!({ "files": files })))
-                },
-                |result| result,
-            ))
+            later(
+                &answer,
+                Task::perform(
+                    async move {
+                        let mut displays: Vec<Arc<dyn PageDisplay>> = Vec::new();
+                        for page in pages {
+                            displays.push(display(&handle, page).await?);
+                        }
+                        let written = off_thread(move || {
+                            pdf_export::write_images(&target, &displays, format, dpi, quality)
+                        })
+                        .await?
+                        .map_err(failed)?;
+                        let files: Vec<String> = written
+                            .iter()
+                            .map(|path| path.display().to_string())
+                            .collect();
+                        Ok(Output::Json(json!({ "files": files })))
+                    },
+                    |result| result,
+                ),
+            )
         }
         Shown::Image(images) => {
             let scaled = input
@@ -512,57 +518,60 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                 let width = ((image.width as f32 * scale).round() as u32).max(1);
                 let height = ((image.height as f32 * scale).round() as u32).max(1);
                 let pixels = image.pixels;
-                return answer.clone().later(Task::perform(
-                    async move {
-                        let frame = match markup {
-                            Some((handle, size, image_scale)) => {
-                                let display = display(&handle, 0).await?;
-                                let at = image_scale * scale;
-                                let (wide, high) = prev_pdf::engine::page_pixels(size, at);
-                                let bitmap = off_thread(move || {
-                                    display.render(
-                                        at,
-                                        prev_pdf::geometry::PixelRect {
-                                            x: 0,
-                                            y: 0,
-                                            width: wide,
-                                            height: high,
-                                        },
-                                    )
+                return later(
+                    answer,
+                    Task::perform(
+                        async move {
+                            let frame = match markup {
+                                Some((handle, size, image_scale)) => {
+                                    let display = display(&handle, 0).await?;
+                                    let at = image_scale * scale;
+                                    let (wide, high) = prev_pdf::engine::page_pixels(size, at);
+                                    let bitmap = off_thread(move || {
+                                        display.render(
+                                            at,
+                                            prev_pdf::geometry::PixelRect {
+                                                x: 0,
+                                                y: 0,
+                                                width: wide,
+                                                height: high,
+                                            },
+                                        )
+                                    })
+                                    .await?
+                                    .map_err(failed)?;
+                                    Frame {
+                                        width: bitmap.width,
+                                        height: bitmap.height,
+                                        pixels: bitmap.pixels,
+                                        delay: std::time::Duration::ZERO,
+                                    }
+                                }
+                                None => off_thread(move || {
+                                    pixels
+                                        .draw(None)
+                                        .map(|frame| resized(&frame, width, height))
                                 })
                                 .await?
+                                .map_err(failed)?,
+                            };
+                            let (wide, high) = (frame.width, frame.height);
+                            let path = target.clone();
+                            off_thread(move || editor::export(&original, &frame, &path, format))
+                                .await?
                                 .map_err(failed)?;
-                                Frame {
-                                    width: bitmap.width,
-                                    height: bitmap.height,
-                                    pixels: bitmap.pixels,
-                                    delay: std::time::Duration::ZERO,
-                                }
-                            }
-                            None => off_thread(move || {
-                                pixels
-                                    .draw(None)
-                                    .map(|frame| resized(&frame, width, height))
-                            })
-                            .await?
-                            .map_err(failed)?,
-                        };
-                        let (wide, high) = (frame.width, frame.height);
-                        let path = target.clone();
-                        off_thread(move || editor::export(&original, &frame, &path, format))
-                            .await?
-                            .map_err(failed)?;
-                        Ok(Output::Json(json!({
-                            "files": [target.display().to_string()],
-                            "width": wide,
-                            "height": high,
-                        })))
-                    },
-                    |result| result,
-                ));
+                            Ok(Output::Json(json!({
+                                "files": [target.display().to_string()],
+                                "width": wide,
+                                "height": high,
+                            })))
+                        },
+                        |result| result,
+                    ),
+                );
             }
             let scale = input.scale.map(|scale| scale.clamp(0.1, 16.0));
-            app.agents.exports.push((id, answer.clone()));
+            app.agent_exports.push((id, answer.clone()));
             app.update(Message::Image(
                 id,
                 prev::image::window::Message::Exporting(target, format, choice, scale),
@@ -660,32 +669,38 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
                 );
             }
         };
-    answer.clone().later(Task::perform(
-        async move {
-            let sent = printed.await.map_err(failed)?;
-            Ok(Output::Json(json!({
-                "printed": true,
-                "printer": sent.printer,
-                "copies": copies,
-                "through_dialog": sent.dialog,
-            })))
-        },
-        |result| result,
-    ))
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let sent = printed.await.map_err(failed)?;
+                Ok(Output::Json(json!({
+                    "printed": true,
+                    "printer": sent.printer,
+                    "copies": copies,
+                    "through_dialog": sent.dialog,
+                })))
+            },
+            |result| result,
+        ),
+    )
 }
 
 fn list_printers(_: &mut Prev, _: Nothing, answer: &Answer) -> Task<Message> {
-    answer.clone().later(Task::perform(
-        async {
-            let printers = prev::portal::printers().await.map_err(failed)?;
-            Ok(Output::Json(json!({
-                "printers": printers.names,
-                "default": printers.default,
-                "dialog_only": printers.dialog_only,
-            })))
-        },
-        |result| result,
-    ))
+    later(
+        answer,
+        Task::perform(
+            async {
+                let printers = prev::portal::printers().await.map_err(failed)?;
+                Ok(Output::Json(json!({
+                    "printers": printers.names,
+                    "default": printers.default,
+                    "dialog_only": printers.dialog_only,
+                })))
+            },
+            |result| result,
+        ),
+    )
 }
 
 /// `frame` scaled to `width` by `height`.

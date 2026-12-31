@@ -42,7 +42,7 @@ pub(super) struct Tab {
     pub(super) content: Content,
     pub(super) notice: Option<String>,
     /// The assistant panel, when open, with the tab's chat.
-    pub(super) assistant: Option<super::assistant::Panel>,
+    pub(super) assistant: Option<ui::assistant::Panel>,
 }
 
 /// A window on the desktop.

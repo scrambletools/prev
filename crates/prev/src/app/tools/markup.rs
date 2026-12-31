@@ -5,7 +5,6 @@
 //! corner.
 
 use iced::Task;
-use prev::control::Error;
 use prev::pdf::markup::{self, Shape};
 use prev::pdf::viewer::PdfViewer;
 use prev::pdf::viewer::editing::{self, AgentEdit, EditMessage, HIGHLIGHT_YELLOW};
@@ -15,16 +14,17 @@ use prev_pdf::geometry::{Point, Quad, Rect};
 use prev_pdf::text::TextLayout;
 use prev_pdf::worker::DocumentHandle;
 use schemars::JsonSchema;
+use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::read::{answered, display, failed, invalid, off_thread};
-use super::{Answer, Kind, Output, Tool, number, reply, tool};
+use super::{Kind, Tool, number, reply};
 use crate::app::{Message, Prev, TabId};
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
-        tool(
+        Tool::new(
             "highlight",
             "Highlight text",
             Kind::Markup,
@@ -34,14 +34,14 @@ pub(super) fn tools() -> Vec<Tool> {
              the new annotation's id.",
             highlight,
         ),
-        tool(
+        Tool::new(
             "add_note",
             "Add a note",
             Kind::Markup,
             "Puts a note, shown as an icon the user opens, at a point of a PDF page.",
             add_note,
         ),
-        tool(
+        Tool::new(
             "add_text_box",
             "Add a text box",
             Kind::Markup,
@@ -49,7 +49,7 @@ pub(super) fn tools() -> Vec<Tool> {
              grows to fit the text.",
             add_text_box,
         ),
-        tool(
+        Tool::new(
             "add_shape",
             "Add a shape",
             Kind::Markup,
@@ -58,7 +58,7 @@ pub(super) fn tools() -> Vec<Tool> {
              than its box. A line or arrow runs from the box's first corner to its second.",
             add_shape,
         ),
-        tool(
+        Tool::new(
             "edit_annotation",
             "Change an annotation",
             Kind::Markup,
@@ -66,14 +66,14 @@ pub(super) fn tools() -> Vec<Tool> {
              moves and resizes it). Ids come from list_annotations and the markup tools.",
             edit_annotation,
         ),
-        tool(
+        Tool::new(
             "delete_annotation",
             "Delete an annotation",
             Kind::Markup,
             "Removes an annotation; Undo brings it back.",
             delete_annotation,
         ),
-        tool(
+        Tool::new(
             "add_redaction",
             "Mark for redaction",
             Kind::Markup,

@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use iced::Task;
 use iced::futures::channel::oneshot;
-use prev::control::{Error, code};
 use prev::image::editor::spawn;
 use prev::image::window::{ImageWindow, Pixels};
 use prev::markdown::MarkdownWindow;
@@ -19,10 +18,11 @@ use prev_pdf::geometry::{Quad, Rect};
 use prev_pdf::worker::DocumentHandle;
 use prev_store::signatures::SignatureStore;
 use schemars::JsonSchema;
+use scramble_control::{Answer, Error, Output, code};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Answer, Kind, Nothing, On, Output, Tool, number, reply, tool};
+use super::{Kind, Nothing, On, Tool, later, number, reply};
 use crate::app::{Content, Message, Prev, TabId};
 
 /// The widest picture of a page or an image a tool makes.
@@ -32,7 +32,7 @@ const MAX_PIXELS: u64 = 40_000_000;
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
-        tool(
+        Tool::new(
             "open_file",
             "Open a file",
             Kind::View,
@@ -40,7 +40,7 @@ pub(super) fn tools() -> Vec<Tool> {
              that already shows it, and says which window it is in.",
             open_file,
         ),
-        tool(
+        Tool::new(
             "document_info",
             "Document information",
             Kind::Read,
@@ -49,7 +49,7 @@ pub(super) fn tools() -> Vec<Tool> {
              images in the window. For Markdown: its words and lines.",
             document_info,
         ),
-        tool(
+        Tool::new(
             "page_text",
             "Read page text",
             Kind::Read,
@@ -58,7 +58,7 @@ pub(super) fn tools() -> Vec<Tool> {
              gives the whole Markdown source. Images have no text: use render_image.",
             page_text,
         ),
-        tool(
+        Tool::new(
             "search",
             "Search text",
             Kind::Read,
@@ -66,7 +66,7 @@ pub(super) fn tools() -> Vec<Tool> {
              it is on. In a Markdown window, finds the lines that contain it.",
             search,
         ),
-        tool(
+        Tool::new(
             "current_view",
             "Current view",
             Kind::Read,
@@ -75,7 +75,7 @@ pub(super) fn tools() -> Vec<Tool> {
              shown.",
             current_view,
         ),
-        tool(
+        Tool::new(
             "list_annotations",
             "List annotations",
             Kind::Read,
@@ -84,7 +84,7 @@ pub(super) fn tools() -> Vec<Tool> {
              page, box in points, color and text.",
             list_annotations,
         ),
-        tool(
+        Tool::new(
             "form_fields",
             "List form fields",
             Kind::Read,
@@ -92,7 +92,7 @@ pub(super) fn tools() -> Vec<Tool> {
              points, and whether it is read-only.",
             form_fields,
         ),
-        tool(
+        Tool::new(
             "list_signatures",
             "List signatures",
             Kind::Read,
@@ -100,14 +100,14 @@ pub(super) fn tools() -> Vec<Tool> {
              gave them.",
             list_signatures,
         ),
-        tool(
+        Tool::new(
             "render_page",
             "Picture of a page",
             Kind::Read,
             "Draws one PDF page, with its annotations, as a PNG, for looking at it.",
             render_page,
         ),
-        tool(
+        Tool::new(
             "render_image",
             "Picture of the image",
             Kind::Read,
@@ -115,7 +115,7 @@ pub(super) fn tools() -> Vec<Tool> {
              scaled down to fit, for looking at it.",
             render_image,
         ),
-        tool(
+        Tool::new(
             "get_image",
             "Get the image",
             Kind::Read,
@@ -536,58 +536,61 @@ fn document_info(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
             let info = viewer.info.clone();
             let handle = viewer.handle.clone();
             let window = number(id);
-            answer.clone().later(Task::perform(
-                async move {
-                    let metadata = handle
-                        .metadata()
-                        .await
-                        .map_err(|_| failed("the document closed"))?;
-                    let outline = answered(handle.outline()).await.unwrap_or_default();
-                    let sizes: Vec<Value> = info
-                        .page_sizes
-                        .iter()
-                        .map(|size| json!([tenth(size.width), tenth(size.height)]))
-                        .collect();
-                    let mut result = json!({
-                        "window": window,
-                        "kind": "pdf",
-                        "file": file,
-                        "pages": info.page_sizes.len(),
-                    });
-                    // One size for every page, or each page's.
-                    if sizes.windows(2).all(|pair| pair[0] == pair[1]) {
-                        result["page_size"] = sizes.first().cloned().unwrap_or(Value::Null);
-                    } else {
-                        result["page_sizes"] = Value::Array(sizes);
-                    }
-                    if info.page_labels.iter().any(Option::is_some) {
-                        result["page_labels"] = json!(info.page_labels);
-                    }
-                    let fields = [
-                        ("title", &metadata.title),
-                        ("author", &metadata.author),
-                        ("subject", &metadata.subject),
-                        ("keywords", &metadata.keywords),
-                        ("creator", &metadata.creator),
-                        ("producer", &metadata.producer),
-                        ("created", &metadata.created),
-                        ("modified", &metadata.modified),
-                        ("format", &metadata.format),
-                        ("encryption", &metadata.encryption),
-                    ];
-                    result["metadata"] = fields
-                        .into_iter()
-                        .filter(|(_, value)| !value.trim().is_empty())
-                        .map(|(name, value)| (name.to_owned(), json!(value)))
-                        .collect::<serde_json::Map<_, _>>()
-                        .into();
-                    if !outline.is_empty() {
-                        result["outline"] = outline_json(&outline);
-                    }
-                    Ok(Output::Json(result))
-                },
-                |result| result,
-            ))
+            later(
+                answer,
+                Task::perform(
+                    async move {
+                        let metadata = handle
+                            .metadata()
+                            .await
+                            .map_err(|_| failed("the document closed"))?;
+                        let outline = answered(handle.outline()).await.unwrap_or_default();
+                        let sizes: Vec<Value> = info
+                            .page_sizes
+                            .iter()
+                            .map(|size| json!([tenth(size.width), tenth(size.height)]))
+                            .collect();
+                        let mut result = json!({
+                            "window": window,
+                            "kind": "pdf",
+                            "file": file,
+                            "pages": info.page_sizes.len(),
+                        });
+                        // One size for every page, or each page's.
+                        if sizes.windows(2).all(|pair| pair[0] == pair[1]) {
+                            result["page_size"] = sizes.first().cloned().unwrap_or(Value::Null);
+                        } else {
+                            result["page_sizes"] = Value::Array(sizes);
+                        }
+                        if info.page_labels.iter().any(Option::is_some) {
+                            result["page_labels"] = json!(info.page_labels);
+                        }
+                        let fields = [
+                            ("title", &metadata.title),
+                            ("author", &metadata.author),
+                            ("subject", &metadata.subject),
+                            ("keywords", &metadata.keywords),
+                            ("creator", &metadata.creator),
+                            ("producer", &metadata.producer),
+                            ("created", &metadata.created),
+                            ("modified", &metadata.modified),
+                            ("format", &metadata.format),
+                            ("encryption", &metadata.encryption),
+                        ];
+                        result["metadata"] = fields
+                            .into_iter()
+                            .filter(|(_, value)| !value.trim().is_empty())
+                            .map(|(name, value)| (name.to_owned(), json!(value)))
+                            .collect::<serde_json::Map<_, _>>()
+                            .into();
+                        if !outline.is_empty() {
+                            result["outline"] = outline_json(&outline);
+                        }
+                        Ok(Output::Json(result))
+                    },
+                    |result| result,
+                ),
+            )
         }
     }
 }
@@ -618,15 +621,18 @@ fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
             let Some(path) = app.shown_path(id) else {
                 return reply(answer, Err(failed("the window has no file")));
             };
-            answer.clone().later(Task::perform(
-                async move {
-                    let text = off_thread(move || prev::encoding::read(&path))
-                        .await?
-                        .map_err(failed)?;
-                    Ok(Output::Text(text))
-                },
-                |result| result,
-            ))
+            later(
+                answer,
+                Task::perform(
+                    async move {
+                        let text = off_thread(move || prev::encoding::read(&path))
+                            .await?
+                            .map_err(failed)?;
+                        Ok(Output::Text(text))
+                    },
+                    |result| result,
+                ),
+            )
         }
         Shown::Pdf(viewer) => {
             let page = match page_index(viewer, input.page) {
@@ -635,28 +641,31 @@ fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
             };
             let handle = viewer.handle.clone();
             let size = viewer.info.page_sizes[page];
-            answer.clone().later(Task::perform(
-                async move {
-                    let display = display(&handle, page).await?;
-                    let layout = off_thread(move || display.text()).await?.map_err(failed)?;
-                    let lines: Vec<Value> = layout
-                        .lines
-                        .iter()
-                        .map(|line| {
-                            let text: String =
-                                line.chars.iter().map(|glyph| glyph.character).collect();
-                            json!({ "text": text, "box": rect(line.bounds) })
-                        })
-                        .collect();
-                    Ok(Output::Json(json!({
-                        "page": page + 1,
-                        "width": tenth(size.width),
-                        "height": tenth(size.height),
-                        "lines": lines,
-                    })))
-                },
-                |result| result,
-            ))
+            later(
+                answer,
+                Task::perform(
+                    async move {
+                        let display = display(&handle, page).await?;
+                        let layout = off_thread(move || display.text()).await?.map_err(failed)?;
+                        let lines: Vec<Value> = layout
+                            .lines
+                            .iter()
+                            .map(|line| {
+                                let text: String =
+                                    line.chars.iter().map(|glyph| glyph.character).collect();
+                                json!({ "text": text, "box": rect(line.bounds) })
+                            })
+                            .collect();
+                        Ok(Output::Json(json!({
+                            "page": page + 1,
+                            "width": tenth(size.width),
+                            "height": tenth(size.height),
+                            "lines": lines,
+                        })))
+                    },
+                    |result| result,
+                ),
+            )
         }
         shown => reply(answer, Err(not_for(id, shown.what(), "page_text"))),
     }
@@ -686,62 +695,69 @@ fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
             let Some(path) = app.shown_path(id) else {
                 return reply(answer, Err(failed("the window has no file")));
             };
-            answer.clone().later(Task::perform(
-                async move {
-                    let text = off_thread(move || prev::encoding::read(&path))
-                        .await?
-                        .map_err(failed)?;
-                    let needle = query.to_lowercase();
-                    let matches: Vec<Value> = text
-                        .lines()
-                        .enumerate()
-                        .filter(|(_, line)| line.to_lowercase().contains(&needle))
-                        .take(limit)
-                        .map(|(index, line)| json!({ "line": index + 1, "text": line }))
-                        .collect();
-                    Ok(Output::Json(json!({ "matches": matches })))
-                },
-                |result| result,
-            ))
+            later(
+                answer,
+                Task::perform(
+                    async move {
+                        let text = off_thread(move || prev::encoding::read(&path))
+                            .await?
+                            .map_err(failed)?;
+                        let needle = query.to_lowercase();
+                        let matches: Vec<Value> = text
+                            .lines()
+                            .enumerate()
+                            .filter(|(_, line)| line.to_lowercase().contains(&needle))
+                            .take(limit)
+                            .map(|(index, line)| json!({ "line": index + 1, "text": line }))
+                            .collect();
+                        Ok(Output::Json(json!({ "matches": matches })))
+                    },
+                    |result| result,
+                ),
+            )
         }
         Shown::Pdf(viewer) => {
             let handle = viewer.handle.clone();
             let pages = viewer.page_count();
-            answer.clone().later(Task::perform(
-                async move {
-                    let mut matches = Vec::new();
-                    let mut more = false;
-                    'pages: for page in 0..pages {
-                        let display = display(&handle, page).await?;
-                        let needle = query.clone();
-                        let (quads, text) = off_thread(move || {
-                            let quads = display.search(&needle)?;
-                            let text = if quads.is_empty() {
-                                None
-                            } else {
-                                Some(display.text()?)
-                            };
-                            Ok::<_, prev_pdf::engine::Error>((quads, text))
-                        })
-                        .await?
-                        .map_err(failed)?;
-                        for quad in &quads {
-                            if matches.len() == limit {
-                                more = true;
-                                break 'pages;
+            later(
+                answer,
+                Task::perform(
+                    async move {
+                        let mut matches = Vec::new();
+                        let mut more = false;
+                        'pages: for page in 0..pages {
+                            let display = display(&handle, page).await?;
+                            let needle = query.clone();
+                            let (quads, text) = off_thread(move || {
+                                let quads = display.search(&needle)?;
+                                let text = if quads.is_empty() {
+                                    None
+                                } else {
+                                    Some(display.text()?)
+                                };
+                                Ok::<_, prev_pdf::engine::Error>((quads, text))
+                            })
+                            .await?
+                            .map_err(failed)?;
+                            for quad in &quads {
+                                if matches.len() == limit {
+                                    more = true;
+                                    break 'pages;
+                                }
+                                let line =
+                                    text.as_ref().and_then(|text| line_of(&text.lines, quad));
+                                matches.push(json!({
+                                    "page": page + 1,
+                                    "box": rect(quad.bounds()),
+                                    "line": line,
+                                }));
                             }
-                            let line = text.as_ref().and_then(|text| line_of(&text.lines, quad));
-                            matches.push(json!({
-                                "page": page + 1,
-                                "box": rect(quad.bounds()),
-                                "line": line,
-                            }));
                         }
-                    }
-                    Ok(Output::Json(json!({ "matches": matches, "more": more })))
-                },
-                |result| result,
-            ))
+                        Ok(Output::Json(json!({ "matches": matches, "more": more })))
+                    },
+                    |result| result,
+                ),
+            )
         }
         shown => reply(answer, Err(not_for(id, shown.what(), "search"))),
     }
@@ -861,22 +877,25 @@ fn list_annotations(app: &mut Prev, input: Annotations, answer: &Answer) -> Task
         None => None,
     };
     let handle = viewer.handle.clone();
-    answer.clone().later(Task::perform(
-        async move {
-            let pages = answered(handle.all_annotations()).await?;
-            let annotations: Vec<Value> = pages
-                .iter()
-                .filter(|(page, _)| only.is_none_or(|only| only == *page))
-                .flat_map(|(page, annotations)| {
-                    annotations
-                        .iter()
-                        .map(move |annotation| annotation_json(*page, annotation))
-                })
-                .collect();
-            Ok(Output::Json(json!({ "annotations": annotations })))
-        },
-        |result| result,
-    ))
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let pages = answered(handle.all_annotations()).await?;
+                let annotations: Vec<Value> = pages
+                    .iter()
+                    .filter(|(page, _)| only.is_none_or(|only| only == *page))
+                    .flat_map(|(page, annotations)| {
+                        annotations
+                            .iter()
+                            .map(move |annotation| annotation_json(*page, annotation))
+                    })
+                    .collect();
+                Ok(Output::Json(json!({ "annotations": annotations })))
+            },
+            |result| result,
+        ),
+    )
 }
 
 fn form_fields(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
@@ -886,68 +905,74 @@ fn form_fields(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
     };
     let handle = viewer.handle.clone();
     let pages = viewer.page_count();
-    answer.clone().later(Task::perform(
-        async move {
-            let mut fields = Vec::new();
-            for page in 0..pages {
-                let markup = answered(handle.markup(page)).await?;
-                for field in markup.fields {
-                    let mut entry = json!({
-                        "id": field.id,
-                        "page": page + 1,
-                        "name": field.name,
-                        "box": rect(field.rect),
-                        "value": field.value,
-                    });
-                    entry["type"] = json!(match &field.kind {
-                        FieldKind::Text { multiline, .. } => {
-                            if *multiline { "text_multiline" } else { "text" }
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let mut fields = Vec::new();
+                for page in 0..pages {
+                    let markup = answered(handle.markup(page)).await?;
+                    for field in markup.fields {
+                        let mut entry = json!({
+                            "id": field.id,
+                            "page": page + 1,
+                            "name": field.name,
+                            "box": rect(field.rect),
+                            "value": field.value,
+                        });
+                        entry["type"] = json!(match &field.kind {
+                            FieldKind::Text { multiline, .. } => {
+                                if *multiline { "text_multiline" } else { "text" }
+                            }
+                            FieldKind::Checkbox => "checkbox",
+                            FieldKind::Radio => "radio",
+                            FieldKind::Choice { combo: true, .. } => "dropdown",
+                            FieldKind::Choice { .. } => "list",
+                            FieldKind::Signature => "signature",
+                            FieldKind::Button => "button",
+                        });
+                        match &field.kind {
+                            FieldKind::Checkbox | FieldKind::Radio => {
+                                entry["checked"] = json!(field.is_on());
+                            }
+                            FieldKind::Choice { options, .. } => entry["choices"] = json!(options),
+                            _ => {}
                         }
-                        FieldKind::Checkbox => "checkbox",
-                        FieldKind::Radio => "radio",
-                        FieldKind::Choice { combo: true, .. } => "dropdown",
-                        FieldKind::Choice { .. } => "list",
-                        FieldKind::Signature => "signature",
-                        FieldKind::Button => "button",
-                    });
-                    match &field.kind {
-                        FieldKind::Checkbox | FieldKind::Radio => {
-                            entry["checked"] = json!(field.is_on());
+                        if field.read_only {
+                            entry["read_only"] = json!(true);
                         }
-                        FieldKind::Choice { options, .. } => entry["choices"] = json!(options),
-                        _ => {}
+                        fields.push(entry);
                     }
-                    if field.read_only {
-                        entry["read_only"] = json!(true);
-                    }
-                    fields.push(entry);
                 }
-            }
-            Ok(Output::Json(json!({ "fields": fields })))
-        },
-        |result| result,
-    ))
+                Ok(Output::Json(json!({ "fields": fields })))
+            },
+            |result| result,
+        ),
+    )
 }
 
 fn list_signatures(app: &mut Prev, _: Nothing, answer: &Answer) -> Task<Message> {
     let store = SignatureStore::new(app.settings.signatures.clone());
-    answer.clone().later(Task::perform(
-        async move {
-            let signatures: Vec<Value> = off_thread(move || store.list())
-                .await?
-                .into_iter()
-                .map(|signature| {
-                    json!({
-                        "name": signature.description,
-                        "file": signature.file,
-                        "created": signature.created,
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let signatures: Vec<Value> = off_thread(move || store.list())
+                    .await?
+                    .into_iter()
+                    .map(|signature| {
+                        json!({
+                            "name": signature.description,
+                            "file": signature.file,
+                            "created": signature.created,
+                        })
                     })
-                })
-                .collect();
-            Ok(Output::Json(json!({ "signatures": signatures })))
-        },
-        |result| result,
-    ))
+                    .collect();
+                Ok(Output::Json(json!({ "signatures": signatures })))
+            },
+            |result| result,
+        ),
+    )
 }
 
 fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Message> {
@@ -962,40 +987,43 @@ fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Messa
     let width = input.width.unwrap_or(1024).clamp(16, MAX_SIDE);
     let size = viewer.info.page_sizes[page];
     let handle = viewer.handle.clone();
-    answer.clone().later(Task::perform(
-        async move {
-            let display = display(&handle, page).await?;
-            // As wide as asked, and no taller than the widest picture.
-            let scale = (width as f32 / size.width).min(MAX_SIDE as f32 / size.height);
-            let (pixels_wide, pixels_high) = page_pixels(size, scale);
-            let png = off_thread(move || {
-                let bitmap = display.render(
-                    scale,
-                    prev_pdf::geometry::PixelRect {
-                        x: 0,
-                        y: 0,
-                        width: pixels_wide,
-                        height: pixels_high,
-                    },
-                )?;
-                Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
-            })
-            .await?
-            .map_err(failed)?
-            .ok_or_else(|| failed("the page could not be made into a PNG"))?;
-            Ok(Output::Png(
-                png,
-                format!(
-                    "Page {}, {} by {} points, drawn {pixels_wide} by {pixels_high} pixels: \
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let display = display(&handle, page).await?;
+                // As wide as asked, and no taller than the widest picture.
+                let scale = (width as f32 / size.width).min(MAX_SIDE as f32 / size.height);
+                let (pixels_wide, pixels_high) = page_pixels(size, scale);
+                let png = off_thread(move || {
+                    let bitmap = display.render(
+                        scale,
+                        prev_pdf::geometry::PixelRect {
+                            x: 0,
+                            y: 0,
+                            width: pixels_wide,
+                            height: pixels_high,
+                        },
+                    )?;
+                    Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
+                })
+                .await?
+                .map_err(failed)?
+                .ok_or_else(|| failed("the page could not be made into a PNG"))?;
+                Ok(Output::Png(
+                    png,
+                    format!(
+                        "Page {}, {} by {} points, drawn {pixels_wide} by {pixels_high} pixels: \
                      {scale:.3} pixels a point.",
-                    page + 1,
-                    tenth(size.width),
-                    tenth(size.height),
-                ),
-            ))
-        },
-        |result| result,
-    ))
+                        page + 1,
+                        tenth(size.width),
+                        tenth(size.height),
+                    ),
+                ))
+            },
+            |result| result,
+        ),
+    )
 }
 
 fn render_image(app: &mut Prev, input: RenderImage, answer: &Answer) -> Task<Message> {
@@ -1040,60 +1068,66 @@ fn picture(
     }
     let (width, height) = (image.width, image.height);
     let pixels = image.pixels;
-    answer.clone().later(Task::perform(
-        async move {
-            let frame = off_thread(move || pixels.draw(max_side))
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let frame = off_thread(move || pixels.draw(max_side))
+                    .await?
+                    .map_err(failed)?;
+                let (drawn_width, drawn_height) = (frame.width, frame.height);
+                let png = off_thread(move || {
+                    prev_image::encode::encode(&frame, prev_image::encode::SaveFormat::Png)
+                })
                 .await?
-                .map_err(failed)?;
-            let (drawn_width, drawn_height) = (frame.width, frame.height);
-            let png = off_thread(move || {
-                prev_image::encode::encode(&frame, prev_image::encode::SaveFormat::Png)
-            })
-            .await?
-            .map_err(|error| failed(format!("{error:?}")))?;
-            Ok(Output::Png(
-                png,
-                format!(
-                    "The image, {width} by {height} pixels, drawn {drawn_width} by \
+                .map_err(|error| failed(format!("{error:?}")))?;
+                Ok(Output::Png(
+                    png,
+                    format!(
+                        "The image, {width} by {height} pixels, drawn {drawn_width} by \
                      {drawn_height}."
-                ),
-            ))
-        },
-        |result| result,
-    ))
+                    ),
+                ))
+            },
+            |result| result,
+        ),
+    )
 }
 
 /// A picture of an image's markup page: the image with its markup.
 fn markup_picture(viewer: &PdfViewer, side: u32, answer: &Answer) -> Task<Message> {
     let handle = viewer.handle.clone();
     let size = viewer.info.page_sizes[0];
-    answer.clone().later(Task::perform(
-        async move {
-            let display = display(&handle, 0).await?;
-            let scale = side as f32 / size.width.max(size.height);
-            let (wide, high) = page_pixels(size, scale);
-            let png = off_thread(move || {
-                let bitmap = display.render(
-                    scale,
-                    prev_pdf::geometry::PixelRect {
-                        x: 0,
-                        y: 0,
-                        width: wide,
-                        height: high,
-                    },
-                )?;
-                Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
-            })
-            .await?
-            .map_err(failed)?
-            .ok_or_else(|| failed("the markup could not be made into a PNG"))?;
-            Ok(Output::Png(
-                png,
-                format!("The image with its markup, drawn {wide} by {high}."),
-            ))
-        },
-        |result| result,
-    ))
+    later(
+        answer,
+        Task::perform(
+            async move {
+                let display = display(&handle, 0).await?;
+                let scale = side as f32 / size.width.max(size.height);
+                let (wide, high) = page_pixels(size, scale);
+                let png = off_thread(move || {
+                    let bitmap = display.render(
+                        scale,
+                        prev_pdf::geometry::PixelRect {
+                            x: 0,
+                            y: 0,
+                            width: wide,
+                            height: high,
+                        },
+                    )?;
+                    Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
+                })
+                .await?
+                .map_err(failed)?
+                .ok_or_else(|| failed("the markup could not be made into a PNG"))?;
+                Ok(Output::Png(
+                    png,
+                    format!("The image with its markup, drawn {wide} by {high}."),
+                ))
+            },
+            |result| result,
+        ),
+    )
 }
 
 #[cfg(test)]

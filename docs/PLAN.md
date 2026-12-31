@@ -37,7 +37,7 @@ Material Design 3.
 | Design | Material Design 3 Expressive, drawn with scramble-ui's iced styles and widgets |
 | Colors | M3 dynamic color from a seed: the system's accent color (the desktop theme's on Linux, through the settings portal; Windows' and macOS's own), prev's blue otherwise or when turned off; light or dark and the accent follow the system as they change. On Windows and macOS, toolbars, panels and dialogs take the system's title bar color |
 | Fonts | Roboto Flex (OFL-1.1) and Material Symbols Rounded (Apache-2.0), bundled |
-| Assistant and agents | One tool registry for outside agents over MCP (`prev --mcp`, rmcp) and the assistant panel (rig-core, pinned, in `prev-assist`); no bundled model; API keys in the system keychain ([ASSISTANT.md](ASSISTANT.md)) |
+| Assistant and agents | One tool registry for outside agents over MCP (`prev --mcp`) and the assistant panel, both from scramble-ui's shared crates (rmcp; rig-core, pinned); no bundled model; API keys in the system keychain ([ASSISTANT.md](ASSISTANT.md)) |
 | Interface languages | Fluent files in `i18n/`, one per language, 38 languages; the layout mirrors inside panels, dialogs and menus for right to left languages ([TRANSLATING.md](TRANSLATING.md)) |
 | Distribution | GitHub releases: .deb, .rpm, AppImage, tarball, Flatpak bundle, PKGBUILD, Windows MSI and zip, MSIX for the Microsoft Store, macOS disk images; not on Flathub |
 
@@ -94,8 +94,6 @@ crates/
   prev-image/    decoding (including RAW and HEIC), editing, metadata, export
   prev-store/    settings, file locations, atomic writes, version history,
                  signatures, bookmarks
-  prev-assist/   the assistant's side of models: chats, tool calls,
-                 finding models, API keys in the keychain
 ```
 
 SVG and Markdown are small enough to live in `prev`.
@@ -332,7 +330,7 @@ move to PDFium and need measuring again.
 | Drag and drop depends on a vendored smithay-clipboard patch | Re-apply it when iced updates smithay-clipboard; offer it upstream |
 | Autosave damaging files | Atomic writes, the original kept as a version, a test that checks every cross-reference offset after repeated saves |
 | Redaction leaking content | Dedicated tests; whole-file rewrite only |
-| rig-core changes quickly between versions | Pinned to one version, and known to `prev-assist` alone, so an update touches one crate; recorded tests catch a provider's format changing |
+| rig-core changes quickly between versions | Pinned to one version, and known to `scramble-control` alone, so an update touches one crate; recorded tests catch a provider's format changing |
 | A model does the wrong thing in a file | Every change is one step of Undo; for outside agents, signing, applying redactions and other steps Undo cannot take back ask first by default; the assistant does them only when asked |
 | Unsigned Windows downloads trigger SmartScreen warnings | Signed with Azure Artifact Signing since 2.2.1 |
 | A package needs something a clean system lacks, as 2.2.2's Windows files needed the Visual C++ runtime | Every package installed and started on a clean system before a release is drafted (`install-test.yml`); `check-dlls.py` checks every DLL the Windows files load |

@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use iced::Task;
-use prev::control::Error;
 use prev::filetype::{self, FileKind};
 use prev::image::editor;
 use prev::image::window::{self as image_window, Edit, ImageWindow};
@@ -19,45 +18,46 @@ use prev_pdf::annotation::{Annotation, FieldKind, Kind as AnnotationKind, StampC
 use prev_pdf::engine::Bitmap;
 use prev_pdf::geometry::Rect;
 use schemars::JsonSchema;
+use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::markup::{Route, later_edits};
 use super::read::{Shown, answered, failed, invalid, off_thread};
-use super::{Answer, Kind, Output, Tool, number, reply, tool};
+use super::{Kind, Tool, number, reply};
 use crate::app::{Message, Prev, TabId};
 
 pub(super) fn tools() -> Vec<Tool> {
     vec![
-        tool(
+        Tool::new(
             "rotate_pages",
             "Rotate pages",
             Kind::Edit,
             "Turns PDF pages by 90, 180 or 270 degrees clockwise (-90 for counterclockwise).",
             rotate_pages,
         ),
-        tool(
+        Tool::new(
             "delete_pages",
             "Delete pages",
             Kind::Edit,
             "Removes PDF pages; at least one page stays. Undo puts them back.",
             delete_pages,
         ),
-        tool(
+        Tool::new(
             "move_pages",
             "Move pages",
             Kind::Edit,
             "Moves PDF pages, in their order, to before another page or to the end.",
             move_pages,
         ),
-        tool(
+        Tool::new(
             "insert_blank_page",
             "Insert a blank page",
             Kind::Edit,
             "Adds an empty page, the size of the page before it, after a page or at the start.",
             insert_blank_page,
         ),
-        tool(
+        Tool::new(
             "crop_pages",
             "Crop pages",
             Kind::Edit,
@@ -65,7 +65,7 @@ pub(super) fn tools() -> Vec<Tool> {
              and Undo brings it back.",
             crop_pages,
         ),
-        tool(
+        Tool::new(
             "fill_field",
             "Fill a form field",
             Kind::Edit,
@@ -74,7 +74,7 @@ pub(super) fn tools() -> Vec<Tool> {
              a checkbox or radio button.",
             fill_field,
         ),
-        tool(
+        Tool::new(
             "place_image",
             "Place an image",
             Kind::Edit,
@@ -83,14 +83,14 @@ pub(super) fn tools() -> Vec<Tool> {
              a width; the height keeps the picture's proportions.",
             place_image,
         ),
-        tool(
+        Tool::new(
             "crop",
             "Crop the image",
             Kind::Edit,
             "Crops the image a window shows to a box in image pixels.",
             crop,
         ),
-        tool(
+        Tool::new(
             "rotate",
             "Rotate or flip the image",
             Kind::Edit,
@@ -98,7 +98,7 @@ pub(super) fn tools() -> Vec<Tool> {
              counterclockwise), or flips it.",
             rotate,
         ),
-        tool(
+        Tool::new(
             "resize",
             "Resize the image",
             Kind::Edit,
@@ -106,7 +106,7 @@ pub(super) fn tools() -> Vec<Tool> {
              proportions when only one is given.",
             resize,
         ),
-        tool(
+        Tool::new(
             "adjust_color",
             "Adjust color",
             Kind::Edit,
@@ -117,7 +117,7 @@ pub(super) fn tools() -> Vec<Tool> {
              stay as they are; reset starts from none.",
             adjust_color,
         ),
-        tool(
+        Tool::new(
             "replace_image",
             "Replace the image",
             Kind::Edit,

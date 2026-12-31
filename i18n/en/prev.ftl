@@ -1037,56 +1037,6 @@ settings-outside-control = Outside control
 settings-tab-general = General
 settings-tab-agents = Agents
 settings-tab-assistant = Assistant
-settings-assistant-note = The models the assistant panel can talk to. Keys are kept in the system's keychain.
-settings-assistant-none = No models yet. Add one below: a local model, such as Ollama's, stays on this computer; a cloud model needs an API key from its provider.
-settings-assistant-in-use = In use
-settings-assistant-use = Use
-settings-assistant-remove = Remove
-settings-assistant-add = Add a model
-# The menu entry for a server that speaks OpenAI's API.
-settings-assistant-compatible = OpenAI-compatible server
-# $example is a model name, such as claude-sonnet-5-5.
-settings-assistant-model = Model, such as { $example }
-settings-assistant-key = API key
-# $example is an address, such as http://localhost:11434.
-settings-assistant-address = Address, such as { $example }
-# The menu of how much a local model reads at once.
-settings-assistant-context = Context
-# $thousands is the size in thousands of tokens, such as 32.
-settings-assistant-context-size = { $thousands }K tokens
-settings-assistant-context-note = More lets the assistant read more of a file in one chat, but the model takes more memory and may answer more slowly.
-settings-assistant-add-button = Add
-settings-assistant-use-key = Continue
-# $provider is a cloud provider, such as Anthropic.
-settings-assistant-key-where = Make a key on { $provider }'s site and paste it here.
-settings-assistant-get-key = Get an API key
-settings-assistant-key-kept = Your { $provider } key is kept in the system's keychain.
-settings-assistant-change-key = Change key
-settings-assistant-agree = Allow sending to { $provider }
-settings-assistant-agree-note = Your messages and what the assistant reads of your documents go to { $provider }, which handles them under its own terms.
-settings-assistant-key-refused = { $provider } turned down this key. Check that it was copied whole, from the right account.
-# $provider is a local server, such as Ollama; $address is where it answered.
-settings-assistant-found-at = { $provider } is running at { $address }.
-settings-assistant-no-server = prev found no { $provider } running on this computer. Start it, or give its address below.
-settings-assistant-get-server = Get { $provider }
-settings-assistant-look-again = Look again
-# Shows the address field, to use a server on another computer.
-settings-assistant-other-address = Use another address
-settings-assistant-looking = Looking for models…
-settings-assistant-found-none = { $provider } has no models yet. Download one with it, then look again.
-settings-assistant-recommended = Recommended
-settings-assistant-uses-tools = Uses tools
-settings-assistant-sees = Sees pictures
-settings-assistant-no-tools = Can't use tools, which the assistant needs
-settings-assistant-added-tag = Added
-settings-assistant-trying = Trying…
-# Opens the provider's page that fixes the problem shown, such as billing.
-settings-assistant-fix-it = Open the page
-# $model is the model's name.
-settings-assistant-added = { $model } answered and is added.
-settings-assistant-key-needed = This model needs an API key.
-# $error is what the keychain said.
-settings-assistant-key-failed = The key could not be kept in the keychain: { $error }
 settings-allow-outside-control = Allow outside control
 settings-allow-outside-control-note = AI agents such as Claude Code can read and change your files in prev, through prev --mcp. prev asks before each new agent.
 # $agents is a list of agent names, such as claude-code.
@@ -1123,43 +1073,4 @@ agent-ask-final = Undo cannot take this back.
 ## The assistant panel
 
 assistant-title = Assistant
-assistant-new-chat = New chat
 assistant-ask = Ask about this file
-assistant-send = Send
-assistant-stop = Stop
-assistant-thinking = Thinking…
-# Folded away above a reply: what the model thought before it.
-assistant-thoughts = Thoughts
-assistant-running = Running…
-assistant-stopped = Stopped.
-assistant-compacting = Summarizing the earlier chat
-# $model is the model's name, as in assistant-problem-context.
-assistant-compacted = The chat was getting too long for { $model } to read at once, so its earlier part was summarized. The assistant may read some pages again.
-assistant-shortened = The chat was too long for { $model } to read at once, so earlier tool results were left out. The assistant may read some pages again.
-assistant-no-model = Add a model in Settings first.
-assistant-add-model = The assistant needs a model: a cloud model with its API key, or a local model.
-assistant-open-settings = Add a model
-# $model is the model's name, such as claude-sonnet-5.
-assistant-switched = Now talking to { $model }.
-assistant-add-another = Add a model…
-# A heading in the model menu for models on this computer; $provider is
-# the server, such as Ollama.
-assistant-group-local = { $provider } on this computer
-# A heading for models on another computer; $host is its address, such
-# as 192.168.4.61.
-assistant-group-remote = { $provider } at { $host }
-# Why the assistant's model did not answer. $model is the model's name,
-# such as qwen3.8; $provider is who serves it, such as Anthropic or Ollama.
-assistant-problem-context = The conversation no longer fits in what { $model } can read at once. Start a new chat, or choose a model that can read more.
-assistant-problem-key = { $provider } turned down the API key. Check it in Settings.
-assistant-problem-rate = { $provider } asks to slow down. Try again in a moment.
-# $message is the provider's own words, untranslated, such as which limit
-# was reached and when to try again.
-assistant-problem-rate-said = { $provider } asks to slow down: { $message }
-assistant-problem-credit = { $provider } says the account has no credit. A new account needs some bought on { $provider }'s site before its key works; then try again.
-assistant-problem-model = { $provider } has no model named { $model }. Check its name in Settings.
-assistant-problem-unavailable = { $provider } is busy or having trouble. Try again in a moment.
-assistant-problem-unreachable = prev could not reach { $provider }. Check your connection, or that the server is running.
-assistant-problem-refused = { $model } declined to answer.
-# $message is what the provider said, untranslated.
-assistant-problem-other = { $model } did not answer: { $message }

@@ -6,14 +6,13 @@
 
 use std::sync::LazyLock;
 
-use base64::Engine;
 use iced::{Task, window};
-use prev::control::{Call, Error, code};
 use prev::filetype::FileKind;
 use prev_store::settings;
 use schemars::JsonSchema;
+use scramble_control::chat::ToolSpec;
+use scramble_control::{Answer, Call, Caller, Error, Hints, Output, Request, code};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use prev::image::window as image_window;
@@ -74,78 +73,29 @@ impl Kind {
         } = asks;
     }
 
+    /// What MCP clients hear of a tool of this kind.
+    fn hints(self) -> Hints {
+        Hints {
+            reads_only: self == Kind::Read,
+            // Paper is spent when printing, though no file changes.
+            is_final: self.is_final() && self != Kind::Print,
+            reaches_out: self == Kind::Print,
+        }
+    }
+
     /// Whether Undo cannot take a tool of this kind back.
     pub(super) fn is_final(self) -> bool {
         matches!(self, Kind::Sign | Kind::Redact | Kind::Export | Kind::Print)
     }
 }
 
-/// What a tool gives back.
-#[derive(Debug, Clone)]
-pub(crate) enum Output {
-    /// An object, as structured content and the same as text for agents
-    /// that read only text.
-    Json(Value),
-    Text(String),
-    /// A picture, with a line saying what it shows.
-    Png(Vec<u8>, String),
-}
+/// A tool, which acts on prev and may go on with a task.
+pub(super) type Tool = scramble_control::Tool<Prev, Kind, Task<Message>>;
 
-impl Output {
-    /// The output as an MCP tool result.
-    fn into_result(self) -> Value {
-        match self {
-            Output::Json(value) => json!({
-                "content": [{ "type": "text", "text": value.to_string() }],
-                "structuredContent": value,
-            }),
-            Output::Text(text) => json!({ "content": [{ "type": "text", "text": text }] }),
-            Output::Png(png, note) => json!({
-                "content": [
-                    {
-                        "type": "image",
-                        "data": base64::engine::general_purpose::STANDARD.encode(png),
-                        "mimeType": "image/png",
-                    },
-                    { "type": "text", "text": note },
-                ],
-            }),
-        }
-    }
-}
-
-/// Where a tool's answer goes. A tool that waits on something keeps it
-/// and answers later, with [`Answer::later`]; dropped unanswered, it tells
-/// the agent prev did not answer.
-#[derive(Debug, Clone)]
-pub(crate) struct Answer(Call);
-
-impl Answer {
-    pub(super) fn send(&self, result: Result<Output, Error>) {
-        self.0.reply(result.map(Output::into_result));
-    }
-
-    /// Tells the agent what the call is waiting for, before its answer.
-    pub(super) fn note(&self, message: &str) {
-        self.0
-            .note(super::agents::WAITING, json!({ "message": message }));
-    }
-
-    /// Answers with what `task` gives, once it finishes.
-    pub(super) fn later(self, task: Task<Result<Output, Error>>) -> Task<Message> {
-        task.map(move |result| Message::ToolAnswer(self.clone(), result))
-    }
-}
-
-type Run = Box<dyn Fn(&mut Prev, Value, Answer) -> Task<Message> + Send + Sync>;
-
-pub(super) struct Tool {
-    pub(super) name: &'static str,
-    pub(super) title: &'static str,
-    pub(super) kind: Kind,
-    description: &'static str,
-    schema: fn() -> Value,
-    run: Run,
+/// Answers with what `task` gives, once it finishes.
+fn later(answer: &Answer, task: Task<Result<Output, Error>>) -> Task<Message> {
+    let answer = answer.clone();
+    task.map(move |result| Message::ToolAnswer(answer.clone(), result))
 }
 
 /// Tools that draw on an image's markup, which they open first.
@@ -164,176 +114,52 @@ const ON_IMAGE_MARKUP: [&str; 7] = [
 const MARKUP_WAIT: std::time::Duration = std::time::Duration::from_millis(200);
 const MARKUP_TRIES: u32 = 50;
 
-impl Tool {
-    /// Runs the tool on `arguments`; it answers through `answer`. A tool
-    /// that draws on an image opens the image's markup first, and runs
-    /// once it is open.
-    pub(super) fn start(&self, app: &mut Prev, arguments: Value, answer: Answer) -> Task<Message> {
-        self.start_after(app, arguments, answer, 0)
-    }
-
-    pub(super) fn start_after(
-        &self,
-        app: &mut Prev,
-        arguments: Value,
-        answer: Answer,
-        tries: u32,
-    ) -> Task<Message> {
-        if ON_IMAGE_MARKUP.contains(&self.name)
-            && let Ok(id) = app.tool_window(arguments["window"].as_u64())
-            && let Some(images) = app.images_mut(id)
-            && images
-                .agent_markup()
-                .is_none_or(|(_, viewer, _)| viewer.is_none())
-        {
-            if tries >= MARKUP_TRIES {
-                answer.send(Err(Error::new(
-                    code::INTERNAL_ERROR,
-                    "The image's markup did not open; it can be marked up only when it is not \
-                     being edited, and not as an SVG drawing or animation.",
-                )));
-                return Task::none();
-            }
-            let opening = if images.agent_markup().is_none() && !images.markup_shown() {
-                app.update(Message::Image(id, image_window::Message::ToggleMarkup))
-            } else {
-                Task::none()
-            };
-            let name = self.name;
-            let wait = Task::perform(
-                prev::image::editor::spawn(|| std::thread::sleep(MARKUP_WAIT)),
-                move |_| Message::ToolDeferred(answer.clone(), name, arguments.clone(), tries + 1),
-            );
-            return Task::batch([opening, wait]);
+/// Runs `tool` on `arguments`; it answers through `answer`. A tool that
+/// draws on an image opens the image's markup first, and runs once it is
+/// open, after up to [`MARKUP_TRIES`] looks, of which it had `tries`.
+pub(super) fn start(
+    tool: &Tool,
+    app: &mut Prev,
+    arguments: Value,
+    answer: &Answer,
+    tries: u32,
+) -> Task<Message> {
+    if ON_IMAGE_MARKUP.contains(&tool.name)
+        && let Ok(id) = app.tool_window(arguments["window"].as_u64())
+        && let Some(images) = app.images_mut(id)
+        && images
+            .agent_markup()
+            .is_none_or(|(_, viewer, _)| viewer.is_none())
+    {
+        if tries >= MARKUP_TRIES {
+            answer.send(Err(Error::new(
+                code::INTERNAL_ERROR,
+                "The image's markup did not open; it can be marked up only when it is not \
+                 being edited, and not as an SVG drawing or animation.",
+            )));
+            return Task::none();
         }
-        // What a tool shows must be in view: its tab comes to the front.
-        let shown = match self.kind {
-            Kind::View if self.name != "close_window" => app
-                .tool_window(arguments["window"].as_u64())
-                .map_or_else(|_| Task::none(), |id| app.show(id)),
-            _ => Task::none(),
+        let opening = if images.agent_markup().is_none() && !images.markup_shown() {
+            app.update(Message::Image(id, image_window::Message::ToggleMarkup))
+        } else {
+            Task::none()
         };
-        Task::batch([shown, (self.run)(app, arguments, answer)])
+        let (name, answer) = (tool.name, answer.clone());
+        let wait = Task::perform(
+            prev::image::editor::spawn(|| std::thread::sleep(MARKUP_WAIT)),
+            move |_| Message::ToolDeferred(answer.clone(), name, arguments.clone(), tries + 1),
+        );
+        return Task::batch([opening, wait]);
     }
-}
-
-/// A tool whose input is `I`, read from the call's arguments.
-fn tool<I: DeserializeOwned + JsonSchema + 'static>(
-    name: &'static str,
-    title: &'static str,
-    kind: Kind,
-    description: &'static str,
-    run: fn(&mut Prev, I, &Answer) -> Task<Message>,
-) -> Tool {
-    Tool {
-        name,
-        title,
-        kind,
-        description,
-        schema: || {
-            let mut schema = serde_json::to_value(schemars::schema_for!(I)).unwrap_or_default();
-            // The tool's own name and description say what these would.
-            if let Some(schema) = schema.as_object_mut() {
-                schema.remove("$schema");
-                schema.remove("title");
-                schema.remove("description");
-                // Some clients, such as ollama's, need properties even when
-                // there are none.
-                schema.entry("properties").or_insert_with(|| json!({}));
-            }
-            compact(&mut schema);
-            schema
-        },
-        run: Box::new(
-            move |app, arguments, answer| match serde_json::from_value::<I>(arguments) {
-                Ok(input) => run(app, input, &answer),
-                Err(error) => {
-                    answer.send(Err(Error::new(
-                        code::INVALID_PARAMS,
-                        format!("{name}: {error}"),
-                    )));
-                    Task::none()
-                }
-            },
-        ),
-    }
-}
-
-/// Leaves out what a schema says only for a validator, since every agent
-/// reads the schemas on every turn and prev checks the input itself: the
-/// number formats and their bounds, `null` beside optional fields' types,
-/// shared definitions (written where they are used instead) and the
-/// line breaks of descriptions.
-fn compact(schema: &mut Value) {
-    let definitions = schema
-        .as_object_mut()
-        .and_then(|schema| schema.remove("$defs"))
-        .unwrap_or_default();
-    schema
-        .as_object_mut()
-        .map(|schema| schema.remove("additionalProperties"));
-    tidy(schema, &definitions);
-}
-
-fn tidy(value: &mut Value, definitions: &Value) {
-    match value {
-        Value::Object(object) => {
-            // An optional field is one of a type or null: the type alone.
-            if let Some(Value::Array(any)) = object.get("anyOf")
-                && any.len() == 2
-                && let Some(other) = any.iter().find(|one| one["type"] != "null")
-                && any.iter().any(|one| one["type"] == "null")
-            {
-                let other = other.clone();
-                object.remove("anyOf");
-                if let Some(Value::Object(other)) = Some(other) {
-                    for (key, value) in other {
-                        object.entry(key).or_insert(value);
-                    }
-                }
-            }
-            if let Some(name) = object
-                .get("$ref")
-                .and_then(Value::as_str)
-                .and_then(|reference| reference.strip_prefix("#/$defs/"))
-                && let Some(Value::Object(definition)) = definitions.get(name).cloned()
-            {
-                object.remove("$ref");
-                for (key, value) in definition {
-                    object.entry(key).or_insert(value);
-                }
-            }
-            if let Some(Value::Array(types)) = object.get("type")
-                && types.len() == 2
-                && let Some(only) = types.iter().find(|one| *one != "null").cloned()
-            {
-                object.insert("type".into(), only);
-            }
-            if let Some(format) = object.remove("format")
-                && format
-                    .as_str()
-                    .is_some_and(|format| format.starts_with("uint"))
-            {
-                if object.get("minimum") == Some(&json!(0)) {
-                    object.remove("minimum");
-                }
-                if format == "uint8" && object.get("maximum") == Some(&json!(255)) {
-                    object.remove("maximum");
-                }
-            }
-            if let Some(Value::String(description)) = object.get_mut("description") {
-                *description = description.replace('\n', " ");
-            }
-            for (key, value) in object.iter_mut() {
-                // Field names are not schemas, but their values are.
-                if key != "enum" && key != "required" {
-                    tidy(value, definitions);
-                }
-            }
-        }
-        Value::Array(values) => values.iter_mut().for_each(|value| tidy(value, definitions)),
-        _ => {}
-    }
+    // What a tool shows must be in view: its tab comes to the front.
+    let shown = match tool.kind {
+        Kind::View if tool.name != "close_window" => app
+            .tool_window(arguments["window"].as_u64())
+            .map_or_else(|_| Task::none(), |id| app.show(id)),
+        _ => Task::none(),
+    };
+    let ran = tool.start(app, arguments, answer);
+    Task::batch([shown, ran.unwrap_or_else(Task::none)])
 }
 
 mod edit;
@@ -346,7 +172,7 @@ mod view;
 /// Every tool, in the order agents see them.
 static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
     let mut tools = vec![
-        tool(
+        Tool::new(
             "list_windows",
             "List windows",
             Kind::Read,
@@ -360,7 +186,7 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
                 Task::none()
             },
         ),
-        tool(
+        Tool::new(
             "focus_window",
             "Focus a window",
             Kind::View,
@@ -411,48 +237,18 @@ fn reply(answer: &Answer, result: Result<Output, Error>) -> Task<Message> {
 
 /// The tools as MCP lists them; those whose kind `ask` makes prev ask
 /// about say so, so agents know a call may wait for the user.
-pub(super) fn list(ask: &settings::AskBefore) -> Value {
-    TOOLS
-        .iter()
-        .map(|tool| {
-            let description = if tool.kind.asks(ask) {
-                format!(
-                    "{} prev asks the user to allow it first, in the window it acts on, so the \
-                     call waits for their answer: tell them to look at prev.",
-                    tool.description
-                )
-            } else {
-                tool.description.to_owned()
-            };
-            json!({
-                "name": tool.name,
-                "title": tool.title,
-                "description": description,
-                "inputSchema": (tool.schema)(),
-                "annotations": annotations(tool.kind),
-            })
-        })
-        .collect()
+pub(super) fn list(ask: &settings::AskBefore) -> Vec<Value> {
+    TOOLS.iter().map(|tool| listed(tool, ask)).collect()
 }
 
-/// The tools as the assistant panel's chat gets them.
-pub(super) fn specs(ask: &settings::AskBefore) -> Vec<prev_assist::ToolSpec> {
-    list(ask)
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|tool| prev_assist::ToolSpec {
-            name: tool["name"].as_str().unwrap_or_default().to_owned(),
-            description: tool["description"].as_str().unwrap_or_default().to_owned(),
-            schema: tool["inputSchema"].clone(),
-        })
-        .collect()
+fn listed(tool: &Tool, ask: &settings::AskBefore) -> Value {
+    tool.listed(tool.kind.hints(), tool.kind.asks(ask).then_some("prev"))
 }
 
 /// The tools the assistant gets in window `id`: those that work on what
 /// it shows, so a model reads fewer tool definitions on every turn, and
 /// the window tools only when there are windows to choose between.
-pub(super) fn assistant_specs(app: &Prev, id: TabId) -> Vec<prev_assist::ToolSpec> {
+pub(super) fn assistant_specs(app: &Prev, id: TabId) -> Vec<ToolSpec> {
     let shows = read::shows(app, id);
     let several = app.tabs.len() > 1;
     // Only printing asks the assistant first, so only its tool says so.
@@ -460,10 +256,11 @@ pub(super) fn assistant_specs(app: &Prev, id: TabId) -> Vec<prev_assist::ToolSpe
         printing: app.settings.ask_before.printing,
         ..settings::AskBefore::never()
     };
-    specs(&ask)
-        .into_iter()
-        .filter(|tool| fits(&tool.name, shows, several))
-        .map(|mut tool| {
+    TOOLS
+        .iter()
+        .filter(|tool| fits(tool.name, shows, several))
+        .map(|tool| {
+            let mut tool = ToolSpec::of(&listed(tool, &ask));
             // With one window, the chat fills in its number itself.
             if !several && let Some(properties) = tool.schema["properties"].as_object_mut() {
                 properties.remove("window");
@@ -543,34 +340,17 @@ pub(super) fn view_note(app: &Prev, id: TabId) -> Option<String> {
     read::view_note(app, id)
 }
 
-/// Whether the tool named `name` takes a window number.
-pub(super) fn takes_window(name: &str) -> bool {
-    find(name).is_some_and(|tool| !(tool.schema)()["properties"]["window"].is_null())
-}
-
-/// MCP's hints for clients: what only reads, and what Undo cannot take
-/// back.
-fn annotations(kind: Kind) -> Value {
-    match kind {
-        Kind::Read => json!({ "readOnlyHint": true }),
-        Kind::View | Kind::Markup | Kind::Edit => {
-            json!({ "readOnlyHint": false, "destructiveHint": false })
-        }
-        Kind::Sign | Kind::Redact | Kind::Export => {
-            json!({ "readOnlyHint": false, "destructiveHint": true })
-        }
-        // Paper is spent, though no file changes.
-        Kind::Print => json!({
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": true,
-        }),
-    }
-}
-
 /// The tool named `name`.
 pub(super) fn find(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
+}
+
+fn schema(tool: &Tool) -> Value {
+    tool.listed(Hints::default(), None)["inputSchema"].take()
+}
+
+fn takes_window(tool: &Tool) -> bool {
+    !schema(tool)["properties"]["window"].is_null()
 }
 
 /// Brings window `id` to the front. Wayland lets a window ask only for
@@ -594,45 +374,43 @@ pub(super) fn number(id: TabId) -> u64 {
 }
 
 impl Prev {
-    /// Runs the tool a `tools/call` names, which answers `call`, once
-    /// the user allows it when its kind asks first. `agent` is the name
-    /// the user knows the agent by.
-    pub(super) fn run_tool(&mut self, call: Call, agent: String) -> Task<Message> {
-        self.run_tool_asking(call, agent, true)
+    /// Runs the tool `request` names, which answers it, once the user
+    /// allows it when its kind asks first.
+    pub(super) fn run_tool(&mut self, request: Request) -> Task<Message> {
+        self.run_tool_asking(request, true)
     }
 
-    /// Runs the tool for the assistant, which acts on what the user asks
-    /// it in the chat: the switches for outside agents do not apply, but
-    /// printing's, as paper is spent.
-    pub(super) fn run_tool_for_user(&mut self, call: Call, agent: String) -> Task<Message> {
-        self.run_tool_asking(call, agent, false)
+    /// Runs the tool for the assistant on tab `id`, unless its model named
+    /// another window. It acts on what the user asks it in the chat: the
+    /// switches for outside agents do not apply, but printing's, as paper
+    /// is spent.
+    pub(super) fn run_tool_for_user(
+        &mut self,
+        id: TabId,
+        call: Call,
+        model: String,
+    ) -> Task<Message> {
+        let mut request = Request::new(call, Caller::own(model));
+        if let Some(tool) = find(&request.tool)
+            && takes_window(tool)
+            && request.arguments["window"].is_null()
+        {
+            request.arguments["window"] = json!(number(id));
+        }
+        self.run_tool_asking(request, false)
     }
 
-    fn run_tool_asking(&mut self, call: Call, agent: String, outside: bool) -> Task<Message> {
-        let name = call.params["name"].as_str().unwrap_or_default().to_owned();
-        let arguments = match &call.params["arguments"] {
-            Value::Null => json!({}),
-            arguments => arguments.clone(),
+    fn run_tool_asking(&mut self, request: Request, outside: bool) -> Task<Message> {
+        let Some(tool) = find(&request.tool) else {
+            request.unknown();
+            return Task::none();
         };
-        match find(&name) {
-            Some(tool)
-                if (outside || tool.kind == Kind::Print)
-                    && tool.kind.asks(&self.settings.ask_before) =>
-            {
-                // A window that cannot be found is the tool's to report.
-                match self.tool_window(arguments["window"].as_u64()) {
-                    Ok(id) => self.ask_to_run(id, agent, tool, arguments, Answer(call)),
-                    Err(_) => tool.start(self, arguments, Answer(call)),
-                }
-            }
-            Some(tool) => tool.start(self, arguments, Answer(call)),
-            None => {
-                call.reply(Err(Error::new(
-                    code::INVALID_PARAMS,
-                    format!("prev has no tool {name}"),
-                )));
-                Task::none()
-            }
+        let asks =
+            (outside || tool.kind == Kind::Print) && tool.kind.asks(&self.settings.ask_before);
+        // A window that cannot be found is the tool's to report.
+        match self.tool_window(request.arguments["window"].as_u64()) {
+            Ok(id) if asks => self.ask_to_run(id, tool, request),
+            _ => start(tool, self, request.arguments, &request.answer, 0),
         }
     }
 
@@ -715,16 +493,8 @@ mod tests {
     #[test]
     fn schemas_leave_out_what_only_a_validator_needs() {
         for tool in TOOLS.iter() {
-            let schema = (tool.schema)();
-            let text = schema.to_string();
-            for left_out in [
-                "\"$defs\"",
-                "\"$ref\"",
-                "\"anyOf\"",
-                "\"format\"",
-                "\"null\"",
-                "\\n",
-            ] {
+            let text = schema(tool).to_string();
+            for left_out in ["\"$defs\"", "\"$ref\"", "\"anyOf\"", "\"null\"", "\\n"] {
                 assert!(
                     !text.contains(left_out),
                     "{}: {left_out} in {text}",
@@ -733,7 +503,7 @@ mod tests {
             }
         }
         // An optional enum keeps its choices where it is used.
-        let highlight = (find("highlight").expect("highlight").schema)();
+        let highlight = schema(find("highlight").expect("highlight"));
         assert_eq!(highlight["properties"]["style"]["enum"][0], "highlight");
         assert_eq!(highlight["properties"]["page"]["type"], "integer");
     }
@@ -741,15 +511,12 @@ mod tests {
     #[test]
     fn each_window_gets_the_tools_for_its_file() {
         use read::Shows;
-        let names: Vec<String> = specs(&settings::AskBefore::never())
-            .into_iter()
-            .map(|tool| tool.name)
-            .collect();
+        let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
         let kept = |shows, several| -> Vec<&str> {
             names
                 .iter()
+                .copied()
                 .filter(|name| fits(name, shows, several))
-                .map(String::as_str)
                 .collect()
         };
         let pdf = kept(Shows::Pdf, false);
@@ -780,7 +547,7 @@ mod tests {
     #[test]
     fn every_schema_is_an_object() {
         for tool in TOOLS.iter() {
-            let schema = (tool.schema)();
+            let schema = schema(tool);
             assert_eq!(schema["type"], "object", "{}: {schema}", tool.name);
             assert!(schema["properties"].is_object(), "{}: {schema}", tool.name);
             assert!(schema.get("$schema").is_none(), "{}", tool.name);
@@ -789,7 +556,7 @@ mod tests {
 
     #[test]
     fn window_input_is_described() {
-        let schema = (find("focus_window").unwrap().schema)();
+        let schema = schema(find("focus_window").unwrap());
         let window = &schema["properties"]["window"];
         assert!(
             window["description"]
@@ -802,7 +569,7 @@ mod tests {
     #[test]
     fn list_has_what_mcp_needs() {
         let list = list(&settings::AskBefore::default());
-        for tool in list.as_array().unwrap() {
+        for tool in &list {
             for field in ["name", "title", "description", "inputSchema", "annotations"] {
                 assert!(tool.get(field).is_some(), "{field} in {tool}");
             }
@@ -810,28 +577,12 @@ mod tests {
         assert_eq!(list[0]["annotations"]["readOnlyHint"], true);
         // Signing asks at first, so its description says the call waits.
         let described = |name: &str| {
-            list.as_array()
-                .unwrap()
-                .iter()
-                .find(|tool| tool["name"] == name)
-                .unwrap()["description"]
+            list.iter().find(|tool| tool["name"] == name).unwrap()["description"]
                 .as_str()
                 .unwrap()
                 .to_owned()
         };
         assert!(described("place_signature").contains("asks the user"));
         assert!(!described("list_windows").contains("asks the user"));
-    }
-
-    #[test]
-    fn outputs_become_mcp_results() {
-        let json = Output::Json(json!({ "a": 1 })).into_result();
-        assert_eq!(json["structuredContent"]["a"], 1);
-        assert_eq!(json["content"][0]["text"], r#"{"a":1}"#);
-        let png = Output::Png(vec![1, 2, 3], "note".to_owned()).into_result();
-        assert_eq!(png["content"][0]["type"], "image");
-        assert_eq!(png["content"][0]["data"], "AQID");
-        assert_eq!(png["content"][0]["mimeType"], "image/png");
-        assert_eq!(png["content"][1]["text"], "note");
     }
 }

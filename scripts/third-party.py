@@ -92,7 +92,7 @@ def dependencies(target=None):
             # shape it; development dependencies do not.
             if any(kind["kind"] in (None, "build") for kind in dep["dep_kinds"]):
                 stack.append(dep["pkg"])
-    own = {"prev", "prev-image", "prev-assist", "prev-pdf", "prev-store", "prev-tesseract"}
+    own = {"prev", "prev-image", "prev-pdf", "prev-store", "prev-tesseract"}
     return sorted(
         (packages[id] for id in seen if packages[id]["name"] not in own),
         key=lambda package: (package["name"], package["version"]),

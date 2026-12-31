@@ -83,7 +83,7 @@ EOF
     [ -n "$WAYLAND_DISPLAY" ] || { echo "sway did not start; see $work/sway.log" >&2; exit 1; }
     export BENCH_SIZE=1600x1000
 
-    XDG_CONFIG_HOME=$work/config XDG_DATA_HOME=$work/data PREV_ASSIST_LOG=$log \
+    XDG_CONFIG_HOME=$work/config XDG_DATA_HOME=$work/data SCRAMBLE_CHAT_LOG=$log \
         "$prev" "$opened" > "$work/prev.log" 2>&1 &
     prev_pid=$!
     sleep 6

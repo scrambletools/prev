@@ -2330,19 +2330,6 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/font-types/font-types-0.12.5.crate",
-        "sha256": "b8eb065f3251655b3c90e22e5e363f310fc5332fb3402e37bbc94752283248f6",
-        "dest": "cargo/vendor/font-types-0.12.5"
-    },
-    {
-        "type": "inline",
-        "contents": "{\"package\": \"b8eb065f3251655b3c90e22e5e363f310fc5332fb3402e37bbc94752283248f6\", \"files\": {}}",
-        "dest": "cargo/vendor/font-types-0.12.5",
-        "dest-filename": ".cargo-checksum.json"
-    },
-    {
-        "type": "archive",
-        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/fontconfig-parser/fontconfig-parser-0.5.8.crate",
         "sha256": "bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646",
         "dest": "cargo/vendor/fontconfig-parser-0.5.8"
@@ -6172,19 +6159,6 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/read-fonts/read-fonts-0.41.0.crate",
-        "sha256": "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709",
-        "dest": "cargo/vendor/read-fonts-0.41.0"
-    },
-    {
-        "type": "inline",
-        "contents": "{\"package\": \"046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709\", \"files\": {}}",
-        "dest": "cargo/vendor/read-fonts-0.41.0",
-        "dest-filename": ".cargo-checksum.json"
-    },
-    {
-        "type": "archive",
-        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/reborrow/reborrow-0.5.5.crate",
         "sha256": "03251193000f4bd3b042892be858ee50e8b3719f2b08e5833ac4353724632430",
         "dest": "cargo/vendor/reborrow-0.5.5"
@@ -6783,6 +6757,24 @@
     {
         "type": "shell",
         "commands": [
+            "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aff4aa3/control\" \"cargo/vendor/scramble-control\""
+        ]
+    },
+    {
+        "type": "inline",
+        "contents": "[package]\nname = \"scramble-control\"\nversion = \"0.1.0\"\nedition = \"2024\"\nrust-version = \"1.95\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"How other programs, and a chat in the app, use an app's tools, with nothing drawn\"\nrepository = \"https://github.com/scrambletools/scramble-ui\"\n\n[lints.rust]\nunsafe_code = \"deny\"\n\n[lints.clippy.all]\nlevel = \"warn\"\npriority = -1\n\n[features]\nchannel = [\"dep:interprocess\", \"dep:scramble-system\"]\nmcp = [\"channel\", \"dep:rmcp\", \"dep:tokio\", \"dep:windows-sys\", \"tokio/rt\", \"tokio/sync\"]\ntools = [\"dep:schemars\"]\nchat = [\"dep:futures\", \"dep:reqwest\", \"dep:rig-core\", \"dep:rig-reqwest\", \"dep:tokio\", \"tokio/macros\", \"tokio/rt\", \"tokio/sync\", \"tokio/time\"]\n\n[dependencies]\nbase64 = \"0.22\"\nserde_json = \"1\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\"]\n\n[dependencies.futures]\nversion = \"0.3\"\noptional = true\n\n[dependencies.interprocess]\nversion = \"2\"\noptional = true\n\n[dependencies.reqwest]\nversion = \"0.13\"\ndefault-features = false\nfeatures = [\"blocking\", \"json\", \"rustls\"]\noptional = true\n\n[dependencies.rig-core]\nversion = \"=0.43.0\"\ndefault-features = false\nfeatures = [\"reqwest\", \"rustls\"]\noptional = true\n\n[dependencies.rig-reqwest]\nversion = \"=0.43.0\"\ndefault-features = false\nfeatures = [\"rustls\"]\noptional = true\n\n[dependencies.rmcp]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"server\", \"transport-io\"]\noptional = true\n\n[dependencies.scramble-system]\npath = \"../system\"\noptional = true\n\n[dependencies.schemars]\nversion = \"1\"\noptional = true\n\n[dependencies.tokio]\nversion = \"1\"\noptional = true\n\n[target.\"cfg(windows)\".dependencies.windows-sys]\nversion = \"0.61\"\nfeatures = [\"Win32_Foundation\", \"Win32_System_Console\"]\noptional = true\n\n[dev-dependencies]\nhttp = \"1\"\nschemars = \"1\"\ntempfile = \"3\"\n\n[[test]]\nname = \"mcp\"\nharness = false\nrequired-features = [\"mcp\", \"tools\"]\n\n[[test]]\nname = \"ollama\"\nrequired-features = [\"chat\"]\n\n[[test]]\nname = \"recorded\"\nrequired-features = [\"chat\"]\n",
+        "dest": "cargo/vendor/scramble-control",
+        "dest-filename": "Cargo.toml"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": null, \"files\": {}}",
+        "dest": "cargo/vendor/scramble-control",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "shell",
+        "commands": [
             "cp -r --reflink=auto \"flatpak-cargo/git/scramble-ui-aff4aa3/spoken\" \"cargo/vendor/scramble-spoken\""
         ]
     },
@@ -7227,19 +7219,6 @@
         "type": "inline",
         "contents": "{\"package\": \"0c34617370ae968efb7161bb2beb517d9084659aae19e24b89e3db25b46e4564\", \"files\": {}}",
         "dest": "cargo/vendor/skrifa-0.42.1",
-        "dest-filename": ".cargo-checksum.json"
-    },
-    {
-        "type": "archive",
-        "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/skrifa/skrifa-0.44.0.crate",
-        "sha256": "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68",
-        "dest": "cargo/vendor/skrifa-0.44.0"
-    },
-    {
-        "type": "inline",
-        "contents": "{\"package\": \"819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68\", \"files\": {}}",
-        "dest": "cargo/vendor/skrifa-0.44.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {
