@@ -386,7 +386,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Érvénytelen hivatkozás ({ $uri }): { $error }
 app-link-open-failed = Nem sikerült megnyitni a hivatkozást ({ $uri }): { $error }
 app-paste-needs-wl-clipboard = képek beillesztéséhez telepítse a wl-clipboard csomagot
 app-copy-needs-wl-clipboard = képek másolásához telepítse a wl-clipboard csomagot

@@ -14,12 +14,12 @@ pub(crate) use panel::{Heard, Panel, PanelMessage};
 
 /// The keychain service the apps' keys are under.
 fn keychain_service() -> &'static str {
-    prev::ui::assistant::keychain_service(prev_store::paths::PRODUCTION)
+    prev::ui::assistant::keychain_service(prev_store::APP.is_production())
 }
 
 /// The one prev kept its keys under before the apps shared them.
 fn own_keychain_service() -> &'static str {
-    if prev_store::paths::PRODUCTION {
+    if prev_store::APP.is_production() {
         "prev"
     } else {
         "prev-dev"

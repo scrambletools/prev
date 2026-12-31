@@ -493,7 +493,6 @@ app-size-tb = { $size } ТБ
 
 ## Links and clipboard
 
-app-link-invalid = Недопустимая ссылка { $uri }: { $error }
 app-link-open-failed = Не удалось открыть { $uri }: { $error }
 # Shown after a message such as "Could not paste"; wl-clipboard is a program's name.
 app-paste-needs-wl-clipboard = установите wl-clipboard, чтобы вставлять изображения

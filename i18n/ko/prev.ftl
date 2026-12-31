@@ -457,7 +457,6 @@ app-size-tb = { $size }TB
 
 ## Links and clipboard
 
-app-link-invalid = 잘못된 링크 { $uri }: { $error }
 app-link-open-failed = { $uri }을(를) 열 수 없습니다: { $error }
 # Shown after a message such as "Could not paste"; wl-clipboard is a program's name.
 app-paste-needs-wl-clipboard = 이미지를 붙여넣으려면 wl-clipboard를 설치하세요

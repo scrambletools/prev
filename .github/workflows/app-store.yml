@@ -11,7 +11,6 @@ on:
       - packaging/app-store/**
       - scripts/fetch-tessdata.sh
       - crates/prev-store/src/sandbox.rs
-      - crates/prev-store/src/atomic.rs
       - Cargo.lock
   release:
     types: [published]

@@ -388,7 +388,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = தவறான இணைப்பு { $uri }: { $error }
 app-link-open-failed = { $uri } ஐத் திறக்க முடியவில்லை: { $error }
 app-paste-needs-wl-clipboard = படங்களை ஒட்ட wl-clipboard-ஐ நிறுவவும்
 app-copy-needs-wl-clipboard = படங்களை நகலெடுக்க wl-clipboard-ஐ நிறுவவும்

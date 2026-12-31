@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{atomic, paths};
+use crate::{APP, atomic};
 
 const FILES_MAX: usize = 200;
 
@@ -56,7 +56,7 @@ pub struct RecentStore {
 }
 
 pub fn default_path() -> Option<PathBuf> {
-    paths::state_dir().map(|dir| dir.join("recent.toml"))
+    APP.state_dir().map(|dir| dir.join("recent.toml"))
 }
 
 /// Changes the store at `path`, one change at a time, writing it only when `change` says it did.
@@ -80,11 +80,8 @@ impl RecentStore {
     }
 
     fn save_to(&self, path: &Path) -> io::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let text = toml::to_string(self).map_err(io::Error::other)?;
-        atomic::write(path, text.as_bytes())
+        atomic::write_in_folder(path, text.as_bytes())
     }
 
     pub fn files(&self) -> impl Iterator<Item = &Path> {

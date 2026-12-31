@@ -181,7 +181,7 @@ impl Prev {
                 self.downloads.forget_all();
                 self.settings.recognize_text = on;
                 self.settings.recognize_languages = if on {
-                    recognition::first_languages(&prev::i18n::language().to_string())
+                    recognition::first_languages(&prev::i18n::language().tag)
                         .into_iter()
                         .map(|language| language.code.to_owned())
                         .collect()
@@ -267,7 +267,7 @@ impl Prev {
             ui::aligned(ui::styled(text, Type::BodySmall).style(style::on_surface_variant))
         };
         let on = self.settings.recognize_text;
-        let mut rows = column![super::settings_view::switch_row(
+        let mut rows = column![prev::ui::settings::switch_row(
             prev::fl!("settings-recognize"),
             prev::fl!("settings-recognize-note"),
             on,
@@ -275,7 +275,7 @@ impl Prev {
         )]
         .spacing(12);
         if !on {
-            let first = recognition::first_languages(&prev::i18n::language().to_string());
+            let first = recognition::first_languages(&prev::i18n::language().tag);
             let size = first.iter().map(|language| language.size).sum();
             let names: Vec<&str> = first.iter().map(|language| language.name).collect();
             if recognition::BUNDLED {

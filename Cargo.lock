@@ -1100,15 +1100,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crossbeam-channel"
-version = "0.5.17"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
-dependencies = [
- "crossbeam-utils",
-]
-
-[[package]]
 name = "crossbeam-deque"
 version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2322,7 +2313,6 @@ dependencies = [
  "log",
  "parking_lot",
  "rust-embed",
- "sys-locale",
  "thiserror 1.0.69",
  "unic-langid",
  "walkdir",
@@ -3099,16 +3089,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keyboard-types"
-version = "0.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
-dependencies = [
- "bitflags 2.13.2",
- "serde",
-]
-
-[[package]]
 name = "keyring"
 version = "4.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3529,25 +3509,6 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
-]
-
-[[package]]
-name = "muda"
-version = "0.20.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cca139e57da4383727f189e43e66e84fa372347027fc996f9f1a007ec0a37996"
-dependencies = [
- "crossbeam-channel",
- "dpi",
- "keyboard-types",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "once_cell",
- "png 0.18.0",
- "thiserror 2.0.21",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4537,13 +4498,11 @@ dependencies = [
  "chrono",
  "clipboard-win",
  "encoding_rs",
- "i18n-embed",
  "i18n-embed-fl",
  "iced",
  "iced_runtime",
  "image",
  "interprocess",
- "muda",
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -4554,12 +4513,12 @@ dependencies = [
  "pulldown-cmark",
  "raw-window-handle",
  "resvg",
- "rfd",
  "ring",
  "rmcp",
  "rust-embed",
  "rustls",
  "schemars",
+ "scramble-system",
  "scramble-ui",
  "serde",
  "serde_json",
@@ -4665,12 +4624,11 @@ dependencies = [
 name = "prev-store"
 version = "3.0.0"
 dependencies = [
- "objc2 0.6.4",
- "objc2-foundation 0.3.2",
+ "base64 0.22.1",
+ "scramble-system",
  "serde",
  "tempfile",
  "toml 1.1.6+spec-1.1.0",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5624,8 +5582,11 @@ dependencies = [
  "ashpd",
  "block2 0.6.2",
  "dispatch2",
+ "fluent-syntax",
  "futures-channel",
  "futures-util",
+ "i18n-embed",
+ "interprocess",
  "jni 0.21.1",
  "libc",
  "objc2 0.6.4",
@@ -5638,6 +5599,10 @@ dependencies = [
  "objc2-uniform-type-identifiers 0.3.2",
  "objc2-user-notifications 0.3.2",
  "rfd",
+ "serde",
+ "signal-hook",
+ "sys-locale",
+ "toml 1.1.6+spec-1.1.0",
  "windows 0.62.2",
  "windows-sys 0.61.2",
  "zbus",
@@ -5884,6 +5849,16 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "signal-hook"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d881a16cf4426aa584979d30bd82cb33429027e42122b169753d6ef1085ed6e2"
+dependencies = [
+ "libc",
+ "signal-hook-registry",
+]
 
 [[package]]
 name = "signal-hook-registry"

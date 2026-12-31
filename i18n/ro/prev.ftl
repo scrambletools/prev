@@ -401,7 +401,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Link nevalid { $uri }: { $error }
 app-link-open-failed = { $uri } nu a putut fi deschis: { $error }
 app-paste-needs-wl-clipboard = instalează wl-clipboard pentru a lipi imagini
 app-copy-needs-wl-clipboard = instalează wl-clipboard pentru a copia imagini

@@ -386,7 +386,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Μη έγκυρος σύνδεσμος { $uri }: { $error }
 app-link-open-failed = Δεν ήταν δυνατό το άνοιγμα του { $uri }: { $error }
 app-paste-needs-wl-clipboard = εγκαταστήστε το wl-clipboard για επικόλληση εικόνων
 app-copy-needs-wl-clipboard = εγκαταστήστε το wl-clipboard για αντιγραφή εικόνων

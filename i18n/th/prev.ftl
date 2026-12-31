@@ -375,7 +375,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = ลิงก์ไม่ถูกต้อง { $uri }: { $error }
 app-link-open-failed = ไม่สามารถเปิด { $uri } ได้: { $error }
 app-paste-needs-wl-clipboard = ติดตั้ง wl-clipboard เพื่อวางรูปภาพ
 app-copy-needs-wl-clipboard = ติดตั้ง wl-clipboard เพื่อคัดลอกรูปภาพ

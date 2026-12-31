@@ -115,7 +115,7 @@ fn image_file(uris: &str) -> Option<Bitmap> {
         .lines()
         .map(str::trim)
         .filter(|line| !line.starts_with('#'))
-        .find_map(crate::dialog::file_uri_to_path)?;
+        .find_map(scramble_system::files::path_of)?;
     let Ok(Some(crate::filetype::FileKind::Image(format))) = crate::filetype::detect_path(&path)
     else {
         return None;

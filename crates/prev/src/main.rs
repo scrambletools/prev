@@ -1,15 +1,13 @@
-// Release builds on Windows open no console window; see attach_console.
+// Release builds on Windows open no console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
 
-use iced::futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
-#[cfg(any(unix, windows))]
-use prev::instance::{self, Role};
-use prev::{omarchy, ui};
+use prev::ui::{self, inbox::Inbox};
+use scramble_system::instance::{self, Role};
+use scramble_system::process;
 
 /// Events from background threads, delivered through a subscription.
 #[derive(Debug, Clone)]
@@ -21,7 +19,6 @@ pub(crate) enum External {
     /// Files were added to the recent ones, or all were forgotten.
     #[cfg(target_os = "macos")]
     RecentChanged,
-    OmarchyThemeChanged,
     Drag(prev::dnd::DragEvent),
     /// A request on the control channel, for `prev --mcp` and other
     /// clients.
@@ -30,14 +27,11 @@ pub(crate) enum External {
     Assistant(app::TabId, app::assistant::Heard),
 }
 
-static EXTERNAL_EVENTS: Mutex<Option<UnboundedReceiver<External>>> = Mutex::new(None);
-static EXTERNAL_SENDER: OnceLock<UnboundedSender<External>> = OnceLock::new();
+static EXTERNAL_EVENTS: Inbox<External> = Inbox::new();
 
 /// Sends `event` to the app from any thread.
 pub(crate) fn post(event: External) {
-    if let Some(sender) = EXTERNAL_SENDER.get() {
-        send(sender, event);
-    }
+    EXTERNAL_EVENTS.send(event);
 }
 
 fn main() -> iced::Result {
@@ -45,8 +39,7 @@ fn main() -> iced::Result {
     if let Some(code) = ui::update::run_helper(&prev::update::APP) {
         std::process::exit(code);
     }
-    #[cfg(windows)]
-    attach_console();
+    process::join_terminal();
     // The input language Windows keeps for this thread, where iced runs.
     #[cfg(windows)]
     prev::ui::input::remember_interface_thread();
@@ -60,7 +53,7 @@ fn main() -> iced::Result {
                     return Ok(());
                 }
                 Some("-V" | "--version") => {
-                    let build = if prev_store::paths::PRODUCTION {
+                    let build = if prev_store::APP.is_production() {
                         concat!(" (", env!("PREV_COMMIT"), ")")
                     } else {
                         concat!(
@@ -102,31 +95,23 @@ fn main() -> iced::Result {
         }
         paths.push(PathBuf::from(argument));
     }
-    let (sender, receiver) = mpsc::unbounded();
-    let _ = EXTERNAL_SENDER.set(sender.clone());
 
-    #[cfg(unix)]
-    if let Some(socket) =
-        prev_store::paths::runtime_dir().map(|dir| dir.join(instance::SOCKET_NAME))
-    {
-        match instance::claim_or_forward(&socket, &paths) {
-            Ok(Role::Forwarded) => return Ok(()),
-            Ok(Role::Primary(listener)) => {
-                let files = sender.clone();
-                listener.spawn(move |paths| send(&files, External::OpenPaths(paths)));
-                serve_control(&sender);
+    let files: Vec<_> = paths
+        .iter()
+        .map(|path| std::path::absolute(path).unwrap_or_else(|_| path.clone()))
+        .map(PathBuf::into_os_string)
+        .collect();
+    match instance::claim(&prev_store::APP, &files) {
+        Ok(Role::Passed) => return Ok(()),
+        Ok(Role::First(listener)) => {
+            serve_control();
+            let heard = listener.listen(|files| {
+                let paths = files.into_iter().map(PathBuf::from).collect();
+                post(External::OpenPaths(paths));
+            });
+            if let Err(error) = heard {
+                eprintln!("prev: running without single instance: {error}");
             }
-            Err(error) => eprintln!("prev: running without single instance: {error}"),
-        }
-    }
-
-    #[cfg(windows)]
-    match instance::claim_or_forward(&instance::pipe_name(), &paths) {
-        Ok(Role::Forwarded) => return Ok(()),
-        Ok(Role::Primary(listener)) => {
-            let files = sender.clone();
-            listener.spawn(move |paths| send(&files, External::OpenPaths(paths)));
-            serve_control(&sender);
         }
         Err(error) => eprintln!("prev: running without single instance: {error}"),
     }
@@ -135,30 +120,16 @@ fn main() -> iced::Result {
     // running prev instead of starting another.
     #[cfg(target_os = "macos")]
     {
-        let files = sender.clone();
-        winit::platform::open_files::set_handler(move |paths| {
-            send(&files, External::OpenPaths(paths))
-        });
-        let menu = sender.clone();
-        prev::menu_macos::set_handler(move |chosen| send(&menu, External::Menu(chosen)));
-        let recent = sender.clone();
-        prev::recents::on_change(move || send(&recent, External::RecentChanged));
+        winit::platform::open_files::set_handler(|paths| post(External::OpenPaths(paths)));
+        prev::menu_macos::set_handler(|chosen| post(External::Menu(chosen)));
+        prev::recents::on_change(|| post(External::RecentChanged));
     }
 
-    let omarchy_dir = omarchy::current_theme_dir();
-    if let Some(dir) = omarchy_dir.clone() {
-        let sender = sender.clone();
-        omarchy::watch(dir, move || send(&sender, External::OmarchyThemeChanged));
-    }
-    {
-        let sender = sender.clone();
-        prev::dnd::set_accepted_mimes(prev::drag::accepted_types());
-        prev::dnd::set_drag_handler(move |event| send(&sender, External::Drag(event)));
-    }
-    *EXTERNAL_EVENTS.lock().unwrap() = Some(receiver);
+    prev::dnd::set_accepted_mimes(prev::drag::accepted_types());
+    prev::dnd::set_drag_handler(|event| post(External::Drag(event)));
 
     iced::daemon(
-        move || app::Prev::boot(paths.clone(), omarchy_dir.clone()),
+        move || app::Prev::boot(paths.clone()),
         app::Prev::update,
         app::Prev::view,
     )
@@ -177,40 +148,18 @@ fn main() -> iced::Result {
     .run()
 }
 
-/// Writes `--help` and `--version` output to the terminal prev was started
-/// from: an app without a console window has nowhere else to print.
-#[cfg(windows)]
-#[allow(unsafe_code)]
-fn attach_console() {
-    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
-    // SAFETY: takes no pointers; fails harmlessly when there is no parent
-    // console or one is already attached.
-    unsafe {
-        AttachConsole(ATTACH_PARENT_PROCESS);
-    }
-}
-
-fn send(sender: &UnboundedSender<External>, event: External) {
-    let _ = sender.unbounded_send(event);
-}
-
 /// Opens the control channel, whose calls the app answers. prev runs
 /// without it if it cannot be opened.
-fn serve_control(sender: &UnboundedSender<External>) {
-    let sender = sender.clone();
+fn serve_control() {
     let opened = prev::control::address()
         // A call the app can no longer take is dropped, which answers it
         // with an error.
-        .and_then(|address| {
-            prev::control::serve(address, move |call| send(&sender, External::Control(call)))
-        });
+        .and_then(|address| prev::control::serve(address, |call| post(External::Control(call))));
     if let Err(error) = opened {
         eprintln!("prev: running without the control channel: {error}");
     }
 }
 
-/// Hands the receiver to the subscription once.
 fn external_events() -> impl iced::futures::Stream<Item = External> {
-    let receiver = EXTERNAL_EVENTS.lock().unwrap().take();
-    iced::futures::StreamExt::flatten(iced::futures::stream::iter(receiver))
+    EXTERNAL_EVENTS.stream()
 }

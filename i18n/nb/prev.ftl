@@ -383,7 +383,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Ugyldig lenke { $uri }: { $error }
 app-link-open-failed = Kunne ikke åpne { $uri }: { $error }
 app-paste-needs-wl-clipboard = installer wl-clipboard for å lime inn bilder
 app-copy-needs-wl-clipboard = installer wl-clipboard for å kopiere bilder

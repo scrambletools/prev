@@ -409,7 +409,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Neplatný odkaz { $uri }: { $error }
 app-link-open-failed = Nepodařilo se otevřít { $uri }: { $error }
 app-paste-needs-wl-clipboard = pro vkládání obrázků nainstalujte wl-clipboard
 app-copy-needs-wl-clipboard = pro kopírování obrázků nainstalujte wl-clipboard

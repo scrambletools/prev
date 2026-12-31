@@ -384,7 +384,6 @@ app-size-tb = { $size } Tt
 
 ## Links and clipboard
 
-app-link-invalid = Virheellinen linkki { $uri }: { $error }
 app-link-open-failed = Kohteen { $uri } avaaminen epäonnistui: { $error }
 app-paste-needs-wl-clipboard = asenna wl-clipboard, jotta voit liittää kuvia
 app-copy-needs-wl-clipboard = asenna wl-clipboard, jotta voit kopioida kuvia

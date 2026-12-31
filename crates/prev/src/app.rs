@@ -21,9 +21,10 @@ use prev::shortcuts::{self, Action};
 use prev::ui::button::{self, Kind};
 use prev::ui::component::Backdrop;
 use prev::ui::dir::row;
+use prev::ui::following;
 use prev::ui::{Icon, Type, component, icon, style};
 use prev::{column, row};
-use prev::{dialog, omarchy, portal, ui};
+use prev::{dialog, ui};
 use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
 
@@ -49,7 +50,7 @@ use tabs::{Spot, Tab, Window};
 fn app_id() -> String {
     match std::env::var("FLATPAK_ID") {
         Ok(id) if !id.is_empty() => id,
-        _ if prev_store::paths::PRODUCTION => "run.prev".to_owned(),
+        _ if prev_store::APP.is_production() => "run.prev".to_owned(),
         _ => "run.prev.Devel".to_owned(),
     }
 }
@@ -81,16 +82,10 @@ pub struct Prev {
     /// The assistant's models, as the file the apps share has them.
     assistant_models: Vec<assistant::AssistantModel>,
     models_path: Option<PathBuf>,
-    omarchy_dir: Option<PathBuf>,
-    omarchy: Option<omarchy::Palette>,
-    /// The desktop's, Windows' or macOS's accent color, when it has one.
-    system_accent: Option<Color>,
-    system_mode: iced::theme::Mode,
+    system: following::System,
     theme: Theme,
     /// Documents still being written after their windows closed.
     pending_saves: usize,
-    /// Whether the system allows animations (its reduced motion setting).
-    system_animations: bool,
     /// Whether the keyboard layout in use types right to left, if the
     /// system says.
     keyboard_rtl: Option<bool>,
@@ -122,9 +117,9 @@ pub struct Prev {
     storage_errors: [Option<String>; 3],
     /// How the last attempt to make prev the system's default app went.
     /// Not a setting: only the system's own setting changes.
-    default_app: Option<Result<default_app::Outcome, default_app::Failure>>,
+    default_app: Option<Result<default_app::Done, default_app::Failure>>,
     /// How many of the file types prev opens now, as last read.
-    default_app_status: Option<default_app::Status>,
+    default_app_status: Option<default_app::Share>,
 }
 
 /// The files and folders prev keeps, whose places the settings choose.
@@ -247,6 +242,7 @@ pub enum Message {
     SurfaceKnown(window::Id, Option<usize>),
     /// The user double-clicked prev's strip under a transparent title bar.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    TitleBar(window::Id, f32),
     TitleBarDoubleClicked(window::Id),
     WindowClosed(window::Id),
     /// The window manager or a button asked to close a window.
@@ -287,7 +283,7 @@ pub enum Message {
     Pdf(TabId, pdf_window::Message),
     Image(TabId, image_window::Message),
     Markdown(TabId, markdown::Message),
-    SystemTheme(iced::theme::Mode),
+    System(following::Change),
     Key(window::Id, Key, Modifiers),
     Shortcut(window::Id, Action),
     /// Escape was taken by a widget, such as a search field letting go.
@@ -304,14 +300,14 @@ pub enum Message {
     StorageDraft(Storage, String),
     StorageApply(Storage),
     MakeDefaultApp,
-    DefaultAppDone(Result<default_app::Outcome, default_app::Failure>),
-    DefaultAppStatus(Option<default_app::Status>),
+    DefaultAppDone(Result<default_app::Done, default_app::Failure>),
+    DefaultAppStatus(Option<default_app::Share>),
     StorageChoose(Storage),
     StorageChosen(Storage, Result<Option<PathBuf>, String>),
     AutoHideToolbarToggled(bool),
     Perform(TabId, Action),
     DialogFinished(TabId, Result<Vec<PathBuf>, String>),
-    AppearanceSelected(Appearance),
+    AppearanceSelected(ui::appearance::Appearance),
     /// A language tag, or `system`.
     LanguageSelected(String),
     /// The input language's tag, or `system`.
@@ -378,8 +374,6 @@ pub enum Message {
     /// A color picked for the scheme, as "#RRGGBB".
     AccentPicked(String),
     DismissNotice(TabId),
-    AnimationsEnabled(Option<bool>),
-    SystemAccent(Option<(u8, u8, u8)>),
     FinalSaveDone,
     /// Window `id` got the keyboard focus.
     WindowFocused(window::Id),
@@ -401,7 +395,7 @@ pub enum Message {
 }
 
 impl Prev {
-    pub fn boot(paths: Vec<PathBuf>, omarchy_dir: Option<PathBuf>) -> (Self, Task<Message>) {
+    pub fn boot(paths: Vec<PathBuf>) -> (Self, Task<Message>) {
         let settings_path = settings::default_path();
         let legacy = settings::legacy_path();
         let loaded = settings_path
@@ -438,18 +432,14 @@ impl Prev {
             settings_path,
             settings_error,
             assistant_models: Vec::new(),
-            models_path: ui::assistant::file(prev_store::paths::PRODUCTION),
-            omarchy_dir,
-            system_accent: None,
-            omarchy: None,
-            system_mode: iced::theme::Mode::None,
+            models_path: ui::assistant::file(prev_store::APP.is_production()),
+            system: following::System::new(),
             theme: Theme::Light,
             pending_saves: 0,
             storage_drafts: Default::default(),
             storage_errors: Default::default(),
             default_app: None,
             default_app_status: None,
-            system_animations: true,
             keyboard_rtl: None,
             focused: None,
             agents: agents::Agents::default(),
@@ -467,60 +457,21 @@ impl Prev {
         prev::pdf::colors::choose(prev.settings.page_colors);
         ui::shape::set_surface(prev.settings.corner_radius);
         ui::component::set_floating_transparency(prev.settings.overlay_transparency);
-        prev.apply_motion();
         prev.apply_input_direction();
         #[cfg(target_os = "macos")]
         prev::menu_macos::install();
-        prev.reload_omarchy();
+        prev.refresh_theme();
         let recognition = prev.start_recognition();
         let task = prev.open_paths(paths);
         #[cfg(target_os = "macos")]
         let task = Task::batch([task, load_menu_recent()]);
-        let system = iced::system::theme().map(Message::SystemTheme);
-        // The portal's own answer, in case it came after iced stopped
-        // waiting for it.
-        #[cfg(target_os = "linux")]
-        let system = Task::batch([
-            system,
-            Task::perform(portal::color_scheme(), |mode| {
-                mode.map_or(Message::Nothing, Message::SystemTheme)
-            }),
-        ]);
-        let motion = Task::perform(portal::animations_enabled(), Message::AnimationsEnabled);
         let defaults = Task::perform(default_app::move_old_defaults(), |()| Message::Nothing);
-        (
-            prev,
-            Task::batch([
-                task,
-                system,
-                motion,
-                read_system_accent(),
-                models,
-                defaults,
-                recognition,
-            ]),
-        )
+        (prev, Task::batch([task, models, defaults, recognition]))
     }
 
-    fn reload_omarchy(&mut self) {
-        self.omarchy = self.omarchy_dir.as_deref().and_then(omarchy::load);
-        self.refresh_theme();
-    }
-
-    /// Rebuilds the M3 scheme after a setting, the system mode or the
-    /// Omarchy theme changed.
+    /// Rebuilds the scheme and what moves after a setting or the system's look changed.
     fn refresh_theme(&mut self) {
-        let (seed, dark) = theme_choice(
-            &self.settings,
-            self.omarchy.as_ref(),
-            self.system_accent,
-            self.system_mode == iced::theme::Mode::Dark,
-        );
-        let name = match (&self.omarchy, self.settings.system_accent) {
-            (Some(palette), true) => format!("prev ({})", palette.name),
-            _ => "prev".to_owned(),
-        };
-        self.theme = ui::scheme::theme(name, seed, dark);
+        self.theme = self.system.apply("prev", &wanted_look(&self.settings));
     }
 
     /// Opens files that came from outside prev; an empty list opens a
@@ -1009,10 +960,6 @@ impl Prev {
                 Ok(paths) => self.open_paths(paths),
                 Err(_) => Task::none(),
             },
-            Message::External(External::OmarchyThemeChanged) => {
-                self.reload_omarchy();
-                Task::none()
-            }
             Message::External(External::Drag(event)) => self.handle_drag(event),
             Message::WindowOpened(id) => Task::batch([
                 window::run(id, wayland_surface)
@@ -1142,21 +1089,8 @@ impl Prev {
                 };
                 Task::batch([task, opened, closed])
             }
-            Message::SystemTheme(mode) => {
-                // iced reports no preference when the portal is slow to
-                // answer at startup, which can come after the portal's own
-                // light or dark: keep that.
-                if mode == iced::theme::Mode::None && self.system_mode != iced::theme::Mode::None {
-                    return Task::none();
-                }
-                self.system_mode = mode;
-                self.refresh_theme();
-                // A change of accent often comes with one of mode.
-                read_system_accent()
-            }
-            Message::SystemAccent(accent) => {
-                self.system_accent =
-                    accent.map(|(red, green, blue)| Color::from_rgb8(red, green, blue));
+            Message::System(change) => {
+                self.system.update(change);
                 self.refresh_theme();
                 Task::none()
             }
@@ -1170,10 +1104,6 @@ impl Prev {
             Message::SurfaceKnown(id, surface) => {
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.surface = surface;
-                    #[cfg(target_os = "macos")]
-                    {
-                        window.title_bar = prev::title_bar_macos::height(surface.unwrap_or(0));
-                    }
                 }
                 // Drops on Windows go to a target registered on each window;
                 // on macOS each window registers the types it takes.
@@ -1181,30 +1111,25 @@ impl Prev {
                 if let Some(handle) = surface {
                     prev::dnd::register(handle);
                 }
+                ui::title_bar::height(id).map(move |height| Message::TitleBar(id, height))
+            }
+            Message::TitleBar(id, height) => {
+                if let Some(window) = self.windows.get_mut(&id) {
+                    window.title_bar = height;
+                }
                 Task::none()
             }
             Message::WindowClosed(id) => self.window_closed(id),
-            Message::TitleBarDoubleClicked(id) => {
-                #[cfg(target_os = "macos")]
-                if let Some(view) = self.windows.get(&id).and_then(|window| window.surface) {
-                    prev::title_bar_macos::double_clicked(view);
-                }
-                #[cfg(not(target_os = "macos"))]
-                let _ = id;
-                Task::none()
-            }
+            Message::TitleBarDoubleClicked(id) => ui::title_bar::double_clicked(id),
             Message::Resized(id, size) => {
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.size = size;
-                    // Entering or leaving full screen resizes the window,
-                    // and the bar leaves or comes back.
-                    #[cfg(target_os = "macos")]
-                    {
-                        window.title_bar =
-                            prev::title_bar_macos::height(window.surface.unwrap_or(0));
-                    }
                 }
-                window::mode(id).map(move |mode| Message::ModeKnown(id, mode))
+                // Entering or leaving full screen resizes the window, and the title bar leaves or comes back.
+                Task::batch([
+                    ui::title_bar::height(id).map(move |height| Message::TitleBar(id, height)),
+                    window::mode(id).map(move |mode| Message::ModeKnown(id, mode)),
+                ])
             }
             Message::ModeKnown(id, mode) => {
                 if let Some(window) = self.windows.get_mut(&id) {
@@ -1373,7 +1298,7 @@ impl Prev {
             }
             Message::AnimationsToggled(enabled) => {
                 self.settings.animations = enabled;
-                self.apply_motion();
+                self.refresh_theme();
                 self.save_settings();
                 Task::none()
             }
@@ -1429,7 +1354,11 @@ impl Prev {
                 }
             },
             Message::AppearanceSelected(appearance) => {
-                self.settings.appearance = appearance;
+                self.settings.appearance = match appearance {
+                    ui::appearance::Appearance::System => Appearance::System,
+                    ui::appearance::Appearance::Light => Appearance::Light,
+                    ui::appearance::Appearance::Dark => Appearance::Dark,
+                };
                 self.save_settings();
                 self.refresh_theme();
                 Task::none()
@@ -1475,11 +1404,6 @@ impl Prev {
             Message::KeyboardDirection(right_to_left) => {
                 self.keyboard_rtl = right_to_left;
                 self.apply_input_direction();
-                Task::none()
-            }
-            Message::AnimationsEnabled(enabled) => {
-                self.system_animations = enabled != Some(false);
-                self.apply_motion();
                 Task::none()
             }
             Message::DismissNotice(id) => {
@@ -1845,7 +1769,7 @@ impl Prev {
         let title = self
             .front(id)
             .map_or_else(|| "prev".to_owned(), |tab| self.base_title(tab));
-        if prev_store::paths::PRODUCTION {
+        if prev_store::APP.is_production() {
             title
         } else {
             prev::fl!("app-title-dev", title = title)
@@ -1883,8 +1807,7 @@ impl Prev {
         };
         Subscription::batch([
             frames,
-            iced::system::theme_changes().map(Message::SystemTheme),
-            Subscription::run(portal::accent_changes).map(Message::SystemAccent),
+            following::changes().map(Message::System),
             Subscription::run(crate::external_events).map(Message::External),
             Subscription::run(ui::input::keyboard_changes).map(Message::KeyboardDirection),
             match &self.models_path {
@@ -2093,11 +2016,6 @@ impl Prev {
                 })
             });
         iced::widget::column![line, layers.push(prompt)].into()
-    }
-
-    /// Motion is on only when both the settings and the system allow it.
-    fn apply_motion(&self) {
-        ui::motion::set_reduced(!self.settings.animations || !self.system_animations);
     }
 
     fn reset_storage_drafts(&mut self) {
@@ -2320,8 +2238,8 @@ impl Prev {
         let summary = self.default_app_status.map(|status| {
             prev::fl!(
                 "settings-default-app-status",
-                set = status.set,
-                total = status.total
+                set = status.ours,
+                total = status.all
             )
         });
         let mut action = row![].spacing(12).align_y(Center);
@@ -2346,11 +2264,11 @@ impl Prev {
         ]
         .spacing(8);
         let problem = match &self.default_app {
-            Some(Err(default_app::Failure::NoDesktopEntry)) => {
-                Some(prev::fl!("settings-default-app-no-entry"))
-            }
-            Some(Err(default_app::Failure::NoBundle)) => {
+            Some(Err(default_app::Failure::NotInstalled)) if cfg!(target_os = "macos") => {
                 Some(prev::fl!("settings-default-app-no-bundle"))
+            }
+            Some(Err(default_app::Failure::NotInstalled)) => {
+                Some(prev::fl!("settings-default-app-no-entry"))
             }
             Some(Err(default_app::Failure::Other(error))) => Some(prev::fl!(
                 "settings-default-app-failed",
@@ -2482,10 +2400,10 @@ fn refresh_default_app_status() -> Task<Message> {
 
 /// A dot for how many file types prev opens: red for none, amber for
 /// some, green for all. The same in every theme, as traffic lights are.
-fn status_dot(status: default_app::Status) -> Element<'static, Message> {
-    let color = if status.set == 0 {
+fn status_dot(status: default_app::Share) -> Element<'static, Message> {
+    let color = if status.ours == 0 {
         Color::from_rgb8(0xd9, 0x30, 0x25)
-    } else if status.set < status.total {
+    } else if status.ours < status.all {
         Color::from_rgb8(0xf2, 0xa9, 0x00)
     } else {
         Color::from_rgb8(0x1e, 0x8e, 0x3e)
@@ -2561,88 +2479,30 @@ fn quit<T>() -> Task<T> {
     iced::exit()
 }
 
-/// Colors offered for the scheme when the system accent is not used,
-/// prev's blue first.
-const ACCENT_SWATCHES: [Color; 11] = [
-    ui::scheme::DEFAULT_SEED,
-    Color::from_rgb8(0x00, 0x89, 0x7b),
-    Color::from_rgb8(0x43, 0xa0, 0x47),
-    Color::from_rgb8(0xf9, 0xa8, 0x25),
-    Color::from_rgb8(0xf5, 0x7c, 0x00),
-    Color::from_rgb8(0xe5, 0x39, 0x35),
-    Color::from_rgb8(0xd8, 0x1b, 0x60),
-    Color::from_rgb8(0x8e, 0x24, 0xaa),
-    Color::from_rgb8(0x39, 0x49, 0xab),
-    Color::from_rgb8(0x6d, 0x4c, 0x41),
-    Color::from_rgb8(0x75, 0x75, 0x75),
-];
-
 /// The color picked in the settings, or prev's blue.
 fn chosen_accent(settings: &Settings) -> Color {
     settings
         .accent_color
         .as_deref()
-        .and_then(hex_to_color)
+        .and_then(ui::appearance::hex_to_color)
         .unwrap_or(ui::scheme::DEFAULT_SEED)
 }
 
-use ui::appearance::{color_to_hex, hex_to_color};
-
-/// A round button that picks `color` for the scheme, ringed when chosen.
-fn accent_swatch<'a>(color: Color, selected: bool) -> Element<'a, Message> {
-    let dot = container(space().width(24).height(24)).style(move |theme: &Theme| {
-        let scheme = ui::Scheme::of(theme);
-        iced::widget::container::Style {
-            background: Some(color.into()),
-            border: iced::Border {
-                color: if selected {
-                    scheme.on_surface
-                } else {
-                    scheme.outline_variant
-                },
-                width: if selected { 3.0 } else { 1.0 },
-                radius: ui::shape::FULL.into(),
-            },
-            ..Default::default()
-        }
-    });
-    let hex = color_to_hex(color);
-    component::tip(
-        button::custom(Kind::Standard, dot)
-            .size(button::Size::ExtraSmall)
-            .width(36)
-            .on_press(Message::AccentPicked(hex.clone())),
-        hex,
-    )
+fn shown_appearance(appearance: Appearance) -> ui::appearance::Appearance {
+    match appearance {
+        Appearance::System => ui::appearance::Appearance::System,
+        Appearance::Light => ui::appearance::Appearance::Light,
+        Appearance::Dark => ui::appearance::Appearance::Dark,
+    }
 }
 
-/// Reads the system's accent color, for the scheme's seed.
-fn read_system_accent() -> Task<Message> {
-    Task::perform(portal::accent_color(), Message::SystemAccent)
-}
-
-/// The seed color and whether the scheme is dark. With the system accent
-/// on, the Omarchy theme's accent is the seed, else the system's own, else
-/// prev's; in "Follow system" the Omarchy theme's own mode wins over the
-/// system's.
-fn theme_choice(
-    settings: &Settings,
-    omarchy: Option<&omarchy::Palette>,
-    system_accent: Option<Color>,
-    system_dark: bool,
-) -> (Color, bool) {
-    ui::appearance::choose(ui::appearance::Inputs {
-        appearance: match settings.appearance {
-            Appearance::System => ui::appearance::Appearance::System,
-            Appearance::Light => ui::appearance::Appearance::Light,
-            Appearance::Dark => ui::appearance::Appearance::Dark,
-        },
+fn wanted_look(settings: &Settings) -> following::Wanted {
+    following::Wanted {
+        appearance: shown_appearance(settings.appearance),
         system_accent: settings.system_accent,
-        omarchy,
-        system_accent_color: system_accent,
-        system_dark,
-        chosen_accent: chosen_accent(settings),
-    })
+        accent: chosen_accent(settings),
+        animations: settings.animations,
+    }
 }
 
 /// `content` with the close button in its top right corner, for a window
@@ -2871,123 +2731,17 @@ fn kind_name(kind: FileKind) -> String {
 mod tests {
     use super::*;
 
-    fn omarchy_dark() -> omarchy::Palette {
-        let rgb = |red, green, blue| omarchy::Rgb { red, green, blue };
-        omarchy::Palette {
-            name: "hackerman".into(),
-            mode: omarchy::Mode::Dark,
-            background: rgb(0, 0, 0),
-            foreground: rgb(255, 255, 255),
-            accent: rgb(0x82, 0xfb, 0x9c),
-            success: rgb(0, 255, 0),
-            warning: rgb(255, 255, 0),
-            danger: rgb(255, 0, 0),
-        }
-    }
-
-    fn choice(
-        appearance: Appearance,
-        system_accent: bool,
-        omarchy: Option<&omarchy::Palette>,
-        system_dark: bool,
-    ) -> (Color, bool) {
-        theme_choice(
-            &Settings {
-                appearance,
-                system_accent,
-                ..Settings::default()
-            },
-            omarchy,
-            None,
-            system_dark,
-        )
-    }
-
     #[test]
-    fn follows_system_without_omarchy() {
-        assert_eq!(
-            choice(Appearance::System, true, None, true),
-            (ui::scheme::DEFAULT_SEED, true)
-        );
-        assert_eq!(
-            choice(Appearance::Light, true, None, true),
-            (ui::scheme::DEFAULT_SEED, false)
-        );
-    }
-
-    #[test]
-    fn omarchy_accent_seeds_the_scheme() {
-        let omarchy = omarchy_dark();
-        let accent = Color::from_rgb8(0x82, 0xfb, 0x9c);
-        assert_eq!(
-            choice(Appearance::System, true, Some(&omarchy), false),
-            (accent, true),
-            "the Omarchy mode wins when following the system"
-        );
-        assert_eq!(
-            choice(Appearance::Light, true, Some(&omarchy), true),
-            (accent, false)
-        );
-    }
-
-    #[test]
-    fn system_accent_seeds_the_scheme_without_omarchy() {
-        let accent = Color::from_rgb8(0x00, 0x78, 0xd4);
-        let with = |on: bool, omarchy: Option<&omarchy::Palette>| {
-            theme_choice(
-                &Settings {
-                    system_accent: on,
-                    ..Settings::default()
-                },
-                omarchy,
-                Some(accent),
-                false,
-            )
-            .0
-        };
-        assert_eq!(with(true, None), accent);
-        assert_eq!(with(false, None), ui::scheme::DEFAULT_SEED);
-        assert_eq!(
-            with(true, Some(&omarchy_dark())),
-            Color::from_rgb8(0x82, 0xfb, 0x9c),
-            "the Omarchy accent comes first"
-        );
-    }
-
-    #[test]
-    fn picked_color_seeds_the_scheme_without_the_system_accent() {
-        let red = Color::from_rgb8(0xe5, 0x39, 0x35);
-        let settings = |system_accent: bool| Settings {
-            system_accent,
-            accent_color: Some("#E53935".into()),
+    fn the_picked_color_is_used_in_place_of_prevs_own() {
+        let settings = |accent_color: Option<&str>| Settings {
+            accent_color: accent_color.map(str::to_owned),
             ..Settings::default()
         };
-        let blue = Color::from_rgb8(0x00, 0x78, 0xd4);
-        assert_eq!(
-            theme_choice(&settings(false), None, Some(blue), false).0,
-            red
-        );
-        assert_eq!(
-            theme_choice(&settings(true), None, None, false).0,
-            red,
-            "no system accent"
-        );
-        assert_eq!(
-            theme_choice(&settings(true), None, Some(blue), false).0,
-            blue
-        );
-        assert_eq!(hex_to_color("#e53935"), Some(red));
-        assert_eq!(color_to_hex(red), "#E53935");
-        assert_eq!(hex_to_color("nope"), None);
-    }
-
-    #[test]
-    fn omarchy_accent_can_be_turned_off() {
-        let omarchy = omarchy_dark();
-        assert_eq!(
-            choice(Appearance::System, false, Some(&omarchy), false),
-            (ui::scheme::DEFAULT_SEED, false)
-        );
+        let own = wanted_look(&settings(None));
+        assert_eq!(own.accent, ui::scheme::DEFAULT_SEED);
+        let picked = wanted_look(&settings(Some("#E53935")));
+        assert_eq!(picked.accent, Color::from_rgb8(0xe5, 0x39, 0x35));
+        assert_eq!(wanted_look(&settings(Some("nope"))).accent, own.accent);
     }
 }
 

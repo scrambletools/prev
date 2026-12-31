@@ -1,19 +1,21 @@
 //! The Settings dialog: a fixed header with the title, close button and
 //! tabs, and below it the chosen tab's settings, which scroll.
 
-use iced::widget::{container, mouse_area, opaque, space, toggler};
-use iced::{Center, Element, Fill, Length, Theme};
+use iced::widget::{container, space};
+use iced::{Center, Element, Fill, Size};
 use prev::shortcuts::{self, Action};
 use prev::ui::button::Kind;
 use prev::ui::component::Backdrop;
-use prev::ui::dir::row;
+use prev::ui::following::Accent;
+use prev::ui::settings::{
+    Amount, Dialog, accent_row, appearance_row, dialog, field_row, footnote, slider_row, switch_row,
+};
 use prev::ui::{self, Icon, Type, component, style};
 use prev::{column, row};
-use prev_store::settings::Appearance;
 
 use iced::window;
 
-use super::{ACCENT_SWATCHES, Message, Prev, accent_swatch, chosen_accent, color_to_hex};
+use super::{Message, Prev, chosen_accent, shown_appearance, wanted_look};
 
 /// The tabs Settings is split into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,72 +28,8 @@ pub(crate) enum SettingsTab {
     Storage,
 }
 
-/// How tall the dialog is at most, so it keeps one height across tabs.
-const DIALOG_HEIGHT: f32 = 720.0;
-
-/// A setting with a title, a note under it and a switch.
-pub(super) fn switch_row<'a>(
-    title: String,
-    note: String,
-    on: bool,
-    toggled: fn(bool) -> Message,
-) -> Element<'a, Message> {
-    row![
-        column![
-            ui::styled(title, Type::BodyLarge),
-            ui::aligned(ui::styled(note, Type::BodyMedium).style(style::on_surface_variant)),
-        ]
-        .spacing(2)
-        .width(Fill),
-        toggler(on).on_toggle(toggled).size(28).style(style::switch),
-    ]
-    .spacing(16)
-    .align_y(Center)
-    .into()
-}
-
-/// A setting with a title and a note over the field that sets it.
-fn field_row<'a>(title: String, note: String, field: Element<'a, Message>) -> Element<'a, Message> {
-    column![
-        ui::styled(title, Type::BodyLarge),
-        ui::aligned(ui::styled(note, Type::BodyMedium).style(style::on_surface_variant)),
-        field,
-    ]
-    .spacing(6)
-    .into()
-}
-
-/// A setting with a title, a note, its value and a slider.
-fn slider_row<'a>(
-    title: String,
-    note: String,
-    value_label: String,
-    range: std::ops::RangeInclusive<f32>,
-    value: f32,
-    step: f32,
-    changed: fn(f32) -> Message,
-) -> Element<'a, Message> {
-    row![
-        column![
-            ui::styled(title, Type::BodyLarge),
-            ui::aligned(ui::styled(note, Type::BodyMedium).style(style::on_surface_variant)),
-        ]
-        .spacing(2)
-        .width(Fill),
-        ui::styled(value_label, Type::LabelLarge).style(style::on_surface_variant),
-        iced::widget::slider(range, value, changed)
-            .step(step)
-            .on_release(Message::SliderReleased)
-            .width(160)
-            .height(style::SLIDER_HEIGHT)
-            .style(|theme: &Theme, status| {
-                style::slider(Backdrop::ContainerHigh.color(&ui::Scheme::of(theme)))(theme, status)
-            }),
-    ]
-    .spacing(16)
-    .align_y(Center)
-    .into()
-}
+/// One size for every tab, so the dialog does not jump when the tab changes.
+const DIALOG_SIZE: Size = Size::new(520.0, 720.0);
 
 impl Prev {
     pub(super) fn settings_dialog(&self, id: window::Id) -> Element<'_, Message> {
@@ -102,7 +40,7 @@ impl Prev {
             selected: self.settings_tab == which,
             on_press: Message::SettingsTab(which),
         };
-        let tabs = component::tabs(vec![
+        let tabs = vec![
             tab(
                 Icon::Tune,
                 prev::fl!("settings-tab-general"),
@@ -128,21 +66,7 @@ impl Prev {
                 prev::fl!("settings-storage"),
                 SettingsTab::Storage,
             ),
-        ]);
-        // The title, close button and tabs stay put while the settings
-        // scroll.
-        let header = column![
-            row![
-                ui::aligned(ui::styled(prev::fl!("settings-title"), Type::HeadlineSmall)),
-                component::tip(
-                    ui::icon_button(Icon::Close).on_press(Message::CloseSettings(id)),
-                    prev::fl!("common-close")
-                ),
-            ]
-            .align_y(Center),
-            tabs,
-        ]
-        .spacing(12);
+        ];
         let mut content = match self.settings_tab {
             SettingsTab::General => self.general_settings(),
             SettingsTab::Appearance => self.appearance_settings(),
@@ -156,7 +80,7 @@ impl Prev {
             ));
         }
         let version = env!("CARGO_PKG_VERSION");
-        let build = if prev_store::paths::PRODUCTION {
+        let build = if prev_store::APP.is_production() {
             prev::fl!(
                 "settings-version",
                 version = version,
@@ -170,53 +94,15 @@ impl Prev {
                 build = build
             )
         };
-        let footer = container(ui::styled(build, Type::BodySmall).style(style::on_surface_variant))
-            .padding(iced::Padding {
-                top: 12.0,
-                right: 24.0,
-                bottom: 16.0,
-                left: 24.0,
-            })
-            .center_x(Fill);
-        // One height for every tab, as tall as the window allows, so the
-        // dialog does not jump when the tab changes.
-        let window_height = self
-            .windows
-            .get(&id)
-            .map_or(DIALOG_HEIGHT, |window| window.size.height);
-        let height = (window_height - 48.0).clamp(240.0, DIALOG_HEIGHT);
-        let card = container(column![
-            container(header).padding(iced::Padding {
-                top: 24.0,
-                right: 24.0,
-                bottom: 0.0,
-                left: 24.0,
-            }),
-            container(component::scroll(container(content).padding(
-                iced::Padding {
-                    top: 16.0,
-                    right: 24.0,
-                    bottom: 8.0,
-                    left: 24.0,
-                }
-            )))
-            .height(Fill),
-            footer,
-        ])
-        .width(Length::Fixed(520.0))
-        .height(Length::Fixed(height))
-        .style(style::dialog);
-        // A click on the dimmed window around the dialog closes it. The
-        // dialog shows at once, even with animations on: growing in did
-        // not look right for a card this large.
-        mouse_area(
-            container(opaque(card))
-                .padding(24)
-                .center(Fill)
-                .style(style::scrim),
-        )
-        .on_press(Message::CloseSettings(id))
-        .into()
+        dialog(Dialog {
+            title: prev::fl!("settings-title"),
+            tabs,
+            content: content.into(),
+            footer: footnote(build),
+            on_close: Message::CloseSettings(id),
+            size: DIALOG_SIZE,
+            scroll: None,
+        })
     }
 
     /// Languages, the default app, scans, the text editor's keys and updates.
@@ -270,59 +156,31 @@ impl Prev {
 
     /// Light or dark, colors, fonts, and how windows look and move.
     fn appearance_settings(&self) -> iced::widget::Column<'_, Message> {
-        let appearance = self.settings.appearance;
-        let choice = |glyph: Icon, label: String, value: Appearance| {
-            ui::with_icon(Kind::Tonal, glyph, label)
-                .selected(appearance == value)
-                .on_press(Message::AppearanceSelected(value))
+        let accent = self.system.accent(&wanted_look(&self.settings));
+        let accent_note = match accent {
+            Accent::Picked => prev::fl!("settings-accent-chosen-note"),
+            Accent::Omarchy(theme) => prev::fl!("settings-omarchy-note", theme = theme),
+            Accent::System => prev::fl!("settings-system-accent-note"),
+            Accent::Missing => prev::fl!("settings-system-accent-none"),
         };
-        let accent_note = match (
-            self.settings.system_accent,
-            &self.omarchy,
-            self.system_accent,
-        ) {
-            (false, _, _) => prev::fl!("settings-accent-chosen-note"),
-            (true, Some(palette), _) => {
-                prev::fl!("settings-omarchy-note", theme = palette.name.as_str())
-            }
-            (true, None, Some(_)) => prev::fl!("settings-system-accent-note"),
-            (true, None, None) => prev::fl!("settings-system-accent-none"),
-        };
-        // The picked color is in use when the system accent is off or the
-        // system has none.
-        let picking = !self.settings.system_accent
-            || (self.omarchy.is_none() && self.system_accent.is_none());
-        let chosen = chosen_accent(&self.settings);
-        let swatches = picking.then(|| {
-            row(ACCENT_SWATCHES
-                .iter()
-                .map(|&swatch| accent_swatch(swatch, color_to_hex(swatch) == color_to_hex(chosen))))
-            .spacing(4)
-            .wrap()
-        });
-        let animations_note = if self.system_animations {
+        let swatches = accent
+            .is_picked()
+            .then(|| accent_row(&[], chosen_accent(&self.settings), Message::AccentPicked));
+        let animations_note = if self.system.look.animations != Some(false) {
             prev::fl!("settings-animations-note")
         } else {
             prev::fl!("settings-animations-reduced")
         };
         column![
-            component::connected(vec![
-                choice(
-                    Icon::Settings,
+            appearance_row(
+                shown_appearance(self.settings.appearance),
+                [
                     prev::fl!("settings-appearance-system"),
-                    Appearance::System
-                ),
-                choice(
-                    Icon::LightMode,
                     prev::fl!("settings-appearance-light"),
-                    Appearance::Light
-                ),
-                choice(
-                    Icon::DarkMode,
                     prev::fl!("settings-appearance-dark"),
-                    Appearance::Dark
-                ),
-            ]),
+                ],
+                Message::AppearanceSelected,
+            ),
             component::section(prev::fl!("settings-colors")),
             switch_row(
                 prev::fl!("settings-system-accent"),
@@ -330,7 +188,7 @@ impl Prev {
                 self.settings.system_accent,
                 Message::SystemAccentToggled,
             ),
-            swatches.map_or_else(|| Element::from(space()), Element::from),
+            swatches.unwrap_or_else(|| space().into()),
             component::section(prev::fl!("settings-fonts")),
             field_row(
                 prev::fl!("settings-document-font"),
@@ -365,28 +223,34 @@ impl Prev {
                 Message::AnimationsToggled,
             ),
             slider_row(
-                prev::fl!("settings-corner-radius"),
-                prev::fl!("settings-corner-radius-note"),
-                prev::fl!(
-                    "settings-corner-radius-value",
-                    radius = format!("{:.0}", self.settings.corner_radius)
-                ),
-                0.0..=32.0,
-                self.settings.corner_radius,
-                1.0,
+                Amount {
+                    title: prev::fl!("settings-corner-radius"),
+                    note: prev::fl!("settings-corner-radius-note"),
+                    shown: prev::fl!(
+                        "settings-corner-radius-value",
+                        radius = format!("{:.0}", self.settings.corner_radius)
+                    ),
+                    value: self.settings.corner_radius,
+                    range: 0.0..=32.0,
+                    step: 1.0,
+                },
                 Message::CornerRadius,
+                Message::SliderReleased,
             ),
             slider_row(
-                prev::fl!("settings-overlay"),
-                prev::fl!("settings-overlay-note"),
-                prev::fl!(
-                    "settings-overlay-value",
-                    percent = format!("{:.0}", self.settings.overlay_transparency)
-                ),
-                0.0..=90.0,
-                self.settings.overlay_transparency,
-                5.0,
+                Amount {
+                    title: prev::fl!("settings-overlay"),
+                    note: prev::fl!("settings-overlay-note"),
+                    shown: prev::fl!(
+                        "settings-overlay-value",
+                        percent = format!("{:.0}", self.settings.overlay_transparency)
+                    ),
+                    value: self.settings.overlay_transparency,
+                    range: 0.0..=90.0,
+                    step: 5.0,
+                },
                 Message::OverlayTransparency,
+                Message::SliderReleased,
             ),
         ]
         .spacing(12)

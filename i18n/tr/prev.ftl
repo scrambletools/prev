@@ -465,7 +465,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Geçersiz bağlantı { $uri }: { $error }
 app-link-open-failed = { $uri } açılamadı: { $error }
 # Shown after a message such as "Could not paste"; wl-clipboard is a program's name.
 app-paste-needs-wl-clipboard = resim yapıştırmak için wl-clipboard paketini yükleyin

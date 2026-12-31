@@ -83,7 +83,7 @@ impl Prev {
                 "protocol": prev::control::PROTOCOL,
                 "version": env!("CARGO_PKG_VERSION"),
                 "build": env!("PREV_COMMIT"),
-                "development": !prev_store::paths::PRODUCTION,
+                "development": !prev_store::APP.is_production(),
             })),
             // Listing does nothing, so agents see the tools while outside
             // control is off, and hear why at their first call.

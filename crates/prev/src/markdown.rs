@@ -1200,7 +1200,7 @@ impl MarkdownWindow {
                 choice.open = false;
                 let name = crate::image::editor::export_name(&self.path, &choice.format);
                 Task::perform(
-                    dialog::save_file(crate::fl!("export-title"), name),
+                    dialog::save_file(crate::fl!("export-title"), name, None),
                     Message::ExportTarget,
                 )
             }

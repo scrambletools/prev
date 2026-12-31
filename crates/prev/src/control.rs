@@ -198,7 +198,8 @@ pub fn address() -> io::Result<Address> {
     #[cfg(unix)]
     {
         use interprocess::local_socket::{GenericFilePath, ToFsName};
-        let dir = prev_store::paths::runtime_dir()
+        let dir = prev_store::APP
+            .runtime_dir()
             .ok_or_else(|| io::Error::other("no runtime folder for the control socket"))?;
         let file = dir.join(SOCKET_NAME);
         Ok(Address {
@@ -209,7 +210,7 @@ pub fn address() -> io::Result<Address> {
     #[cfg(windows)]
     {
         use interprocess::local_socket::{GenericNamespaced, ToNsName};
-        let app = if prev_store::paths::PRODUCTION {
+        let app = if prev_store::APP.is_production() {
             "prev"
         } else {
             "prev-dev"

@@ -17,6 +17,7 @@ prev-store = { path = "crates/prev-store", version = "3.0.0" }
 prev-assist = { path = "crates/prev-assist", version = "3.0.0" }
 prev-tesseract = { path = "crates/prev-tesseract", version = "3.0.0" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
+scramble-system = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0", version = "0.1.0" }
 scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "aff4aa309239ad4b59b199c4c886cc5ca89c5ad0", version = "0.1.0" }
 
 [workspace.lints.rust]

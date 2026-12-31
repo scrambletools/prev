@@ -392,7 +392,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = L'enllaç { $uri } no és vàlid: { $error }
 app-link-open-failed = No s'ha pogut obrir { $uri }: { $error }
 app-paste-needs-wl-clipboard = instal·la wl-clipboard per enganxar imatges
 app-copy-needs-wl-clipboard = instal·la wl-clipboard per copiar imatges

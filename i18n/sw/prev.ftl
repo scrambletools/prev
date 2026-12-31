@@ -391,7 +391,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Kiungo { $uri } si sahihi: { $error }
 app-link-open-failed = Imeshindwa kufungua { $uri }: { $error }
 app-paste-needs-wl-clipboard = sakinisha wl-clipboard ili kubandika picha
 app-copy-needs-wl-clipboard = sakinisha wl-clipboard ili kunakili picha

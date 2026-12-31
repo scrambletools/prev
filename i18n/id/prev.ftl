@@ -376,7 +376,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Tautan tidak valid { $uri }: { $error }
 app-link-open-failed = Tidak dapat membuka { $uri }: { $error }
 app-paste-needs-wl-clipboard = pasang wl-clipboard untuk menempel gambar
 app-copy-needs-wl-clipboard = pasang wl-clipboard untuk menyalin gambar

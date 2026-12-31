@@ -619,7 +619,7 @@ impl PdfWindow {
                     );
                 }
                 return Task::perform(
-                    dialog::save_file(crate::fl!("pages-export-title"), name),
+                    dialog::save_file(crate::fl!("pages-export-title"), name, None),
                     |result| Message::Export(ExportMessage::Target(result)),
                 );
             }

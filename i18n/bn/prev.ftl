@@ -387,7 +387,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = অবৈধ লিঙ্ক { $uri }: { $error }
 app-link-open-failed = { $uri } খোলা যায়নি: { $error }
 app-paste-needs-wl-clipboard = ছবি পেস্ট করতে wl-clipboard ইনস্টল করুন
 app-copy-needs-wl-clipboard = ছবি কপি করতে wl-clipboard ইনস্টল করুন

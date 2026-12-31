@@ -11,16 +11,10 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
+scramble-system = { workspace = true, features = ["settings"] }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
-
-# Access to the user's files from the App Sandbox.
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSFileManager", "NSPathUtilities", "NSString", "NSURL"] }
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_Packaging_Appx"] }
 
 [dev-dependencies]
 tempfile = "3"

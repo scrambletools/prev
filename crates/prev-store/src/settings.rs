@@ -6,9 +6,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use scramble_system::settings;
+pub use scramble_system::settings::Failure;
 use serde::{Deserialize, Serialize};
 
-use crate::{atomic, paths};
+use crate::{APP, paths};
 
 const LEGACY_FILE_NAME: &str = "settings.toml";
 /// The `language` and `input-language` setting that follows the system.
@@ -76,13 +78,13 @@ pub struct Settings {
     /// control prev. Others are asked about on their first connection.
     pub allowed_agents: Vec<String>,
     /// Folder of the signature library.
-    #[serde(with = "home_path")]
+    #[serde(with = "settings::user_home_path")]
     pub signatures: PathBuf,
     /// Folder of the version history kept for Revert To.
-    #[serde(with = "home_path")]
+    #[serde(with = "settings::user_home_path")]
     pub versions: PathBuf,
     /// File of page bookmarks.
-    #[serde(with = "home_path")]
+    #[serde(with = "settings::user_home_path")]
     pub bookmarks: PathBuf,
     /// Keyboard shortcuts replacing the defaults: an action's name, such
     /// as `export`, set to a shortcut such as "Ctrl+E", a list of them, or
@@ -214,27 +216,6 @@ impl Settings {
     }
 }
 
-/// Paths written with `~` for the home folder, and read back expanded.
-mod home_path {
-    use std::path::PathBuf;
-
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    use crate::paths;
-
-    pub fn serialize<S: Serializer>(
-        path: &std::path::Path,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&paths::abbreviate_home(path).to_string_lossy())
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<PathBuf, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        Ok(paths::expand_home(&PathBuf::from(text)))
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Appearance {
@@ -255,73 +236,35 @@ pub enum PageColors {
     Dark,
 }
 
-#[derive(Debug)]
-pub enum LoadError {
-    Io(io::Error),
-    Parse(toml::de::Error),
-}
-
-impl std::fmt::Display for LoadError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(error) => write!(formatter, "cannot read settings: {error}"),
-            Self::Parse(error) => write!(formatter, "invalid settings: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for LoadError {}
-
 pub fn default_path() -> Option<PathBuf> {
-    paths::config_file()
+    APP.config_file()
 }
 
 /// Where settings were kept before `default_path`.
 pub fn legacy_path() -> Option<PathBuf> {
-    paths::config_dir().map(|dir| dir.join(LEGACY_FILE_NAME))
+    let file = APP.config_file()?;
+    let folder = if cfg!(any(windows, target_vendor = "apple")) {
+        file.parent()?.to_path_buf()
+    } else {
+        file.with_file_name(APP.folder())
+    };
+    Some(folder.join(LEGACY_FILE_NAME))
 }
 
 impl Settings {
     /// Loads `path`, or when it does not exist yet, `legacy`, then writes
     /// `path` so it lists every setting, the storage paths included.
-    pub fn load_or_create(path: &Path, legacy: Option<&Path>) -> Result<Self, LoadError> {
-        if path.exists() {
-            let settings = Self::load_from(path)?;
-            // Every setting shows in the file, so a file missing some, such
-            // as one from before a setting existed, gets them. This also
-            // pins the storage paths once.
-            let text = std::fs::read_to_string(path).map_err(LoadError::Io)?;
-            let present = toml::from_str::<toml::Table>(&text).map_err(LoadError::Parse)?;
-            let all = toml::Table::try_from(&settings)
-                .map_err(|error| LoadError::Io(io::Error::other(error)))?;
-            if all.keys().any(|key| !present.contains_key(key)) {
-                settings.save_to(path).map_err(LoadError::Io)?;
-            }
-            return Ok(settings);
-        }
-        let settings = match legacy {
-            Some(legacy) => Self::load_from(legacy)?,
-            None => Self::default(),
-        };
-        settings.save_to(path).map_err(LoadError::Io)?;
-        Ok(settings)
+    pub fn load_or_create(path: &Path, legacy: Option<&Path>) -> Result<Self, Failure> {
+        settings::load_or_create(path, legacy)
     }
 
     /// A missing file yields the defaults.
-    pub fn load_from(path: &Path) -> Result<Self, LoadError> {
-        match std::fs::read_to_string(path) {
-            Ok(text) => toml::from_str(&text).map_err(LoadError::Parse),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(error) => Err(LoadError::Io(error)),
-        }
+    pub fn load_from(path: &Path) -> Result<Self, Failure> {
+        settings::load(path)
     }
 
     pub fn save_to(&self, path: &Path) -> io::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let text = toml::to_string(self).map_err(io::Error::other)?;
-        atomic::write(path, text.as_bytes())
+        settings::save(path, self)
     }
 }
 
@@ -465,6 +408,15 @@ mod tests {
         assert_eq!(again.appearance, Appearance::Dark);
     }
 
+    #[cfg(not(any(windows, target_vendor = "apple")))]
+    #[test]
+    fn the_legacy_file_is_in_a_folder_beside_the_new_one() {
+        let (new, legacy) = (default_path().unwrap(), legacy_path().unwrap());
+        assert!(new.ends_with(format!("{}.toml", APP.folder())));
+        let inside = Path::new(&APP.folder()).join(LEGACY_FILE_NAME);
+        assert_eq!(legacy, new.with_file_name(inside));
+    }
+
     #[test]
     fn partial_and_unknown_keys_load() {
         let dir = tempfile::tempdir().unwrap();
@@ -508,7 +460,7 @@ mod tests {
         std::fs::write(&path, "appearance = \"sepia\"\n").unwrap();
         assert!(matches!(
             Settings::load_from(&path),
-            Err(LoadError::Parse(_))
+            Err(Failure::Invalid(_))
         ));
     }
 

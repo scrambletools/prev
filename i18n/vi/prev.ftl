@@ -376,7 +376,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = Liên kết không hợp lệ { $uri }: { $error }
 app-link-open-failed = Không thể mở { $uri }: { $error }
 app-paste-needs-wl-clipboard = hãy cài đặt wl-clipboard để dán hình ảnh
 app-copy-needs-wl-clipboard = hãy cài đặt wl-clipboard để sao chép hình ảnh

@@ -80,7 +80,7 @@ pub fn decode(mime: &str, data: Vec<u8>) -> Dropped {
         let uris = dnd::parse_uri_list(&String::from_utf8_lossy(&data));
         let paths: Vec<PathBuf> = uris
             .iter()
-            .filter_map(|uri| crate::dialog::file_uri_to_path(uri))
+            .filter_map(|uri| scramble_system::files::path_of(uri))
             .collect();
         if !paths.is_empty() {
             return Dropped::Files(paths);
@@ -155,7 +155,7 @@ fn decode_as_file_in(mime: &str, data: Vec<u8>, folder: &Path) -> Dropped {
 fn web_name(uri: &str) -> String {
     let path = uri.split(['?', '#']).next().unwrap_or(uri);
     let last = path.rsplit('/').next().unwrap_or_default();
-    let decoded = crate::dialog::file_uri_to_path(&format!("file:///{last}")).and_then(|path| {
+    let decoded = scramble_system::files::path_of(&format!("file:///{last}")).and_then(|path| {
         path.file_name()
             .map(|name| name.to_string_lossy().into_owned())
     });
@@ -334,7 +334,7 @@ pub fn icon_from_handle(handle: &iced::widget::image::Handle) -> Option<Icon> {
 /// can read even when prev runs in a sandbox (a Flatpak's own temporary
 /// folder is private), else the temporary folder.
 pub fn folder() -> PathBuf {
-    match prev_store::paths::cache_dir() {
+    match prev_store::APP.cache_dir() {
         Some(cache) => cache.join("drag"),
         None => std::env::temp_dir().join(format!("prev-drag-{}", std::process::id())),
     }
@@ -543,7 +543,7 @@ mod tests {
         let list = String::from_utf8(uri_list(path)).unwrap();
         assert_eq!(list, "file:///tmp/My%20pages%20%282%29.pdf\r\n");
         let uri = dnd::parse_uri_list(&list).remove(0);
-        assert_eq!(crate::dialog::file_uri_to_path(&uri).as_deref(), Some(path));
+        assert_eq!(scramble_system::files::path_of(&uri).as_deref(), Some(path));
     }
 
     #[test]

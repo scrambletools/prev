@@ -366,7 +366,7 @@ pub enum Message {
     ExportCancel,
     ExportAsIs,
     ExportChooseAgain,
-    ExportTarget(Result<Option<dialog::SavedWithMenus>, String>),
+    ExportTarget(Result<Option<PathBuf>, String>),
     Exported(Result<PathBuf, String>),
     /// Opens or closes the export button's menu.
     ExportMenu(bool),
@@ -1223,7 +1223,7 @@ impl ImageWindow {
                 Task::none()
             }
             Message::Export => self.export(),
-            Message::ExportTarget(Ok(Some((chosen, _)))) => {
+            Message::ExportTarget(Ok(Some(chosen))) => {
                 let Some(choice) = self.export_choice.clone() else {
                     return Task::none();
                 };
@@ -2049,7 +2049,7 @@ impl ImageWindow {
         let name =
             name.unwrap_or_else(|| editor::export_name(&self.items[self.current].path, format));
         Task::perform(
-            dialog::save_file_with_menus(crate::fl!("export-title"), name, folder, Vec::new()),
+            dialog::save_file(crate::fl!("export-title"), name, folder),
             Message::ExportTarget,
         )
     }

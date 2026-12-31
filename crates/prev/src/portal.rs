@@ -1,14 +1,14 @@
 //! Opening links and printing, in prev's own words: through the XDG
-//! desktop portal on Linux, and through the system itself elsewhere. The
-//! desktop's settings, its accent color, light or dark and animations, are
-//! read by scramble-ui.
-
-#[cfg(target_os = "linux")]
-pub use scramble_ui::desktop::color_scheme;
-pub use scramble_ui::desktop::{accent_changes, accent_color, animations_enabled};
+//! desktop portal on Linux, and through the system itself elsewhere.
 
 #[cfg(target_os = "linux")]
 pub use linux::*;
+
+/// Opens `uri` in the app the user has for it.
+pub async fn open_uri(uri: String) -> Result<(), String> {
+    let opened = scramble_ui::desktop::open_uri(uri.clone()).await;
+    opened.map_err(|error| crate::fl!("app-link-open-failed", uri = uri, error = error))
+}
 
 /// Where a print without the dialog went.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,27 +50,6 @@ mod linux {
     use iced::futures::future::{self, Either};
 
     use crate::i18n::Describe;
-
-    pub async fn open_uri(uri: String) -> Result<(), String> {
-        let parsed = ashpd::Uri::parse(&uri).map_err(|error| {
-            crate::fl!(
-                "app-link-invalid",
-                uri = uri.as_str(),
-                error = error.to_string()
-            )
-        })?;
-        ashpd::desktop::open_uri::OpenFileRequest::default()
-            .send_uri(&parsed)
-            .await
-            .map(|_| ())
-            .map_err(|error| {
-                crate::fl!(
-                    "app-link-open-failed",
-                    uri = uri.as_str(),
-                    error = error.to_string()
-                )
-            })
-    }
 
     /// Prints the PDF at `path`, named `title` in the print queue, through
     /// the desktop's print dialog. When the print does not go through, the
@@ -1038,41 +1017,6 @@ mod linux {
 #[cfg(not(target_os = "linux"))]
 mod other {
     use std::path::PathBuf;
-
-    /// Opens `uri` in the default app, through the URL handler every
-    /// Windows version has.
-    #[cfg(not(target_os = "macos"))]
-    pub async fn open_uri(uri: String) -> Result<(), String> {
-        let mut command = std::process::Command::new("rundll32");
-        command.args(["url.dll,FileProtocolHandler", &uri]);
-        command.spawn().map(|_| ()).map_err(|error| {
-            crate::fl!(
-                "app-link-open-failed",
-                uri = uri.as_str(),
-                error = error.to_string()
-            )
-        })
-    }
-
-    /// Opens a web page in the user's browser, and returns whether it did.
-    #[cfg(target_os = "macos")]
-    pub fn open_url(url: &str) -> bool {
-        use objc2_foundation::{NSString, NSURL};
-        NSURL::URLWithString(&NSString::from_str(url))
-            .is_some_and(|url| objc2_app_kit::NSWorkspace::sharedWorkspace().openURL(&url))
-    }
-
-    /// Opens `uri` in the default app.
-    #[cfg(target_os = "macos")]
-    pub async fn open_uri(uri: String) -> Result<(), String> {
-        open_url(&uri).then_some(()).ok_or_else(|| {
-            crate::fl!(
-                "app-link-open-failed",
-                uri = uri.as_str(),
-                error = "NSWorkspace"
-            )
-        })
-    }
 
     /// Prints through the Windows print dialog, on a thread of its own:
     /// the dialog and the spooling block until they are done.

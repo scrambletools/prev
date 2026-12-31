@@ -431,7 +431,7 @@ fn formats(data: &[(String, Vec<u8>)]) -> Vec<(u16, Vec<u8>)> {
                 let files: Vec<std::path::PathBuf> =
                     crate::dnd::parse_uri_list(&String::from_utf8_lossy(bytes))
                         .iter()
-                        .filter_map(|uri| crate::dialog::file_uri_to_path(uri))
+                        .filter_map(|uri| scramble_system::files::path_of(uri))
                         .collect();
                 if !files.is_empty() {
                     add(CF_HDROP.0, drop_files(&files));

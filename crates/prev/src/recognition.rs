@@ -122,7 +122,7 @@ pub fn folder() -> Option<PathBuf> {
         let program = std::env::current_exe().ok()?.canonicalize().ok()?;
         return Some(program.parent()?.parent()?.join("Resources/tessdata"));
     }
-    Some(prev_store::paths::state_dir()?.join("tessdata"))
+    Some(prev_store::APP.state_dir()?.join("tessdata"))
 }
 
 /// Whether `language` was downloaded to `folder`. Its checksum was right

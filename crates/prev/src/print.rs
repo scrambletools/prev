@@ -9,6 +9,7 @@ use prev_image::decode::Frame;
 use prev_pdf::PictureDocument;
 use prev_pdf::engine::Bitmap;
 use prev_pdf::geometry::{Rect, Size};
+use scramble_system::words;
 
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
@@ -55,9 +56,11 @@ fn region() -> Option<String> {
         .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
         .and_then(|locale| posix_region(&locale))
         .or_else(|| {
-            i18n_embed::DesktopLanguageRequester::requested_languages()
-                .into_iter()
-                .find_map(|language| language.region.map(|region| region.as_str().to_owned()))
+            words::system().iter().find_map(|tag| {
+                let language: words::i18n_embed::unic_langid::LanguageIdentifier =
+                    tag.parse().ok()?;
+                language.region.map(|region| region.as_str().to_owned())
+            })
         })
 }
 

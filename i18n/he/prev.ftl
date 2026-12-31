@@ -390,7 +390,6 @@ app-size-tb = { $size } TB
 
 ## Links and clipboard
 
-app-link-invalid = קישור לא תקין { $uri }: { $error }
 app-link-open-failed = לא ניתן לפתוח את { $uri }: { $error }
 app-paste-needs-wl-clipboard = יש להתקין את wl-clipboard כדי להדביק תמונות
 app-copy-needs-wl-clipboard = יש להתקין את wl-clipboard כדי להעתיק תמונות
