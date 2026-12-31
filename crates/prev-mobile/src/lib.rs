@@ -3,8 +3,9 @@
 #[cfg(target_os = "android")]
 #[allow(unsafe_code)]
 mod android;
+mod original;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use iced::futures::channel::oneshot;
@@ -32,8 +33,10 @@ use prev_pdf::worker::{DocumentHandle, DocumentInfo, Opened, RenderPool, flatten
 
 use scramble_ui::desktop;
 use scramble_ui::mobile::{self, Enter, Field, File, Screen};
-use scramble_ui::system::files::{Dialog, Photos};
+use scramble_ui::system::files::{Choice, Dialog, Photos, Saved};
 use scramble_ui::touch::{Fingertip, Gesture, Gestures, Through};
+
+use original::{Failure, Original};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const BAR: f32 = 56.0;
@@ -44,6 +47,12 @@ const DEVICES: &str = if cfg!(target_os = "android") {
     "Android"
 } else {
     "iPhone and iPad"
+};
+/// An iPhone asks nothing: the copy goes to prev's folder in Files.
+const SAVE_COPY: &str = if cfg!(target_os = "ios") {
+    "Save a copy in Files"
+} else {
+    "Save a copy"
 };
 const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
 /// Markdown often comes as `application/octet-stream`.
@@ -66,9 +75,9 @@ enum Message {
     System(mobile::Event),
     Dark(bool),
     Pick,
-    PickPhoto,
+    PickImage,
     Picked(Result<Option<File>, String>),
-    Copied(u32, Result<PathBuf, String>),
+    Copied(u32, File, Result<PathBuf, String>),
     Followed(Result<(), String>),
     Sample,
     Open(PathBuf),
@@ -79,6 +88,13 @@ enum Message {
     Viewer(PdfMessage),
     Image(u32, image_window::Message),
     Text(u32, markdown::Message),
+    Edit(bool),
+    Undo(bool),
+    /// A save reached the original, or didn't.
+    Kept(u32, Result<(), Failure>),
+    SaveCopy,
+    CopySaved(u32, Result<Option<Saved>, String>),
+    Discard,
     Gesture(Gesture),
     Zoom(Step),
     Copy,
@@ -107,6 +123,11 @@ enum Shown {
     Image(Box<ImageWindow>),
     Text {
         window: Box<MarkdownWindow>,
+        copy: PathBuf,
+        /// None if the file it came from is not known.
+        original: Option<Original>,
+        /// Why the last edits are only in the copy.
+        failed: Option<String>,
         /// What a pinch has yet to change the text's size by.
         pinched: f32,
     },
@@ -314,21 +335,36 @@ impl Mobile {
                 .into_iter()
                 .find(|file| !file.is_link())
                 .map_or_else(Task::none, |file| self.take(file)),
+            Message::System(mobile::Event::Leaving) => {
+                self.settle();
+                Task::none()
+            }
             Message::System(_) => Task::none(),
             Message::Dark(dark) => {
                 self.dark = dark;
                 Task::none()
             }
             Message::Pick => Task::perform(files().one(), Message::Picked),
-            Message::PickPhoto => {
-                let photo = Dialog::new("Open a photo").photos(Photos::Pictures);
-                Task::perform(photo.one(), Message::Picked)
+            Message::PickImage => {
+                let choice = Choice {
+                    photos: "Photo gallery".to_owned(),
+                    files: "Files".to_owned(),
+                    cancel: fl!("common-cancel"),
+                };
+                let image = Dialog::new("Open an image")
+                    .kind("Images", &[], &["image/*"])
+                    .photos_or_files(Photos::Pictures, choice)
+                    .dark(self.dark);
+                Task::perform(image.one(), Message::Picked)
             }
             Message::Picked(Ok(Some(file))) => self.take(file),
             Message::Picked(Ok(None)) | Message::Followed(Ok(())) => Task::none(),
-            Message::Copied(turn, _) if turn != self.turn => Task::none(),
-            Message::Copied(_, Ok(path)) => self.open(path),
-            Message::Picked(Err(error)) | Message::Copied(_, Err(error)) => {
+            Message::Copied(turn, ..) if turn != self.turn => Task::none(),
+            Message::Copied(_, file, Ok(path)) => self.open(path, Some(file)),
+            Message::Picked(Err(error)) | Message::Copied(_, _, Err(error)) => {
+                if !self.settle() {
+                    return Task::none();
+                }
                 self.shown = Shown::Start(Some(error));
                 Task::none()
             }
@@ -337,13 +373,20 @@ impl Mobile {
                 Task::none()
             }
             Message::Sample => match sample() {
-                Ok(path) => self.open(path),
+                Ok(path) => self.open(path, None),
                 Err(error) => {
                     self.shown = Shown::Start(Some(error.to_string()));
                     Task::none()
                 }
             },
-            Message::Open(path) => self.open(path),
+            Message::Open(path) => self.take(File {
+                name: path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned()),
+                path,
+                size: None,
+                media_type: None,
+            }),
             Message::Opened(turn, _) | Message::Unlocked(turn, _) if turn != self.turn => {
                 Task::none()
             }
@@ -418,7 +461,81 @@ impl Mobile {
                 }
             }
             Message::Text(turn, message) => {
-                self.view_text(|window| window.update(message), Some(turn))
+                let saved = matches!(message, markdown::Message::Saved(_, Ok(())));
+                let task = self.view_text(|window| window.update(message), Some(turn));
+                if saved && turn == self.turn {
+                    Task::batch([task, self.keep()])
+                } else {
+                    task
+                }
+            }
+            Message::Edit(edit) => {
+                self.searching = false;
+                let none = markdown::Message::SearchChanged(String::new());
+                Task::batch([
+                    self.view_text(|window| window.update(none), None),
+                    self.view_text(|window| window.edit_reading(edit), None),
+                ])
+            }
+            Message::Undo(redo) => self.view_text(|window| window.undo_edit(redo), None),
+            Message::Kept(turn, _) | Message::CopySaved(turn, _) if turn != self.turn => {
+                Task::none()
+            }
+            Message::Kept(_, result) => {
+                if let Shown::Text { failed, .. } = &mut self.shown {
+                    *failed = result.err().map(|failure| failure.to_string());
+                }
+                Task::none()
+            }
+            Message::SaveCopy => {
+                let Shown::Text { copy, .. } = &self.shown else {
+                    return Task::none();
+                };
+                let name = copy
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let turn = self.turn;
+                let dialog = Dialog::new("Save a copy").kind("Text", &[], &["text/plain"]);
+                Task::perform(async move { dialog.save(&name).await }, move |saved| {
+                    Message::CopySaved(turn, saved)
+                })
+            }
+            Message::CopySaved(_, saved) => {
+                let Shown::Text {
+                    window,
+                    copy,
+                    original,
+                    failed,
+                    ..
+                } = &mut self.shown
+                else {
+                    return Task::none();
+                };
+                window.flush_now();
+                let file = match saved {
+                    Ok(Some(saved)) => saved.file,
+                    Ok(None) => return Task::none(),
+                    Err(error) => {
+                        *failed = Some(error);
+                        return Task::none();
+                    }
+                };
+                let Some(original) = original else {
+                    return Task::none();
+                };
+                if let Some(name) = &file.name {
+                    self.name = stem(Path::new(name));
+                }
+                *failed = original
+                    .move_to(file, copy)
+                    .err()
+                    .map(|error| error.to_string());
+                Task::none()
+            }
+            Message::Discard => {
+                self.leave();
+                Task::none()
             }
             Message::Gesture(Gesture::Pinched) => {
                 self.pinching = false;
@@ -484,24 +601,86 @@ impl Mobile {
                 mobile::move_to_background();
                 Task::none()
             }
+            Message::Back if self.is_editing() => self.act(Message::Edit(false)),
             Message::Back | Message::Close => {
-                self.turn += 1;
-                self.searching = false;
-                self.shown = Shown::Start(None);
+                if self.settle() {
+                    self.leave();
+                }
                 Task::none()
             }
         }
     }
 
-    /// Android has only an address for a file, not a path.
+    fn leave(&mut self) {
+        self.turn += 1;
+        self.searching = false;
+        self.shown = Shown::Start(None);
+    }
+
+    fn is_editing(&self) -> bool {
+        matches!(&self.shown, Shown::Text { window, .. } if window.is_editing())
+    }
+
+    /// Saves the copy to the file it came from.
+    fn keep(&self) -> Task<Message> {
+        let Shown::Text {
+            copy,
+            original: Some(original),
+            ..
+        } = &self.shown
+        else {
+            return Task::none();
+        };
+        let (original, copy, turn) = (original.clone(), copy.clone(), self.turn);
+        Task::perform(apart(move || Ok(original.save(&copy))), move |result| {
+            let result = result.unwrap_or_else(|error| Err(Failure::Refused(error)));
+            Message::Kept(turn, result)
+        })
+    }
+
+    /// Saves what was typed before returning; false if that fails, and the text must stay.
+    fn settle(&mut self) -> bool {
+        let Shown::Text {
+            window,
+            copy,
+            original,
+            failed,
+            ..
+        } = &mut self.shown
+        else {
+            return true;
+        };
+        window.flush_now();
+        if window.is_unsaved() {
+            *failed = window.notice().map(str::to_owned);
+            return false;
+        }
+        let Some(original) = original else {
+            return true;
+        };
+        *failed = original.save(copy).err().map(|failure| failure.to_string());
+        failed.is_none()
+    }
+
+    /// Android has only an address for a file, not a path, and text is edited in a copy.
     fn take(&mut self, file: File) -> Task<Message> {
-        if file.path.is_absolute() {
-            return self.open(file.path);
+        if !self.settle() {
+            return Task::none();
+        }
+        let text = |path: &Path| {
+            matches!(
+                filetype::detect_path(path),
+                Ok(Some(FileKind::Markdown | FileKind::Text))
+            )
+        };
+        if file.path.is_absolute() && !text(&file.path) {
+            return self.open(file.path, None);
         }
         self.turn += 1;
         let turn = self.turn;
-        Task::perform(apart(move || copied(&file)), move |copy| {
-            Message::Copied(turn, copy)
+        let from = file.clone();
+        Task::perform(apart(move || copied(&from)), move |copy| {
+            Message::Copied(turn, file.clone(), copy)
         })
     }
 
@@ -533,14 +712,14 @@ impl Mobile {
         self.view_pages(|viewer| viewer.update(PdfMessage::DeviceScale(scale)))
     }
 
-    fn open(&mut self, path: PathBuf) -> Task<Message> {
+    fn open(&mut self, path: PathBuf, from: Option<File>) -> Task<Message> {
+        if !self.settle() {
+            return Task::none();
+        }
         self.turn += 1;
         self.searching = false;
         self.pinching = false;
-        self.name = path
-            .file_stem()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        self.name = stem(&path);
         let turn = self.turn;
         let kind = match filetype::detect_path(&path) {
             Ok(kind) => kind,
@@ -554,6 +733,11 @@ impl Mobile {
                 MarkdownWindow::open_to_read(path.clone(), kind, Editing::default());
             let shown = Shown::Text {
                 window: Box::new(window),
+                original: from
+                    .clone()
+                    .and_then(|file| Original::new(file, &path).ok()),
+                copy: path.clone(),
+                failed: None,
                 pinched: 1.0,
             };
             (shown, task.map(move |message| Message::Text(turn, message)))
@@ -661,7 +845,7 @@ impl Mobile {
             } => self.locked(password, *wrong),
             Shown::Document(viewer) => self.document(viewer),
             Shown::Image(window) => self.image(window),
-            Shown::Text { window, .. } => self.text(window),
+            Shown::Text { window, failed, .. } => self.text(window, failed.as_deref()),
         };
         container(content).style(style::surface).into()
     }
@@ -672,7 +856,7 @@ impl Mobile {
             ui::styled("prev", Type::HeadlineMedium),
             ui::styled(
                 format!(
-                    "A trial for {DEVICES}. It opens PDFs, images, Markdown and text files, and changes nothing in them."
+                    "A trial for {DEVICES}. It opens Markdown and text files to read and edit, and PDFs and images to read."
                 ),
                 Type::BodyLarge
             )
@@ -692,14 +876,14 @@ impl Mobile {
         content = content
             .push(space().height(8))
             .push(
-                ui::button(Kind::Filled, "Open a file")
+                ui::button(Kind::Filled, "Open a PDF, Markdown or text")
                     .height(48.0)
                     .on_press(Message::Pick),
             )
             .push(
-                ui::button(Kind::Tonal, "Open a photo")
+                ui::button(Kind::Tonal, "Open an image")
                     .height(48.0)
-                    .on_press(Message::PickPhoto),
+                    .on_press(Message::PickImage),
             )
             .push(
                 ui::button(Kind::Text, "Try a sample")
@@ -818,8 +1002,13 @@ impl Mobile {
         )
     }
 
-    fn text<'a>(&'a self, window: &'a MarkdownWindow) -> Element<'a, Message> {
+    fn text<'a>(
+        &'a self,
+        window: &'a MarkdownWindow,
+        failed: Option<&'a str>,
+    ) -> Element<'a, Message> {
         let turn = self.turn;
+        let editing = window.is_editing();
         let room = Padding {
             top: 20.0,
             right: 20.0 + self.insets.right,
@@ -827,9 +1016,15 @@ impl Mobile {
             left: 20.0 + self.insets.left,
         };
         // Made before the bar, as it counts the matches.
-        let page = window
-            .reading_view(&self.theme(), room)
-            .map(move |message| Message::Text(turn, message));
+        let page = if editing {
+            window.editing_view(Padding {
+                bottom: 20.0,
+                ..room
+            })
+        } else {
+            window.reading_view(&self.theme(), room)
+        };
+        let page = page.map(move |message| Message::Text(turn, message));
         let bar = if self.searching {
             let (query, current, found) = window.search();
             let count = match (query.trim().is_empty(), current, found) {
@@ -851,12 +1046,36 @@ impl Mobile {
                 )
             })
         } else {
-            self.bar(None, false, [tool(Icon::Search, Message::Search(true))])
+            let mut tools = vec![tool(Icon::Search, Message::Search(true))];
+            if editing {
+                tools.insert(
+                    0,
+                    tool_if(Icon::Undo, window.can_undo(false), Message::Undo(false)),
+                );
+                tools.insert(
+                    1,
+                    tool_if(Icon::Redo, window.can_undo(true), Message::Undo(true)),
+                );
+                tools.push(tool(Icon::Check, Message::Edit(false)));
+            } else if window.is_readable() {
+                tools.push(tool(Icon::Edit, Message::Edit(true)));
+            }
+            self.bar(None, false, tools)
         };
-        self.under_bar(
-            bar,
-            Gestures::new(page, Message::Gesture).through(Through::Everything),
-        )
+        // The editor follows fingers by itself, and stays clear of the keyboard.
+        let page: Element<'_, Message> = if editing {
+            container(page)
+                .padding(Padding::ZERO.bottom(self.insets.bottom))
+                .into()
+        } else {
+            Gestures::new(page, Message::Gesture)
+                .through(Through::Everything)
+                .into()
+        };
+        match failed {
+            Some(failed) => self.under_bar(bar, column![not_saved(failed), page]),
+            None => self.under_bar(bar, page),
+        }
     }
 
     fn under_bar<'a>(
@@ -902,9 +1121,11 @@ impl Mobile {
                 bar = bar.push(tool(Icon::FitPage, Message::Zoom(Step::Whole)));
             }
         }
-        bar.extend(tools)
-            .push(tool(Icon::FolderOpen, Message::Pick))
-            .into()
+        let bar = bar.extend(tools);
+        if self.is_editing() {
+            return bar.into();
+        }
+        bar.push(tool(Icon::FolderOpen, Message::Pick)).into()
     }
 
     fn search_pages<'a>(&'a self, viewer: &'a PdfViewer) -> Element<'a, Message> {
@@ -971,11 +1192,44 @@ fn moved(window: &mut ImageWindow, gesture: Gesture) -> Task<image_window::Messa
 }
 
 fn tool<'a>(glyph: Icon, message: Message) -> Element<'a, Message> {
+    tool_if(glyph, true, message)
+}
+
+fn tool_if<'a>(glyph: Icon, works: bool, message: Message) -> Element<'a, Message> {
     prev::ui::button::icon_button(glyph)
         .width(44.0)
         .height(44.0)
-        .on_press(message)
+        .on_press_maybe(works.then_some(message))
         .into()
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Says that the edits are not in the file, and what can be done.
+fn not_saved(why: &str) -> Element<'_, Message> {
+    container(
+        column![
+            ui::styled(why, Type::BodyMedium).style(style::error_text),
+            row![
+                ui::button(Kind::Text, "Discard changes")
+                    .height(48.0)
+                    .on_press(Message::Discard),
+                ui::button(Kind::Filled, SAVE_COPY)
+                    .height(48.0)
+                    .on_press(Message::SaveCopy),
+            ]
+            .spacing(8),
+        ]
+        .spacing(8),
+    )
+    .width(Fill)
+    .padding(16)
+    .style(style::chrome)
+    .into()
 }
 
 fn gestured(viewer: &mut PdfViewer, gesture: Gesture) -> Task<PdfMessage> {

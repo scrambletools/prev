@@ -54,7 +54,7 @@ give() {
     id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" |
         sed -n "s/.*_id=\([0-9]*\), _display_name=$1\r*$/\1/p" | tail -1)
     [ -n "$id" ] || { echo "Android does not list $1" >&2; exit 1; }
-    adb shell am start -W -a android.intent.action.VIEW -t "$2" --grant-read-uri-permission \
+    adb shell am start -W -a android.intent.action.VIEW -t "$2" --grant-read-uri-permission ${3:-} \
         -d "content://media/external/file/$id" -n "$app/run.prev.MainActivity" >/dev/null
     sleep "$wait"
     sleep "$wait"
@@ -121,10 +121,27 @@ shot 11-picker
 stop
 
 launch
+changes "the choice for an image" tap $((width / 2)) $((height / 2 + $(px 118)))
+shot 11-choice
+stop
+
+launch
 changes "opening an image" give Evening-sail.jpg image/jpeg
 shot 12-image
 changes "opening Markdown" give Planting-plan.md text/markdown
 shot 13-markdown
+stop
+launch
+changes "opening Markdown to edit" give Planting-plan.md text/markdown --grant-write-uri-permission
+changes "the editor" bar 78
+shot 14-editing
+changes "typing in the editor" adb shell input text Typed
+sleep 4
+shot 15-typed
+start=$(adb shell head -c 5 /sdcard/Download/Planting-plan.md)
+if [ "$start" = Typed ]; then echo "saving: ok"; else echo "saving: the file starts with $start" >&2; failed=1; fi
+changes "reading again" bar 30
+shot 16-read-again
 alive "opening files"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1

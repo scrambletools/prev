@@ -778,6 +778,39 @@ impl MarkdownWindow {
         (window, Task::batch([load, changes]))
     }
 
+    /// Edits the text in a window opened to read, or goes back to reading it.
+    pub fn edit_reading(&mut self, edit: bool) -> Task<Message> {
+        if edit == self.source_shown || self.error.is_some() {
+            return Task::none();
+        }
+        self.toggle_source()
+    }
+
+    pub fn is_editing(&self) -> bool {
+        self.source_shown
+    }
+
+    /// Whether the file was read, so its text can be edited.
+    pub fn is_readable(&self) -> bool {
+        self.error.is_none()
+    }
+
+    /// Whether there is an edit to undo, or with `redo` one to do again.
+    pub fn can_undo(&self, redo: bool) -> bool {
+        self.source.as_ref().is_some_and(|source| {
+            if redo {
+                source.editor.can_redo()
+            } else {
+                source.editor.can_undo()
+            }
+        })
+    }
+
+    /// Takes back the last edit, or with `redo` does it again.
+    pub fn undo_edit(&mut self, redo: bool) -> Task<Message> {
+        self.undo(redo)
+    }
+
     /// The search, the match it is at, and how many the document had when last drawn.
     pub fn search(&self) -> (&str, Option<usize>, usize) {
         (&self.query, self.current, self.found.get())
@@ -826,6 +859,10 @@ impl MarkdownWindow {
             .as_ref()
             .is_some_and(source::Source::unsaved)
             .then(|| self.save())
+    }
+
+    pub fn is_unsaved(&self) -> bool {
+        self.source.as_ref().is_some_and(source::Source::unsaved)
     }
 
     /// Saves edits not yet in the file before returning, as prev quits.
@@ -1466,7 +1503,7 @@ impl MarkdownWindow {
 
     /// Shows or hides the Markdown's source; hiding it saves and draws the edits at once.
     fn toggle_source(&mut self) -> Task<Message> {
-        if self.kind == Kind::Text {
+        if self.kind == Kind::Text && !self.reading {
             return Task::none();
         }
         self.source_shown = !self.source_shown;
@@ -3518,6 +3555,27 @@ impl MarkdownWindow {
         self.scrolling(container(page).center_x(Fill).padding(room))
     }
 
+    /// The text alone, to edit, with `room` around it.
+    pub fn editing_view(&self, room: Padding) -> Element<'_, Message> {
+        let Some(source) = &self.source else {
+            return iced::widget::space().into();
+        };
+        source.editor.view(self.look(room)).map(Message::Source)
+    }
+
+    fn look(&self, padding: Padding) -> source_editor::Look {
+        source_editor::Look {
+            font: self.editing.font,
+            size: SIZES[self.size] * EDITOR_SCALE,
+            syntax: match self.kind {
+                Kind::Markdown => Syntax::Markdown,
+                Kind::Text => Syntax::Plain,
+            },
+            padding,
+            id: Some(self.editor_id.clone()),
+        }
+    }
+
     fn scrolling<'a>(&self, page: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
         container(
             component::scroll(page)
@@ -3573,21 +3631,12 @@ impl MarkdownWindow {
         theme: &Theme,
         source: &'a source::Source,
     ) -> Element<'a, Message> {
-        let look = source_editor::Look {
-            font: self.editing.font,
-            size: SIZES[self.size] * EDITOR_SCALE,
-            syntax: match self.kind {
-                Kind::Markdown => Syntax::Markdown,
-                Kind::Text => Syntax::Plain,
-            },
-            padding: Padding {
-                top: 12.0 + component::floating_room(true),
-                right: 16.0,
-                bottom: 12.0,
-                left: 16.0,
-            },
-            id: Some(self.editor_id.clone()),
-        };
+        let look = self.look(Padding {
+            top: 12.0 + component::floating_room(true),
+            right: 16.0,
+            bottom: 12.0,
+            left: 16.0,
+        });
         let editor = column![
             source.editor.view(look).map(Message::Source),
             source.status_line(),

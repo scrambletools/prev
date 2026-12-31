@@ -98,7 +98,8 @@ cat >"$app/Info.plist" <<EOF
     </dict>
     <key>LSRequiresIPhoneOS</key><true/>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
-    <key>LSSupportsOpeningDocumentsInPlace</key><false/>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>UIFileSharingEnabled</key><true/>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UISupportedInterfaceOrientations</key>
     <array>
@@ -143,13 +144,13 @@ cat >"$app/Info.plist" <<EOF
         </dict>
         <dict>
             <key>CFBundleTypeName</key><string>Markdown document</string>
-            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Alternate</string>
             <key>LSItemContentTypes</key><array><string>net.daringfireball.markdown</string></array>
         </dict>
         <dict>
             <key>CFBundleTypeName</key><string>Text file</string>
-            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Alternate</string>
             <key>LSItemContentTypes</key><array><string>public.text</string></array>
         </dict>

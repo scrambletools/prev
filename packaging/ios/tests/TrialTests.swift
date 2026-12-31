@@ -84,8 +84,23 @@ final class TrialTests: XCTestCase {
         shot("10-picker")
     }
 
-    func testPickingPhoto() {
+    func pickImage(from place: String) {
         at(0.5, 0.5).withOffset(CGVector(dx: 0, dy: 118)).tap()
+        let choice = app.buttons[place].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 20))
+        shot("10-choice")
+        choice.tap()
+    }
+
+    func testPickingImageFile() {
+        pickImage(from: "Files")
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 60))
+        sleep(5)
+        shot("10-image-files")
+    }
+
+    func testPickingPhoto() {
+        pickImage(from: "Photo gallery")
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 60))
         sleep(3)
@@ -125,7 +140,7 @@ final class TrialTests: XCTestCase {
         app.pinch(withScale: 2, velocity: 2)
         sleep(2)
         shot("19-markdown-larger")
-        bar(fromRight: 78).tap()
+        bar(fromRight: 126).tap()
         sleep(3)
         app.typeText("the")
         sleep(3)
@@ -134,5 +149,20 @@ final class TrialTests: XCTestCase {
         shot("21-text")
         open("Code.md")
         shot("22-code")
+    }
+
+    func testEditing() throws {
+        open("Edited.md")
+        bar(fromRight: 78).tap()
+        sleep(3)
+        shot("23-editing")
+        app.typeText("Typed\nhere ")
+        sleep(4)
+        shot("24-typed")
+        let saved = try String(contentsOfFile: "/tmp/prev-trial/Edited.md", encoding: .utf8)
+        XCTAssertTrue(saved.hasPrefix("Typed\nhere # Edited"), saved)
+        bar(fromRight: 30).tap()
+        sleep(3)
+        shot("25-read-again")
     }
 }

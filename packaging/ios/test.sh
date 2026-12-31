@@ -27,6 +27,7 @@ print(found[-1]["udid"])' "$1"
 
 failed=0
 for kind in "iPhone 17" "iPad Pro*"; do
+    { printf '# Edited\n\n'; cat "$documents/Planting plan.md"; } >"$files/Edited.md"
     id=$(device "$kind")
     name=$(tr -cd "[:alnum:]" <<<"$kind")
     xcrun simctl boot "$id" || true
