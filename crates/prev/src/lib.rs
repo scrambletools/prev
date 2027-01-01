@@ -1,5 +1,9 @@
-//! Shared pieces of the prev application.
+//! The prev application, which its program and the package for Android start.
 
+// The interface names the rest of the library as a program would.
+extern crate self as prev;
+
+pub mod app;
 pub mod assistant;
 pub mod default_app;
 pub mod device;

@@ -1,37 +1,13 @@
 // Release builds on Windows open no console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-mod app;
-
 use std::path::PathBuf;
 
-use prev::ui::{self, inbox::Inbox};
+use prev::app::{self, External, post};
+use prev::ui;
 use scramble_control::channel;
 use scramble_system::instance::{self, Role};
 use scramble_system::process;
-
-/// Events from background threads, delivered through a subscription.
-#[derive(Debug, Clone)]
-pub(crate) enum External {
-    OpenPaths(Vec<PathBuf>),
-    /// A menu bar item was chosen.
-    #[cfg(target_os = "macos")]
-    Menu(prev::menu_macos::Chosen),
-    /// Files were added to the recent ones, or all were forgotten.
-    #[cfg(target_os = "macos")]
-    RecentChanged,
-    Drag(prev::dnd::DragEvent),
-    /// A request on the control channel, for `prev --mcp` and other
-    /// clients.
-    Control(scramble_control::Call),
-}
-
-static EXTERNAL_EVENTS: Inbox<External> = Inbox::new();
-
-/// Sends `event` to the app from any thread.
-pub(crate) fn post(event: External) {
-    EXTERNAL_EVENTS.send(event);
-}
 
 fn main() -> iced::Result {
     #[cfg(not(feature = "app-store"))]
@@ -128,27 +104,7 @@ fn main() -> iced::Result {
         prev::recents::on_change(|| post(External::RecentChanged));
     }
 
-    prev::dnd::set_accepted_mimes(prev::drag::accepted_types());
-    prev::dnd::set_drag_handler(|event| post(External::Drag(event)));
-
-    iced::daemon(
-        move || app::Prev::boot(paths.clone()),
-        app::Prev::update,
-        app::Prev::view,
-    )
-    .settings(iced::Settings {
-        fonts: ui::font::files()
-            .chain([prev::pdf::signature::FONT_FILE, prev::icons::FONT_FILE].map(Into::into))
-            .collect(),
-        default_font: ui::font::TEXT,
-        default_text_size: ui::font::DEFAULT_SIZE.into(),
-        antialiasing: true,
-        ..iced::Settings::default()
-    })
-    .title(app::Prev::title)
-    .theme(app::Prev::theme)
-    .subscription(app::Prev::subscription)
-    .run()
+    app::run(paths)
 }
 
 /// Opens the control channel, whose calls the app answers. prev runs
@@ -159,8 +115,4 @@ fn serve_control() {
     if let Err(error) = opened {
         eprintln!("prev: running without the control channel: {error}");
     }
-}
-
-fn external_events() -> impl iced::futures::Stream<Item = External> {
-    EXTERNAL_EVENTS.stream()
 }

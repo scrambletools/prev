@@ -14,7 +14,7 @@ use serde_json::json;
 use super::{Message, Prev, TabId};
 
 /// What agents read first about prev's tools.
-pub(crate) const INSTRUCTIONS: &str = "Controls prev, the PDF, image and Markdown viewer, on the user's \
+pub const INSTRUCTIONS: &str = "Controls prev, the PDF, image and Markdown viewer, on the user's \
 desktop, where the user may be watching. list_windows gives the windows; other tools take a \
 window number, or act on the window in front. Positions on PDF pages are in points from the \
 page's top-left corner, with y growing down; on an image's markup, in image pixels. Every \

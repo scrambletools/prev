@@ -32,14 +32,15 @@ use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
 use scramble_control::Answer;
 
-use crate::External;
+pub use start::{External, post, run};
 
-pub(crate) mod agents;
+pub mod agents;
 mod assistant;
 mod desk;
 mod keep;
 mod settings_view;
 mod split;
+mod start;
 mod tab_strip;
 mod tabs;
 
@@ -65,7 +66,7 @@ const NOTICE_TIME: std::time::Duration = std::time::Duration::from_secs(10);
 const RECENT_SHOWN: usize = 12;
 const RECENT_ROW_HEIGHT: f32 = 52.0;
 
-pub struct Prev {
+pub(crate) struct Prev {
     /// The tab that started the drag under way, told how it ends.
     drag_origin: Option<TabId>,
     /// Whether Ctrl (Control on macOS) is held, which puts drops in the
@@ -122,7 +123,7 @@ pub struct Prev {
 
 /// The files and folders prev keeps, whose places the settings choose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Storage {
+pub(crate) enum Storage {
     Signatures,
     Versions,
     Bookmarks,
@@ -238,7 +239,7 @@ struct Document {
 }
 
 #[derive(Debug, Clone)]
-pub enum Message {
+pub(crate) enum Message {
     External(External),
     WindowOpened(window::Id),
     SurfaceKnown(window::Id, Option<usize>),
@@ -1776,7 +1777,7 @@ impl Prev {
         Subscription::batch([
             frames,
             following::changes().map(Message::System),
-            Subscription::run(crate::external_events).map(Message::External),
+            Subscription::run(start::external_events).map(Message::External),
             Subscription::run(ui::input::keyboard_changes).map(Message::KeyboardDirection),
             self.assistant.subscription().map(Message::ModelSettings),
             window::close_events().map(Message::WindowClosed),
