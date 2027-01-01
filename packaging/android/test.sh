@@ -173,6 +173,19 @@ changes "search and its keyboard" bar 120
 shot 07-keyboard
 changes "typing" adb shell input text the
 shot 08-found
+
+stop
+launch
+sample
+measure
+bar 70
+changes "the text tool" tap $((width * 74 / 100)) $((height * 944 / 1000))
+changes "a new text box" tap $((width * 55 / 100)) $((height * 68 / 100))
+changes "typing in the box" adb shell input text "Typed%sas%sit%swill%slook"
+shot 08-text-typed
+changes "finishing the box" left 28
+shot 08-text-finished
+alive "typing in a box"
 alive "searching"
 adb shell input keyevent BACK
 sleep 1
