@@ -20,6 +20,7 @@ use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use prev::recents::{self, Recent};
 use prev::recognition::settings::{self as recognizing, Downloads};
 use prev::shortcuts::{self, Action};
+use prev::tools::{self, Finishing, Running, TabId};
 use prev::ui::button::{self, Kind};
 use prev::ui::component::Backdrop;
 use prev::ui::dir::row;
@@ -29,20 +30,19 @@ use prev::{column, row};
 use prev::{dialog, ui};
 use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
-use scramble_control::{Answer, Output};
+use scramble_control::Answer;
 
 use crate::External;
 
 pub(crate) mod agents;
 mod assistant;
+mod desk;
 mod keep;
 mod settings_view;
 mod split;
 mod tab_strip;
 mod tabs;
-mod tools;
 
-pub(crate) use tabs::TabId;
 use tabs::{Spot, Tab, Window};
 
 /// The app id desktops match windows and launchers by: prev.run
@@ -342,30 +342,8 @@ pub enum Message {
     RunAnswered(TabId, bool),
     /// Settings: ask before a tool of this kind runs, or not.
     AskBeforeToggled(tools::Kind, bool),
-    /// A tool that waited on something answers.
-    ToolAnswer(Answer, Result<Output, scramble_control::Error>),
-    /// point_at found the text to outline on a page, or not.
-    ToolPoint(
-        TabId,
-        Answer,
-        usize,
-        f32,
-        Result<prev_pdf::geometry::Rect, scramble_control::Error>,
-    ),
-    /// A tool waiting for an image's markup to open looks again.
-    ToolDeferred(Answer, &'static str, serde_json::Value, u32),
-    /// apply_redactions counted the marks to apply, or found none.
-    ToolRedact(TabId, Answer, Result<usize, scramble_control::Error>),
-    /// replace_image saved the new image, or could not.
-    ToolReplaced(TabId, Answer, Result<(u32, u32), scramble_control::Error>),
-    /// A markup tool found the edits to make in a window, then answers.
-    ToolMarkup(
-        TabId,
-        tools::Route,
-        Answer,
-        Vec<prev::pdf::viewer::editing::AgentEdit>,
-        Output,
-    ),
+    /// What a tool waited for is there.
+    Tool(tools::Later),
     /// A color picked for the scheme, as "#RRGGBB".
     AccentPicked(String),
     DismissNotice(TabId),
@@ -1459,22 +1437,7 @@ impl Prev {
                 self.save_settings();
                 Task::none()
             }
-            Message::ToolAnswer(answer, result) => {
-                answer.send(result);
-                Task::none()
-            }
-            Message::ToolReplaced(id, answer, result) => self.image_replaced(id, &answer, result),
-            Message::ToolRedact(id, answer, marks) => self.redact(id, &answer, marks),
-            Message::ToolPoint(id, answer, page, seconds, rect) => {
-                self.point(id, &answer, page, seconds, rect)
-            }
-            Message::ToolDeferred(answer, name, arguments, tries) => match tools::find(name) {
-                Some(tool) => tools::start(tool, self, arguments, &answer, tries),
-                None => Task::none(),
-            },
-            Message::ToolMarkup(id, route, answer, edits, output) => {
-                self.agent_markup(id, route, &answer, edits, output)
-            }
+            Message::Tool(later) => self.go_on(later),
         }
     }
 

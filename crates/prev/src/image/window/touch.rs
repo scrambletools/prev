@@ -457,6 +457,8 @@ impl ImageWindow {
         }
         let svg = matches!(self.items[self.current].source, Source::Svg);
         let mut entries = vec![
+            Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
+                .icon(Icon::SmartToy),
             Entry::item(
                 crate::fl!("image-inspector"),
                 Message::TogglePanel(Panel::Inspector),

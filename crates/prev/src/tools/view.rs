@@ -3,25 +3,25 @@
 //! window itself. For working side by side, the agent moves prev to what
 //! it is talking about.
 
+use crate::image::window::{self as image_window, Panel};
+use crate::markdown;
+use crate::pdf::layout::{Fit, ViewMode};
+use crate::pdf::viewer::{PdfMessage, Zoom};
+use crate::pdf::window::{self as pdf_window, ModeChoice, Sidebar};
 use iced::{Point, Size, Task, window};
-use prev::image::window::{self as image_window, Panel};
-use prev::markdown;
-use prev::pdf::layout::{Fit, ViewMode};
-use prev::pdf::viewer::{PdfMessage, Zoom};
-use prev::pdf::window::{self as pdf_window, ModeChoice, Sidebar};
 use prev_pdf::geometry::{self, Rect};
 use schemars::JsonSchema;
 use scramble_control::{Answer, Error, Output, code};
 use serde::Deserialize;
 
-use super::read::Shown;
-use super::{Kind, On, Tool, number, reply};
-use crate::app::{Message, Prev, TabId};
+use super::read::{Reading, Shown};
+use super::{Act, Desk, Later, TabId};
+use super::{Kind, On, Running, Showing, Tool, number, reply};
 
 /// How many outlines `point_at` has drawn, which tells each from the next.
 static POINTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-pub(super) fn tools() -> Vec<Tool> {
+pub fn tools<D: Desk>() -> Vec<Tool<D>> {
     vec![
         Tool::new(
             "go_to_page",
@@ -261,21 +261,21 @@ fn on_wayland() -> bool {
     cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
 
-impl Prev {
-    fn send_pdf(&mut self, id: TabId, message: PdfMessage) -> Task<Message> {
-        self.update(Message::Pdf(id, pdf_window::Message::Viewer(message)))
+pub trait Viewing: Desk {
+    fn send_pdf(&mut self, id: TabId, message: PdfMessage) -> Task<Self::Message> {
+        self.act(id, Act::Pdf(pdf_window::Message::Viewer(message)))
     }
 
-    fn send_pdf_window(&mut self, id: TabId, message: pdf_window::Message) -> Task<Message> {
-        self.update(Message::Pdf(id, message))
+    fn send_pdf_window(&mut self, id: TabId, message: pdf_window::Message) -> Task<Self::Message> {
+        self.act(id, Act::Pdf(message))
     }
 
-    fn send_images(&mut self, id: TabId, message: image_window::Message) -> Task<Message> {
-        self.update(Message::Image(id, message))
+    fn send_images(&mut self, id: TabId, message: image_window::Message) -> Task<Self::Message> {
+        self.act(id, Act::Image(message))
     }
 
-    fn send_markdown(&mut self, id: TabId, message: markdown::Message) -> Task<Message> {
-        self.update(Message::Markdown(id, message))
+    fn send_markdown(&mut self, id: TabId, message: markdown::Message) -> Task<Self::Message> {
+        self.act(id, Act::Markdown(message))
     }
 
     /// Window `window`'s number and what it shows, as a PDF's page count,
@@ -301,14 +301,16 @@ impl Prev {
     }
 
     fn pdf_window(&self, id: TabId) -> Option<&pdf_window::PdfWindow> {
-        match &self.tabs.get(&id)?.content {
-            crate::app::Content::Document(document) => document.pdf.as_deref(),
-            crate::app::Content::Start => None,
+        match self.showing(id)? {
+            Showing::Pdf(pdf) => Some(pdf),
+            _ => None,
         }
     }
 }
 
-enum Target {
+impl<D: Desk> Viewing for D {}
+
+pub enum Target {
     Start,
     Pdf {
         pages: usize,
@@ -355,12 +357,12 @@ fn page(page: usize, pages: usize) -> Result<usize, Error> {
 }
 
 /// Runs `act` on the window a view tool names, answering with its text.
-fn act(
-    app: &mut Prev,
+fn act<D: Desk>(
+    app: &mut D,
     window: Option<u64>,
     answer: &Answer,
-    act: impl FnOnce(&mut Prev, TabId, Target) -> Result<(Task<Message>, String), Error>,
-) -> Task<Message> {
+    act: impl FnOnce(&mut D, TabId, Target) -> Result<(Task<D::Message>, String), Error>,
+) -> Task<D::Message> {
     match app
         .view_target(window)
         .and_then(|(id, target)| act(app, id, target))
@@ -373,7 +375,7 @@ fn act(
     }
 }
 
-fn go_to_page(app: &mut Prev, input: GoToPage, answer: &Answer) -> Task<Message> {
+fn go_to_page<D: Desk>(app: &mut D, input: GoToPage, answer: &Answer) -> Task<D::Message> {
     act(app, input.window, answer, |app, id, target| match target {
         Target::Pdf { pages } => {
             let index = page(input.page, pages)?;
@@ -406,7 +408,7 @@ fn go_to_page(app: &mut Prev, input: GoToPage, answer: &Answer) -> Task<Message>
     })
 }
 
-fn scroll_to(app: &mut Prev, input: ScrollTo, answer: &Answer) -> Task<Message> {
+fn scroll_to<D: Desk>(app: &mut D, input: ScrollTo, answer: &Answer) -> Task<D::Message> {
     act(app, input.window, answer, |app, id, target| {
         let Target::Pdf { pages } = target else {
             return Err(not_for(id, &target, "scroll_to"));
@@ -436,7 +438,7 @@ fn scroll_to(app: &mut Prev, input: ScrollTo, answer: &Answer) -> Task<Message> 
     })
 }
 
-fn set_zoom(app: &mut Prev, input: SetZoom, answer: &Answer) -> Task<Message> {
+fn set_zoom<D: Desk>(app: &mut D, input: SetZoom, answer: &Answer) -> Task<D::Message> {
     act(app, input.window, answer, |app, id, target| {
         let percent = input.percent.map(|percent| percent.clamp(10.0, 6400.0));
         let (task, done) = match (percent, input.fit, &target) {
@@ -496,7 +498,7 @@ fn fit_name(fit: FitChoice) -> &'static str {
     }
 }
 
-fn set_view_mode(app: &mut Prev, input: SetViewMode, answer: &Answer) -> Task<Message> {
+fn set_view_mode<D: Desk>(app: &mut D, input: SetViewMode, answer: &Answer) -> Task<D::Message> {
     act(app, input.window, answer, |app, id, target| {
         if !matches!(target, Target::Pdf { .. }) {
             return Err(not_for(id, &target, "set_view_mode"));
@@ -516,7 +518,7 @@ fn set_view_mode(app: &mut Prev, input: SetViewMode, answer: &Answer) -> Task<Me
     })
 }
 
-fn point_at(app: &mut Prev, input: PointAt, answer: &Answer) -> Task<Message> {
+fn point_at<D: Desk>(app: &mut D, input: PointAt, answer: &Answer) -> Task<D::Message> {
     let (id, target) = match app.view_target(input.window) {
         Ok(found) => found,
         Err(error) => return reply(answer, Err(error)),
@@ -566,7 +568,9 @@ fn point_at(app: &mut Prev, input: PointAt, answer: &Answer) -> Task<Message> {
                                 invalid(format!("\"{text}\" is not on page {page_number}."))
                             })
                         },
-                        move |found| Message::ToolPoint(id, answer.clone(), index, seconds, found),
+                        move |found| {
+                            D::later(Later::Point(id, answer.clone(), index, seconds, found))
+                        },
                     )
                 }
                 _ => reply(answer, Err(invalid("Give either box or text."))),
@@ -591,21 +595,21 @@ fn shown_markdown(text: &str) -> String {
     text.replace(['`', '*'], "").trim().to_owned()
 }
 
-impl Prev {
+pub trait Pointing: Desk {
     /// Outlines `rect` of page `index` in window `id` for a moment.
-    pub(in crate::app) fn point(
+    fn point(
         &mut self,
         id: TabId,
         answer: &Answer,
         index: usize,
         seconds: f32,
         rect: Result<Rect, Error>,
-    ) -> Task<Message> {
+    ) -> Task<Self::Message> {
         let rect = match rect {
             Ok(rect) => rect,
             Err(error) => return reply(answer, Err(error)),
         };
-        if !self.tabs.contains_key(&id) {
+        if self.showing(id).is_none() {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
@@ -629,23 +633,25 @@ impl Prev {
     }
 }
 
-fn show_panel(app: &mut Prev, input: ShowPanel, answer: &Answer) -> Task<Message> {
+impl<D: Desk> Pointing for D {}
+
+fn show_panel<D: Desk>(app: &mut D, input: ShowPanel, answer: &Answer) -> Task<D::Message> {
     set_panel(app, input.window, input.panel, true, input.query, answer)
 }
 
-fn hide_panel(app: &mut Prev, input: HidePanel, answer: &Answer) -> Task<Message> {
+fn hide_panel<D: Desk>(app: &mut D, input: HidePanel, answer: &Answer) -> Task<D::Message> {
     set_panel(app, input.window, input.panel, false, None, answer)
 }
 
 /// Shows or hides `panel`, toggling it only when that changes it.
-fn set_panel(
-    app: &mut Prev,
+fn set_panel<D: Desk>(
+    app: &mut D,
     window: Option<u64>,
     panel: PanelName,
     show: bool,
     query: Option<String>,
     answer: &Answer,
-) -> Task<Message> {
+) -> Task<D::Message> {
     act(app, window, answer, |app, id, target| {
         let unknown = || {
             invalid(format!(
@@ -746,18 +752,18 @@ fn set_panel(
     })
 }
 
-fn set_window(app: &mut Prev, input: SetWindow, answer: &Answer) -> Task<Message> {
+fn set_window<D: Desk>(app: &mut D, input: SetWindow, answer: &Answer) -> Task<D::Message> {
     let id = match app.tool_window(input.window) {
         Ok(id) => id,
         Err(error) => return reply(answer, Err(error)),
     };
-    let Some(frame) = app.window_of(id) else {
+    let Some(frame) = app.frame(id) else {
         return Task::none();
     };
     let mut tasks = Vec::new();
     let mut done = Vec::new();
     if let Some(fullscreen) = input.fullscreen {
-        tasks.push(app.set_fullscreen(id, Some(fullscreen)));
+        tasks.push(app.set_fullscreen(id, fullscreen));
         done.push(if fullscreen {
             "is full screen".to_owned()
         } else {
@@ -795,7 +801,7 @@ fn set_window(app: &mut Prev, input: SetWindow, answer: &Answer) -> Task<Message
     Task::batch(tasks)
 }
 
-fn close_window(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn close_window<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     let id = match app.tool_window(input.window) {
         Ok(id) => id,
         Err(error) => return reply(answer, Err(error)),
@@ -804,7 +810,7 @@ fn close_window(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
         "Asked window {} to close.",
         number(id)
     ))));
-    app.close_tab(id)
+    app.close(id)
 }
 
 #[cfg(test)]

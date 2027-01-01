@@ -5,12 +5,12 @@
 
 use iced::window;
 use iced::{Element, Task};
+use prev::tools::{self, Running, Tool};
 use prev::ui::button::Kind;
 use prev::ui::{self, Icon, component};
 use scramble_control::{Call, Error, Heard, READY, Request, Rules, code};
 use serde_json::json;
 
-use super::tools::{self, Tool};
 use super::{Message, Prev, TabId};
 
 /// What agents read first about prev's tools.
@@ -22,7 +22,7 @@ change saves to the file by itself, as edits in prev do, and is one step of the 
 there is nothing to save. The user's settings may make prev ask them before a tool runs.";
 
 /// Who the user let control prev, and what waits for their answer.
-pub(super) type Consent = scramble_control::Consent<TabId, &'static Tool>;
+pub(super) type Consent = scramble_control::Consent<TabId, &'static Tool<Prev>>;
 
 pub(super) fn consent() -> Consent {
     Consent::new(
@@ -44,7 +44,7 @@ impl Prev {
         match self.consent.hear(call, rules) {
             Heard::Ask => return self.prompt_shown(),
             Heard::List(call) => {
-                let tools = tools::list(&self.settings.ask_before);
+                let tools = tools::list::<Self>(&self.settings.ask_before);
                 call.reply(Ok(json!({ "tools": tools })));
             }
             Heard::Run(request) => return self.run_tool(request),
@@ -68,7 +68,7 @@ impl Prev {
     pub(super) fn ask_to_run(
         &mut self,
         id: TabId,
-        tool: &'static Tool,
+        tool: &'static Tool<Prev>,
         request: Request,
     ) -> Task<Message> {
         let place = format!("window {}, \"{}\"", tools::number(id), self.base_title(id));

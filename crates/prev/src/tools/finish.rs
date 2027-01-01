@@ -5,11 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::image::editor;
+use crate::pdf::export::{self as pdf_export, Format};
+use crate::pdf::viewer::editing::AgentEdit;
+use crate::pdf::window as pdf_window;
 use iced::Task;
-use prev::image::editor;
-use prev::pdf::export::{self as pdf_export, Format};
-use prev::pdf::viewer::editing::AgentEdit;
-use prev::pdf::window as pdf_window;
 use prev_image::decode::Frame;
 use prev_image::encode::SaveFormat;
 use prev_pdf::annotation::{Annotation, Kind as AnnotationKind, StampContent, new_id};
@@ -22,15 +22,15 @@ use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::markup::later_edits;
-use super::read::{Shown, answered, display, failed, invalid, off_thread};
-use super::{Kind, Nothing, On, Tool, later, number, reply};
-use crate::app::{Message, Prev, TabId};
+use super::markup::{Marking, later_edits};
+use super::read::{Reading, Shown, answered, display, failed, invalid, off_thread};
+use super::{Act, Desk, Later, TabId};
+use super::{Kind, Nothing, On, Running, Showing, Tool, later, number, reply};
 
 /// How wide a signature goes on a page when no width is given, in points.
 const SIGNATURE_WIDTH: f32 = 180.0;
 
-pub(super) fn tools() -> Vec<Tool> {
+pub fn tools<D: Desk>() -> Vec<Tool<D>> {
     vec![
         Tool::new(
             "place_signature",
@@ -167,7 +167,11 @@ fn fitted(area: Option<Rect>, at: Option<(f32, f32, f32)>, width: u32, height: u
     }
 }
 
-fn place_signature(app: &mut Prev, input: PlaceSignature, answer: &Answer) -> Task<Message> {
+fn place_signature<D: Desk>(
+    app: &mut D,
+    input: PlaceSignature,
+    answer: &Answer,
+) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "place_signature") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -193,9 +197,9 @@ fn place_signature(app: &mut Prev, input: PlaceSignature, answer: &Answer) -> Ta
             Err(invalid("Give a box, or x and y with an optional width.")),
         );
     }
-    let store = SignatureStore::new(app.settings.signatures.clone());
+    let store = SignatureStore::new(app.signatures().to_path_buf());
     let wanted = input.signature;
-    later_edits(place.id(), place.route(), answer, async move {
+    later_edits::<D>(place.id(), place.route(), answer, async move {
         let bitmap = off_thread(move || {
             let signatures = store.list();
             let names = || {
@@ -219,7 +223,7 @@ fn place_signature(app: &mut Prev, input: PlaceSignature, answer: &Answer) -> Ta
                     })
                 })?;
             let png = store.read(signature).map_err(failed)?;
-            prev::pdf::signature::decode(&png).ok_or_else(|| failed("the signature is unreadable"))
+            crate::pdf::signature::decode(&png).ok_or_else(|| failed("the signature is unreadable"))
         })
         .await??;
         let rect = fitted(area, at, bitmap.width, bitmap.height);
@@ -242,7 +246,7 @@ fn place_signature(app: &mut Prev, input: PlaceSignature, answer: &Answer) -> Ta
     })
 }
 
-fn apply_redactions(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn apply_redactions<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     let id = match app.tool_window(input.window) {
         Ok(id) => id,
         Err(error) => return reply(answer, Err(error)),
@@ -267,29 +271,29 @@ fn apply_redactions(app: &mut Prev, input: On, answer: &Answer) -> Task<Message>
             }
             Ok(marks)
         },
-        move |result| Message::ToolRedact(id, answer.clone(), result),
+        move |result| D::later(Later::Redact(id, answer.clone(), result)),
     )
 }
 
-impl Prev {
+pub trait Finishing: Desk {
     /// apply_redactions counted the marks: they are applied now.
-    pub(in crate::app) fn redact(
+    fn redact(
         &mut self,
         id: TabId,
         answer: &Answer,
         marks: Result<usize, Error>,
-    ) -> Task<Message> {
+    ) -> Task<Self::Message> {
         let marks = match marks {
             Ok(marks) => marks,
             Err(error) => return reply(answer, Err(error)),
         };
-        if !self.tabs.contains_key(&id) {
+        if self.showing(id).is_none() {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
             );
         }
-        if self.pdf_mut(id).is_some_and(|pdf| pdf.is_reverting()) {
+        if matches!(self.showing(id), Some(Showing::Pdf(pdf)) if pdf.is_reverting()) {
             return reply(
                 answer,
                 Err(failed(
@@ -301,15 +305,15 @@ impl Prev {
             "window": number(id),
             "applied": marks,
         }))));
-        self.update(Message::Pdf(id, pdf_window::Message::ApplyRedactions))
+        self.act(id, Act::Pdf(pdf_window::Message::ApplyRedactions))
     }
 
     /// An image window finished an export that an agent asked for.
-    pub(in crate::app) fn image_exported(&mut self, id: TabId, result: &Result<PathBuf, String>) {
-        let (answers, kept) = std::mem::take(&mut self.agent_exports)
+    fn image_exported(&mut self, id: TabId, result: &Result<PathBuf, String>) {
+        let (answers, kept) = std::mem::take(self.exports())
             .into_iter()
             .partition(|(window, _)| *window == id);
-        self.agent_exports = kept;
+        *self.exports() = kept;
         for (_, answer) in answers {
             answer.send(match result {
                 Ok(path) => Ok(Output::Json(
@@ -320,6 +324,8 @@ impl Prev {
         }
     }
 }
+
+impl<D: Desk> Finishing for D {}
 
 /// What an export's extension asks for.
 fn extension(path: &Path) -> String {
@@ -337,7 +343,7 @@ fn can_write_beside(target: &Path) -> bool {
     made
 }
 
-fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
+fn export<D: Desk>(app: &mut D, input: Export, answer: &Answer) -> Task<D::Message> {
     let target = prev_store::paths::expand_home(Path::new(&input.path));
     if !target.is_absolute() {
         return reply(answer, Err(invalid("Give the file's absolute path.")));
@@ -436,7 +442,7 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                             .map_err(|error| error.to_string())
                     }),
                 );
-                return later(
+                return later::<D>(
                     &answer,
                     Task::perform(
                         async move {
@@ -451,7 +457,7 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
             }
             let pages = pages.unwrap_or_else(|| (0..count).collect());
             let dpi = input.dpi.unwrap_or(150.0).clamp(72.0, 600.0);
-            later(
+            later::<D>(
                 &answer,
                 Task::perform(
                     async move {
@@ -480,7 +486,7 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                 .filter(|scale| (*scale - 1.0).abs() > f32::EPSILON);
             let raster = images
                 .shown_image()
-                .filter(|image| !matches!(image.pixels, prev::image::window::Pixels::Svg(_)));
+                .filter(|image| !matches!(image.pixels, crate::image::window::Pixels::Svg(_)));
             let markup = images.agent_markup().and_then(|(_, viewer, scale)| {
                 viewer.map(|viewer| (viewer.handle.clone(), viewer.info.page_sizes[0], scale))
             });
@@ -518,7 +524,7 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                 let width = ((image.width as f32 * scale).round() as u32).max(1);
                 let height = ((image.height as f32 * scale).round() as u32).max(1);
                 let pixels = image.pixels;
-                return later(
+                return later::<D>(
                     answer,
                     Task::perform(
                         async move {
@@ -571,11 +577,13 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
                 );
             }
             let scale = input.scale.map(|scale| scale.clamp(0.1, 16.0));
-            app.agent_exports.push((id, answer.clone()));
-            app.update(Message::Image(
+            app.exports().push((id, answer.clone()));
+            app.act(
                 id,
-                prev::image::window::Message::Exporting(target, format, choice, scale),
-            ))
+                Act::Image(crate::image::window::Message::Exporting(
+                    target, format, choice, scale,
+                )),
+            )
         }
         shown => reply(
             answer,
@@ -588,7 +596,7 @@ fn export(app: &mut Prev, input: Export, answer: &Answer) -> Task<Message> {
     }
 }
 
-fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
+fn print<D: Desk>(app: &mut D, input: Print, answer: &Answer) -> Task<D::Message> {
     let copies = input.copies.unwrap_or(1);
     if !(1..=99).contains(&copies) {
         return reply(answer, Err(invalid("Give 1 to 99 copies.")));
@@ -597,16 +605,16 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
         Ok(shown) => shown,
         Err(error) => return reply(answer, Err(error)),
     };
-    let job = prev::print::Job {
+    let job = crate::print::Job {
         pages: input.pages,
         copies,
         printer: input.printer,
     };
-    let printed: iced::futures::future::BoxFuture<'static, Result<prev::portal::Sent, String>> =
+    let printed: iced::futures::future::BoxFuture<'static, Result<crate::portal::Sent, String>> =
         match shown {
             Shown::Pdf(viewer) => {
                 let sheets =
-                    match prev::print::sheets(viewer.page_count(), job.pages.as_deref(), copies) {
+                    match crate::print::sheets(viewer.page_count(), job.pages.as_deref(), copies) {
                         Ok(sheets) => sheets,
                         Err(error) => return reply(answer, Err(invalid(error))),
                     };
@@ -642,7 +650,7 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .take()
                         .ok_or("the document did not export")?;
-                    prev::print::send_pdf(bytes, title, job.printer).await
+                    crate::print::send_pdf(bytes, title, job.printer).await
                 })
             }
             Shown::Image(images) => {
@@ -650,7 +658,7 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
                     return reply(answer, Err(invalid("The image is not open yet.")));
                 };
                 Box::pin(async move {
-                    let printout = prev::print::Printout::new();
+                    let printout = crate::print::Printout::new();
                     printout.add(page.await?);
                     printout.send(title, job).await
                 })
@@ -669,7 +677,7 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
                 );
             }
         };
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -686,12 +694,12 @@ fn print(app: &mut Prev, input: Print, answer: &Answer) -> Task<Message> {
     )
 }
 
-fn list_printers(_: &mut Prev, _: Nothing, answer: &Answer) -> Task<Message> {
-    later(
+fn list_printers<D: Desk>(_: &mut D, _: Nothing, answer: &Answer) -> Task<D::Message> {
+    later::<D>(
         answer,
         Task::perform(
             async {
-                let printers = prev::portal::printers().await.map_err(failed)?;
+                let printers = crate::portal::printers().await.map_err(failed)?;
                 Ok(Output::Json(json!({
                     "printers": printers.names,
                     "default": printers.default,

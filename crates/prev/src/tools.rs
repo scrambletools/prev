@@ -4,10 +4,11 @@
 //! a window. A tool answers through its [`Answer`], at once or once the
 //! document thread or a render replies.
 
-use std::sync::LazyLock;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use iced::{Task, window};
-use prev::filetype::FileKind;
+use prev_pdf::geometry::Rect;
 use prev_store::settings;
 use schemars::JsonSchema;
 use scramble_control::chat::ToolSpec;
@@ -15,14 +16,31 @@ use scramble_control::{Answer, Call, Caller, Error, Hints, Output, Request, code
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use prev::image::window as image_window;
+use crate::image::window::{self as image_window, ImageWindow};
+use crate::markdown::{self, MarkdownWindow};
+use crate::pdf::viewer::editing::AgentEdit;
+use crate::pdf::window::{self as pdf_window, PdfWindow};
 
-use super::{Content, Message, Prev, TabId};
+/// Names a tab for as long as prev runs, in whatever window it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TabId(u64);
+
+impl TabId {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+
+    /// The number agents know it by.
+    pub fn number(self) -> u64 {
+        self.0
+    }
+}
 
 /// What a tool does, which decides whether prev asks first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code, reason = "the tools of most kinds come in later steps")]
-pub(crate) enum Kind {
+pub enum Kind {
     Read,
     View,
     Markup,
@@ -34,7 +52,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(super) const ALL: [Kind; 8] = [
+    pub const ALL: [Kind; 8] = [
         Kind::Read,
         Kind::View,
         Kind::Markup,
@@ -47,7 +65,7 @@ impl Kind {
 
     /// Its switch in Settings: whether prev asks before a tool of this
     /// kind runs.
-    pub(super) fn asks(self, ask: &settings::AskBefore) -> bool {
+    pub fn asks(self, ask: &settings::AskBefore) -> bool {
         match self {
             Kind::Read => ask.reading,
             Kind::View => ask.viewing,
@@ -60,7 +78,7 @@ impl Kind {
         }
     }
 
-    pub(super) fn set_asks(self, ask: &mut settings::AskBefore, asks: bool) {
+    pub fn set_asks(self, ask: &mut settings::AskBefore, asks: bool) {
         *match self {
             Kind::Read => &mut ask.reading,
             Kind::View => &mut ask.viewing,
@@ -84,18 +102,18 @@ impl Kind {
     }
 
     /// Whether Undo cannot take a tool of this kind back.
-    pub(super) fn is_final(self) -> bool {
+    pub fn is_final(self) -> bool {
         matches!(self, Kind::Sign | Kind::Redact | Kind::Export | Kind::Print)
     }
 }
 
 /// A tool, which acts on prev and may go on with a task.
-pub(super) type Tool = scramble_control::Tool<Prev, Kind, Task<Message>>;
+pub type Tool<D> = scramble_control::Tool<D, Kind, Task<<D as Desk>::Message>>;
 
 /// Answers with what `task` gives, once it finishes.
-fn later(answer: &Answer, task: Task<Result<Output, Error>>) -> Task<Message> {
+fn later<D: Desk>(answer: &Answer, task: Task<Result<Output, Error>>) -> Task<D::Message> {
     let answer = answer.clone();
-    task.map(move |result| Message::ToolAnswer(answer.clone(), result))
+    task.map(move |result| D::later(Later::Answer(answer.clone(), result)))
 }
 
 /// Tools that draw on an image's markup, which they open first.
@@ -117,16 +135,16 @@ const MARKUP_TRIES: u32 = 50;
 /// Runs `tool` on `arguments`; it answers through `answer`. A tool that
 /// draws on an image opens the image's markup first, and runs once it is
 /// open, after up to [`MARKUP_TRIES`] looks, of which it had `tries`.
-pub(super) fn start(
-    tool: &Tool,
-    app: &mut Prev,
+pub fn start<D: Desk>(
+    tool: &Tool<D>,
+    app: &mut D,
     arguments: Value,
     answer: &Answer,
     tries: u32,
-) -> Task<Message> {
+) -> Task<D::Message> {
     if ON_IMAGE_MARKUP.contains(&tool.name)
         && let Ok(id) = app.tool_window(arguments["window"].as_u64())
-        && let Some(images) = app.images_mut(id)
+        && let Some(Showing::Image(images)) = app.showing(id)
         && images
             .agent_markup()
             .is_none_or(|(_, viewer, _)| viewer.is_none())
@@ -140,14 +158,21 @@ pub(super) fn start(
             return Task::none();
         }
         let opening = if images.agent_markup().is_none() && !images.markup_shown() {
-            app.update(Message::Image(id, image_window::Message::ToggleMarkup))
+            app.act(id, Act::Image(image_window::Message::ToggleMarkup))
         } else {
             Task::none()
         };
         let (name, answer) = (tool.name, answer.clone());
         let wait = Task::perform(
-            prev::image::editor::spawn(|| std::thread::sleep(MARKUP_WAIT)),
-            move |_| Message::ToolDeferred(answer.clone(), name, arguments.clone(), tries + 1),
+            crate::image::editor::spawn(|| std::thread::sleep(MARKUP_WAIT)),
+            move |_| {
+                D::later(Later::Deferred(
+                    answer.clone(),
+                    name,
+                    arguments.clone(),
+                    tries + 1,
+                ))
+            },
         );
         return Task::batch([opening, wait]);
     }
@@ -165,12 +190,17 @@ pub(super) fn start(
 mod edit;
 mod finish;
 mod markup;
-pub(crate) use markup::Route;
 mod read;
 mod view;
 
+use edit::Replacing;
+pub use finish::Finishing;
+use markup::Marking;
+pub use markup::Route;
+use view::Pointing;
+
 /// Every tool, in the order agents see them.
-static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
+pub fn all<D: Desk>() -> Vec<Tool<D>> {
     let mut tools = vec![
         Tool::new(
             "list_windows",
@@ -181,8 +211,10 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
              and whether it is the one in front. Windows can share a frame as tabs: \
              tabs_with then lists the numbers in it, and shown says whether this one is the \
              tab in front. Other tools take the number as `window`.",
-            |app, _: Nothing, answer| {
-                answer.send(Ok(Output::Json(json!({ "windows": app.window_list() }))));
+            |app: &mut D, _: Nothing, answer| {
+                let windows: Vec<Value> =
+                    app.windows().into_iter().map(|id| app.listed(id)).collect();
+                answer.send(Ok(Output::Json(json!({ "windows": windows }))));
                 Task::none()
             },
         ),
@@ -192,7 +224,7 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
             Kind::View,
             "Brings a prev window to the front and gives it the keyboard focus. Some \
              desktops, such as Wayland ones, only flag the window for the user instead.",
-            |app, on: On, answer| match app.tool_window(on.window) {
+            |app: &mut D, on: On, answer| match app.tool_window(on.window) {
                 Ok(id) => {
                     answer.send(Ok(Output::Text(format!(
                         "Asked to bring window {} to the front. Some desktops flag the \
@@ -214,7 +246,7 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
     tools.extend(edit::tools());
     tools.extend(finish::tools());
     tools
-});
+}
 
 /// The input of a tool that takes none.
 #[derive(Deserialize, JsonSchema)]
@@ -230,35 +262,35 @@ struct On {
 }
 
 /// Answers `answer` with `result` at once.
-fn reply(answer: &Answer, result: Result<Output, Error>) -> Task<Message> {
+fn reply<M>(answer: &Answer, result: Result<Output, Error>) -> Task<M> {
     answer.send(result);
     Task::none()
 }
 
 /// The tools as MCP lists them; those whose kind `ask` makes prev ask
 /// about say so, so agents know a call may wait for the user.
-pub(super) fn list(ask: &settings::AskBefore) -> Vec<Value> {
-    TOOLS.iter().map(|tool| listed(tool, ask)).collect()
+pub fn list<D: Desk>(ask: &settings::AskBefore) -> Vec<Value> {
+    D::tools().iter().map(|tool| listed(tool, ask)).collect()
 }
 
-fn listed(tool: &Tool, ask: &settings::AskBefore) -> Value {
+fn listed<D: Desk>(tool: &Tool<D>, ask: &settings::AskBefore) -> Value {
     tool.listed(tool.kind.hints(), tool.kind.asks(ask).then_some("prev"))
 }
 
 /// The tools the assistant gets in window `id`: those that work on what
 /// it shows, so a model reads fewer tool definitions on every turn, and
 /// the window tools only when there are windows to choose between.
-pub(super) fn assistant_specs(app: &Prev, id: TabId) -> Vec<ToolSpec> {
+pub fn assistant_specs<D: Desk>(app: &D, id: TabId) -> Vec<ToolSpec> {
     let shows = read::shows(app, id);
-    let several = app.tabs.len() > 1;
+    let several = app.windows().len() > 1;
     // Only printing asks the assistant first, so only its tool says so.
     let ask = settings::AskBefore {
-        printing: app.settings.ask_before.printing,
+        printing: app.ask_before().printing,
         ..settings::AskBefore::never()
     };
-    TOOLS
+    D::tools()
         .iter()
-        .filter(|tool| fits(tool.name, shows, several))
+        .filter(|tool| app.offers(tool.name) && fits(tool.name, shows, several))
         .map(|tool| {
             let mut tool = ToolSpec::of(&listed(tool, &ask));
             // With one window, the chat fills in its number itself.
@@ -330,53 +362,166 @@ fn fits(name: &str, shows: read::Shows, several: bool) -> bool {
 
 /// What window `id` is, for the assistant's instructions: facts that stay
 /// put while a chat goes on, so it need not ask for them first.
-pub(super) fn summary(app: &Prev, id: TabId) -> Option<String> {
+pub fn summary<D: Desk>(app: &D, id: TabId) -> Option<String> {
     read::summary(app, id)
 }
 
 /// What the user sees in window `id` as they write, sent with each of
 /// their messages, as it changes while they read.
-pub(super) fn view_note(app: &Prev, id: TabId) -> Option<String> {
+pub fn view_note<D: Desk>(app: &D, id: TabId) -> Option<String> {
     read::view_note(app, id)
 }
 
 /// The tool named `name`.
-pub(super) fn find(name: &str) -> Option<&'static Tool> {
-    TOOLS.iter().find(|tool| tool.name == name)
+pub fn find<D: Desk>(name: &str) -> Option<&'static Tool<D>> {
+    D::tools().iter().find(|tool| tool.name == name)
 }
 
-fn schema(tool: &Tool) -> Value {
+fn schema<D: Desk>(tool: &Tool<D>) -> Value {
     tool.listed(Hints::default(), None)["inputSchema"].take()
 }
 
-fn takes_window(tool: &Tool) -> bool {
+fn takes_window<D: Desk>(tool: &Tool<D>) -> bool {
     !schema(tool)["properties"]["window"].is_null()
-}
-
-/// Brings window `id` to the front. Wayland lets a window ask only for
-/// attention, which some compositors answer by focusing it.
-pub(super) fn bring_forward(id: window::Id) -> Task<Message> {
-    let focus = window::gain_focus(id);
-    if cfg!(target_os = "linux") {
-        Task::batch([
-            focus,
-            window::request_user_attention(id, Some(window::UserAttention::Informational)),
-        ])
-    } else {
-        focus
-    }
 }
 
 /// The number agents know tab `id` by. To them each tab is a window, as a
 /// document's window was before it could share one.
-pub(super) fn number(id: TabId) -> u64 {
+pub fn number(id: TabId) -> u64 {
     id.number()
 }
 
-impl Prev {
+/// What a window shows.
+pub enum Showing<'a> {
+    Start,
+    Pdf(&'a PdfWindow),
+    Image(&'a ImageWindow),
+    Markdown(&'a MarkdownWindow),
+    /// A file that could not be opened.
+    Unopened(&'a Path),
+}
+
+/// What a tool has a window do.
+#[derive(Debug, Clone)]
+pub enum Act {
+    Pdf(pdf_window::Message),
+    Image(image_window::Message),
+    Markdown(markdown::Message),
+}
+
+/// How a tool goes on once what it waited for is there.
+#[derive(Debug, Clone)]
+pub enum Later {
+    Answer(Answer, Result<Output, Error>),
+    Point(TabId, Answer, usize, f32, Result<Rect, Error>),
+    /// A tool waiting for an image's markup to open looks again.
+    Deferred(Answer, &'static str, Value, u32),
+    /// apply_redactions counted the marks to apply, or found none.
+    Redact(TabId, Answer, Result<usize, Error>),
+    Replaced(TabId, Answer, Result<(u32, u32), Error>),
+    /// A markup tool found the edits to make in a window.
+    Markup(TabId, Route, Answer, Vec<AgentEdit>, Output),
+}
+
+/// The app whose windows the tools act on. What is given here fits an app
+/// of one window.
+pub trait Desk: Sized + 'static {
+    type Message: Send + 'static;
+
+    /// Every tool, as [`all`] makes them.
+    fn tools() -> &'static [Tool<Self>];
+
+    fn later(later: Later) -> Self::Message;
+
+    /// Whether the assistant gets the tool named `name`.
+    fn offers(&self, _name: &str) -> bool {
+        true
+    }
+
+    fn windows(&self) -> Vec<TabId>;
+
+    /// The window the user is at.
+    fn in_front(&self) -> Option<TabId>;
+
+    fn has_focus(&self, id: TabId) -> bool {
+        self.in_front() == Some(id)
+    }
+
+    /// What window `id` shows, unless it closed.
+    fn showing(&self, id: TabId) -> Option<Showing<'_>>;
+
+    fn shown_path(&self, id: TabId) -> Option<PathBuf>;
+
+    /// Window `id` as list_windows lists it.
+    fn listed(&self, id: TabId) -> Value;
+
+    fn act(&mut self, id: TabId, act: Act) -> Task<Self::Message>;
+
+    fn show(&mut self, _id: TabId) -> Task<Self::Message> {
+        Task::none()
+    }
+
+    fn bring_forward(&mut self, _id: TabId) -> Task<Self::Message> {
+        Task::none()
+    }
+
+    fn close(&mut self, _id: TabId) -> Task<Self::Message> {
+        Task::none()
+    }
+
+    /// The system's window that window `id` is in.
+    fn frame(&self, _id: TabId) -> Option<window::Id> {
+        None
+    }
+
+    fn set_fullscreen(&mut self, _id: TabId, _fullscreen: bool) -> Task<Self::Message> {
+        Task::none()
+    }
+
+    /// Opens `path`, and tells in which window.
+    fn open(&mut self, _path: PathBuf) -> (Task<Self::Message>, Option<TabId>) {
+        (Task::none(), None)
+    }
+
+    fn ask_before(&self) -> &settings::AskBefore;
+
+    fn signatures(&self) -> &Path;
+
+    /// The exports of images that tools wait for.
+    fn exports(&mut self) -> &mut Vec<(TabId, Answer)>;
+
+    /// Runs `tool` on window `id` once the user allows it.
+    fn ask_to_run(
+        &mut self,
+        id: TabId,
+        tool: &'static Tool<Self>,
+        request: Request,
+    ) -> Task<Self::Message>;
+}
+
+pub trait Running: Desk {
+    /// Goes on with a tool that waited.
+    fn go_on(&mut self, later: Later) -> Task<Self::Message> {
+        match later {
+            Later::Answer(answer, result) => reply(&answer, result),
+            Later::Point(id, answer, page, seconds, rect) => {
+                self.point(id, &answer, page, seconds, rect)
+            }
+            Later::Deferred(answer, name, arguments, tries) => match find(name) {
+                Some(tool) => start(tool, self, arguments, &answer, tries),
+                None => Task::none(),
+            },
+            Later::Redact(id, answer, marks) => self.redact(id, &answer, marks),
+            Later::Replaced(id, answer, result) => self.image_replaced(id, &answer, result),
+            Later::Markup(id, route, answer, edits, output) => {
+                self.agent_markup(id, route, &answer, edits, output)
+            }
+        }
+    }
+
     /// Runs the tool `request` names, which answers it, once the user
     /// allows it when its kind asks first.
-    pub(super) fn run_tool(&mut self, request: Request) -> Task<Message> {
+    fn run_tool(&mut self, request: Request) -> Task<Self::Message> {
         self.run_tool_asking(request, true)
     }
 
@@ -384,14 +529,9 @@ impl Prev {
     /// another window. It acts on what the user asks it in the chat: the
     /// switches for outside agents do not apply, but printing's, as paper
     /// is spent.
-    pub(super) fn run_tool_for_user(
-        &mut self,
-        id: TabId,
-        call: Call,
-        model: String,
-    ) -> Task<Message> {
+    fn run_tool_for_user(&mut self, id: TabId, call: Call, model: String) -> Task<Self::Message> {
         let mut request = Request::new(call, Caller::own(model));
-        if let Some(tool) = find(&request.tool)
+        if let Some(tool) = find::<Self>(&request.tool)
             && takes_window(tool)
             && request.arguments["window"].is_null()
         {
@@ -400,13 +540,12 @@ impl Prev {
         self.run_tool_asking(request, false)
     }
 
-    fn run_tool_asking(&mut self, request: Request, outside: bool) -> Task<Message> {
+    fn run_tool_asking(&mut self, request: Request, outside: bool) -> Task<Self::Message> {
         let Some(tool) = find(&request.tool) else {
             request.unknown();
             return Task::none();
         };
-        let asks =
-            (outside || tool.kind == Kind::Print) && tool.kind.asks(&self.settings.ask_before);
+        let asks = (outside || tool.kind == Kind::Print) && tool.kind.asks(self.ask_before());
         // A window that cannot be found is the tool's to report.
         match self.tool_window(request.arguments["window"].as_u64()) {
             Ok(id) if asks => self.ask_to_run(id, tool, request),
@@ -416,10 +555,10 @@ impl Prev {
 
     /// The window a tool acts on: the one numbered `window`, else the one
     /// in front.
-    pub(super) fn tool_window(&self, window: Option<u64>) -> Result<TabId, Error> {
+    fn tool_window(&self, window: Option<u64>) -> Result<TabId, Error> {
         let found = match window {
-            Some(wanted) => self.tabs.keys().copied().find(|id| number(*id) == wanted),
-            None => self.focused_tab(),
+            Some(wanted) => self.windows().into_iter().find(|id| number(*id) == wanted),
+            None => self.in_front(),
         };
         found.ok_or_else(|| {
             Error::new(
@@ -431,64 +570,71 @@ impl Prev {
             )
         })
     }
-
-    fn window_list(&self) -> Vec<Value> {
-        self.tabs
-            .iter()
-            .map(|(id, tab)| {
-                let (kind, file) = match &tab.content {
-                    Content::Start => ("start", None),
-                    Content::Document(super::Document {
-                        images: Some(images),
-                        ..
-                    }) => {
-                        let svg = matches!(
-                            images.shown_image().map(|image| image.pixels),
-                            Some(prev::image::window::Pixels::Svg(_))
-                        );
-                        let kind = if svg { "svg" } else { "image" };
-                        (kind, Some(images.current_path().display().to_string()))
-                    }
-                    Content::Document(document) => {
-                        let kind = match &document.kind {
-                            Ok(Some(FileKind::Pdf)) => "pdf",
-                            Ok(Some(FileKind::Image(_))) => "image",
-                            Ok(Some(FileKind::Svg)) => "svg",
-                            Ok(Some(FileKind::Markdown)) => "markdown",
-                            Ok(Some(FileKind::Text)) => "text",
-                            Ok(None) | Err(_) => "unreadable",
-                        };
-                        let path = document
-                            .images
-                            .as_ref()
-                            .map_or(document.path.as_path(), |images| images.current_path());
-                        (kind, Some(path.display().to_string()))
-                    }
-                };
-                let mut listed = json!({
-                    "window": number(*id),
-                    "title": self.base_title(*id),
-                    "kind": kind,
-                    "file": file,
-                    "focused": self.has_focus(*id),
-                });
-                if let Some(window) = self.windows.get(&tab.window) {
-                    listed["size"] = json!([window.size.width.round(), window.size.height.round()]);
-                    if window.has_strip() {
-                        let others: Vec<u64> = window.tabs.iter().copied().map(number).collect();
-                        listed["tabs_with"] = json!(others);
-                        listed["shown"] = json!(window.shown().contains(id));
-                    }
-                }
-                listed
-            })
-            .collect()
-    }
 }
+
+impl<D: Desk> Running for D {}
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use super::*;
+
+    static TOOLS: LazyLock<Vec<Tool<Nowhere>>> = LazyLock::new(all);
+
+    struct Nowhere;
+
+    impl Desk for Nowhere {
+        type Message = Later;
+
+        fn tools() -> &'static [Tool<Self>] {
+            &TOOLS
+        }
+
+        fn later(later: Later) -> Later {
+            later
+        }
+
+        fn windows(&self) -> Vec<TabId> {
+            Vec::new()
+        }
+
+        fn in_front(&self) -> Option<TabId> {
+            None
+        }
+
+        fn showing(&self, _: TabId) -> Option<Showing<'_>> {
+            None
+        }
+
+        fn shown_path(&self, _: TabId) -> Option<PathBuf> {
+            None
+        }
+
+        fn listed(&self, _: TabId) -> Value {
+            Value::Null
+        }
+
+        fn act(&mut self, _: TabId, _: Act) -> Task<Later> {
+            unreachable!()
+        }
+
+        fn ask_before(&self) -> &settings::AskBefore {
+            unreachable!()
+        }
+
+        fn signatures(&self) -> &Path {
+            unreachable!()
+        }
+
+        fn exports(&mut self) -> &mut Vec<(TabId, Answer)> {
+            unreachable!()
+        }
+
+        fn ask_to_run(&mut self, _: TabId, _: &'static Tool<Self>, _: Request) -> Task<Later> {
+            unreachable!()
+        }
+    }
 
     #[test]
     fn schemas_leave_out_what_only_a_validator_needs() {
@@ -503,7 +649,7 @@ mod tests {
             }
         }
         // An optional enum keeps its choices where it is used.
-        let highlight = schema(find("highlight").expect("highlight"));
+        let highlight = schema(find::<Nowhere>("highlight").expect("highlight"));
         assert_eq!(highlight["properties"]["style"]["enum"][0], "highlight");
         assert_eq!(highlight["properties"]["page"]["type"], "integer");
     }
@@ -556,7 +702,7 @@ mod tests {
 
     #[test]
     fn window_input_is_described() {
-        let schema = schema(find("focus_window").unwrap());
+        let schema = schema(find::<Nowhere>("focus_window").unwrap());
         let window = &schema["properties"]["window"];
         assert!(
             window["description"]
@@ -568,7 +714,7 @@ mod tests {
 
     #[test]
     fn list_has_what_mcp_needs() {
-        let list = list(&settings::AskBefore::default());
+        let list = list::<Nowhere>(&settings::AskBefore::default());
         for tool in &list {
             for field in ["name", "title", "description", "inputSchema", "annotations"] {
                 assert!(tool.get(field).is_some(), "{field} in {tool}");

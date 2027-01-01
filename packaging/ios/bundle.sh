@@ -100,6 +100,7 @@ cat >"$app/Info.plist" <<EOF
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
     <key>UIFileSharingEnabled</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>The assistant asks a model server on your network when you choose one.</string>
     <key>NSPhotoLibraryAddUsageDescription</key><string>To save a picture you share to your photo library.</string>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UISupportedInterfaceOrientations</key>

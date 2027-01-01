@@ -3,15 +3,14 @@
 //! are in page points, from the page's top-left corner, with y growing
 //! down.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::image::editor::spawn;
+use crate::image::window::{ImageWindow, Pixels};
+use crate::markdown::MarkdownWindow;
+use crate::pdf::viewer::PdfViewer;
 use iced::Task;
 use iced::futures::channel::oneshot;
-use prev::image::editor::spawn;
-use prev::image::window::{ImageWindow, Pixels};
-use prev::markdown::MarkdownWindow;
-use prev::pdf::viewer::PdfViewer;
 use prev_pdf::annotation::{self, Annotation, FieldKind, TextMarkup};
 use prev_pdf::engine::{LinkTarget, OutlineItem, PageDisplay, page_pixels};
 use prev_pdf::geometry::{Quad, Rect};
@@ -22,15 +21,15 @@ use scramble_control::{Answer, Error, Output, code};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Kind, Nothing, On, Tool, later, number, reply};
-use crate::app::{Content, Message, Prev, TabId};
+use super::{Desk, TabId};
+use super::{Kind, Nothing, On, Running, Showing, Tool, later, number, reply};
 
 /// The widest picture of a page or an image a tool makes.
 const MAX_SIDE: u32 = 4096;
 /// The largest image `get_image` gives, in pixels.
 const MAX_PIXELS: u64 = 40_000_000;
 
-pub(super) fn tools() -> Vec<Tool> {
+pub fn tools<D: Desk>() -> Vec<Tool<D>> {
     vec![
         Tool::new(
             "open_file",
@@ -184,7 +183,7 @@ struct RenderImage {
 }
 
 /// What a window shows, for the read tools.
-pub(super) enum Shown<'a> {
+pub enum Shown<'a> {
     Start,
     Pdf(&'a PdfViewer),
     Image(&'a ImageWindow),
@@ -193,14 +192,14 @@ pub(super) enum Shown<'a> {
 
 /// The kinds of window the tools tell apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Shows {
+pub enum Shows {
     Start,
     Pdf,
     Image,
     Markdown,
 }
 
-pub(super) fn shows(app: &Prev, id: TabId) -> Shows {
+pub fn shows<D: Desk>(app: &D, id: TabId) -> Shows {
     match app.shown(Some(number(id))) {
         Ok((_, Shown::Pdf(_))) => Shows::Pdf,
         Ok((_, Shown::Image(_))) => Shows::Image,
@@ -216,7 +215,7 @@ const SUMMARY_TEXT: usize = 500;
 /// Facts about window `id` that stay put while a chat goes on: a PDF's
 /// pages and the top of its outline, an image's size, a Markdown file's
 /// length.
-pub(super) fn summary(app: &Prev, id: TabId) -> Option<String> {
+pub fn summary<D: Desk>(app: &D, id: TabId) -> Option<String> {
     let (_, shown) = app.shown(Some(number(id))).ok()?;
     match shown {
         Shown::Start => None,
@@ -270,7 +269,7 @@ pub(super) fn summary(app: &Prev, id: TabId) -> Option<String> {
 
 /// What the user sees in window `id` now: a PDF's page in view and any
 /// text they selected, an image's place among the window's images.
-pub(super) fn view_note(app: &Prev, id: TabId) -> Option<String> {
+pub fn view_note<D: Desk>(app: &D, id: TabId) -> Option<String> {
     let (_, shown) = app.shown(Some(number(id))).ok()?;
     match shown {
         Shown::Pdf(viewer) => {
@@ -308,11 +307,11 @@ fn shortened(text: &str, most: usize) -> String {
     format!("{}…", cut.trim_end())
 }
 
-pub(super) fn invalid(message: impl Into<String>) -> Error {
+pub fn invalid(message: impl Into<String>) -> Error {
     Error::new(code::INVALID_PARAMS, message)
 }
 
-pub(super) fn failed(message: impl std::fmt::Display) -> Error {
+pub fn failed(message: impl std::fmt::Display) -> Error {
     Error::new(code::INTERNAL_ERROR, message.to_string())
 }
 
@@ -324,58 +323,44 @@ fn not_for(window: TabId, shows: &str, tool: &str) -> Error {
     ))
 }
 
-impl Prev {
+pub trait Reading: Desk {
     /// What window `window` shows, or the window in front.
-    pub(super) fn shown(&self, window: Option<u64>) -> Result<(TabId, Shown<'_>), Error> {
+    fn shown(&self, window: Option<u64>) -> Result<(TabId, Shown<'_>), Error> {
         let id = self.tool_window(window)?;
-        let shown = match &self.tabs[&id].content {
-            Content::Start => Shown::Start,
-            Content::Document(document) => {
-                if let Some(pdf) = &document.pdf {
-                    Shown::Pdf(pdf.viewer().ok_or_else(|| {
-                        invalid(format!(
-                            "Window {}'s PDF is not open yet, or waits for its password.",
-                            number(id)
-                        ))
-                    })?)
-                } else if let Some(images) = &document.images {
-                    Shown::Image(images)
-                } else if let Some(markdown) = &document.markdown {
-                    Shown::Markdown(markdown)
-                } else {
-                    return Err(invalid(format!(
-                        "Window {} could not open {}.",
-                        number(id),
-                        document.path.display()
-                    )));
-                }
+        let shown = match self.showing(id) {
+            None | Some(Showing::Start) => Shown::Start,
+            Some(Showing::Pdf(pdf)) => Shown::Pdf(pdf.viewer().ok_or_else(|| {
+                invalid(format!(
+                    "Window {}'s PDF is not open yet, or waits for its password.",
+                    number(id)
+                ))
+            })?),
+            Some(Showing::Image(images)) => Shown::Image(images),
+            Some(Showing::Markdown(markdown)) => Shown::Markdown(markdown),
+            Some(Showing::Unopened(path)) => {
+                return Err(invalid(format!(
+                    "Window {} could not open {}.",
+                    number(id),
+                    path.display()
+                )));
             }
         };
         Ok((id, shown))
     }
 
     /// The PDF window `window` shows, for a tool that reads PDFs only.
-    pub(super) fn shown_pdf(&self, window: Option<u64>, tool: &str) -> Result<&PdfViewer, Error> {
+    fn shown_pdf(&self, window: Option<u64>, tool: &str) -> Result<&PdfViewer, Error> {
         match self.shown(window)? {
             (_, Shown::Pdf(viewer)) => Ok(viewer),
             (id, shown) => Err(not_for(id, shown.what(), tool)),
         }
     }
-
-    /// The path of the file window `id` shows.
-    pub(super) fn shown_path(&self, id: TabId) -> Option<PathBuf> {
-        match &self.tabs.get(&id)?.content {
-            Content::Document(document) => Some(document.images.as_ref().map_or_else(
-                || document.path.clone(),
-                |images| images.current_path().into(),
-            )),
-            Content::Start => None,
-        }
-    }
 }
 
+impl<D: Desk> Reading for D {}
+
 impl Shown<'_> {
-    pub(super) fn what(&self) -> &'static str {
+    pub fn what(&self) -> &'static str {
         match self {
             Shown::Start => "no file",
             Shown::Pdf(_) => "a PDF",
@@ -426,7 +411,7 @@ fn hex(color: annotation::Rgb) -> String {
 }
 
 /// Waits for what the document thread sends back.
-pub(super) async fn answered<T>(
+pub async fn answered<T>(
     receiver: oneshot::Receiver<prev_pdf::engine::Result<T>>,
 ) -> Result<T, Error> {
     receiver
@@ -436,23 +421,20 @@ pub(super) async fn answered<T>(
 }
 
 /// Page `page`'s display list, for its text, searches and pictures.
-pub(super) async fn display(
-    handle: &DocumentHandle,
-    page: usize,
-) -> Result<Arc<dyn PageDisplay>, Error> {
+pub async fn display(handle: &DocumentHandle, page: usize) -> Result<Arc<dyn PageDisplay>, Error> {
     answered(handle.display(page)).await
 }
 
 /// Runs `work` off the interface thread.
-pub(super) async fn off_thread<T: Send + 'static>(
+pub async fn off_thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, Error> {
     spawn(work).await.map_err(|_| failed("the work stopped"))
 }
 
-fn open_file(app: &mut Prev, input: OpenFile, answer: &Answer) -> Task<Message> {
+fn open_file<D: Desk>(app: &mut D, input: OpenFile, answer: &Answer) -> Task<D::Message> {
     let path = prev_store::paths::expand_home(std::path::Path::new(&input.path));
-    prev::recents::regain(&path);
+    crate::recents::regain(&path);
     if prev_store::sandbox::active() && std::fs::File::open(&path).is_err() {
         return reply(
             answer,
@@ -471,8 +453,8 @@ fn open_file(app: &mut Prev, input: OpenFile, answer: &Answer) -> Task<Message> 
         );
     }
     let path = prev_store::paths::canonical(&path);
-    let task = app.open_paths(vec![path.clone()]);
-    let result = match app.tab_showing(&path) {
+    let (task, opened) = app.open(path.clone());
+    let result = match opened {
         Some(id) => Ok(Output::Json(json!({
             "window": number(id),
             "file": path.display().to_string(),
@@ -483,7 +465,7 @@ fn open_file(app: &mut Prev, input: OpenFile, answer: &Answer) -> Task<Message> 
     task
 }
 
-fn document_info(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn document_info<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     let (id, shown) = match app.shown(input.window) {
         Ok(shown) => shown,
         Err(error) => return reply(answer, Err(error)),
@@ -536,7 +518,7 @@ fn document_info(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
             let info = viewer.info.clone();
             let handle = viewer.handle.clone();
             let window = number(id);
-            later(
+            later::<D>(
                 answer,
                 Task::perform(
                     async move {
@@ -611,7 +593,7 @@ fn outline_json(items: &[OutlineItem]) -> Value {
         .collect()
 }
 
-fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
+fn page_text<D: Desk>(app: &mut D, input: OnPage, answer: &Answer) -> Task<D::Message> {
     let (id, shown) = match app.shown(input.window) {
         Ok(shown) => shown,
         Err(error) => return reply(answer, Err(error)),
@@ -621,11 +603,11 @@ fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
             let Some(path) = app.shown_path(id) else {
                 return reply(answer, Err(failed("the window has no file")));
             };
-            later(
+            later::<D>(
                 answer,
                 Task::perform(
                     async move {
-                        let text = off_thread(move || prev::encoding::read(&path))
+                        let text = off_thread(move || crate::encoding::read(&path))
                             .await?
                             .map_err(failed)?;
                         Ok(Output::Text(text))
@@ -641,7 +623,7 @@ fn page_text(app: &mut Prev, input: OnPage, answer: &Answer) -> Task<Message> {
             };
             let handle = viewer.handle.clone();
             let size = viewer.info.page_sizes[page];
-            later(
+            later::<D>(
                 answer,
                 Task::perform(
                     async move {
@@ -680,7 +662,7 @@ fn line_of(lines: &[prev_pdf::text::TextLine], quad: &Quad) -> Option<String> {
         .map(|line| line.chars.iter().map(|glyph| glyph.character).collect())
 }
 
-fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
+fn search<D: Desk>(app: &mut D, input: Search, answer: &Answer) -> Task<D::Message> {
     let query = input.query.trim().to_owned();
     if query.is_empty() {
         return reply(answer, Err(invalid("The query is empty.")));
@@ -695,11 +677,11 @@ fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
             let Some(path) = app.shown_path(id) else {
                 return reply(answer, Err(failed("the window has no file")));
             };
-            later(
+            later::<D>(
                 answer,
                 Task::perform(
                     async move {
-                        let text = off_thread(move || prev::encoding::read(&path))
+                        let text = off_thread(move || crate::encoding::read(&path))
                             .await?
                             .map_err(failed)?;
                         let needle = query.to_lowercase();
@@ -719,7 +701,7 @@ fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
         Shown::Pdf(viewer) => {
             let handle = viewer.handle.clone();
             let pages = viewer.page_count();
-            later(
+            later::<D>(
                 answer,
                 Task::perform(
                     async move {
@@ -763,7 +745,7 @@ fn search(app: &mut Prev, input: Search, answer: &Answer) -> Task<Message> {
     }
 }
 
-fn current_view(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn current_view<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     let (id, shown) = match app.shown(input.window) {
         Ok(shown) => shown,
         Err(error) => return reply(answer, Err(error)),
@@ -792,9 +774,9 @@ fn current_view(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
             view["visible_pages"] = json!(visible);
             view["zoom_percent"] = json!((viewer.layout.zoom * 100.0).round());
             view["view_mode"] = json!(match viewer.mode {
-                prev::pdf::layout::ViewMode::Continuous => "continuous",
-                prev::pdf::layout::ViewMode::SinglePage => "single_page",
-                prev::pdf::layout::ViewMode::TwoPages => "two_pages",
+                crate::pdf::layout::ViewMode::Continuous => "continuous",
+                crate::pdf::layout::ViewMode::SinglePage => "single_page",
+                crate::pdf::layout::ViewMode::TwoPages => "two_pages",
             });
             if let Some(text) = viewer.selected_text().filter(|text| !text.is_empty()) {
                 view["selected_text"] = json!(text);
@@ -864,7 +846,7 @@ fn annotation_json(page: usize, annotation: &Annotation) -> Value {
     entry
 }
 
-fn list_annotations(app: &mut Prev, input: Annotations, answer: &Answer) -> Task<Message> {
+fn list_annotations<D: Desk>(app: &mut D, input: Annotations, answer: &Answer) -> Task<D::Message> {
     let viewer = match app.shown_pdf(input.window, "list_annotations") {
         Ok(viewer) => viewer,
         Err(error) => return reply(answer, Err(error)),
@@ -877,7 +859,7 @@ fn list_annotations(app: &mut Prev, input: Annotations, answer: &Answer) -> Task
         None => None,
     };
     let handle = viewer.handle.clone();
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -898,14 +880,14 @@ fn list_annotations(app: &mut Prev, input: Annotations, answer: &Answer) -> Task
     )
 }
 
-fn form_fields(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn form_fields<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     let viewer = match app.shown_pdf(input.window, "form_fields") {
         Ok(viewer) => viewer,
         Err(error) => return reply(answer, Err(error)),
     };
     let handle = viewer.handle.clone();
     let pages = viewer.page_count();
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -951,9 +933,9 @@ fn form_fields(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
     )
 }
 
-fn list_signatures(app: &mut Prev, _: Nothing, answer: &Answer) -> Task<Message> {
-    let store = SignatureStore::new(app.settings.signatures.clone());
-    later(
+fn list_signatures<D: Desk>(app: &mut D, _: Nothing, answer: &Answer) -> Task<D::Message> {
+    let store = SignatureStore::new(app.signatures().to_path_buf());
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -975,7 +957,7 @@ fn list_signatures(app: &mut Prev, _: Nothing, answer: &Answer) -> Task<Message>
     )
 }
 
-fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Message> {
+fn render_page<D: Desk>(app: &mut D, input: RenderPage, answer: &Answer) -> Task<D::Message> {
     let viewer = match app.shown_pdf(input.window, "render_page") {
         Ok(viewer) => viewer,
         Err(error) => return reply(answer, Err(error)),
@@ -987,7 +969,7 @@ fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Messa
     let width = input.width.unwrap_or(1024).clamp(16, MAX_SIDE);
     let size = viewer.info.page_sizes[page];
     let handle = viewer.handle.clone();
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -1005,7 +987,7 @@ fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Messa
                             height: pixels_high,
                         },
                     )?;
-                    Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
+                    Ok::<_, prev_pdf::engine::Error>(crate::drag::png(&bitmap))
                 })
                 .await?
                 .map_err(failed)?
@@ -1026,28 +1008,28 @@ fn render_page(app: &mut Prev, input: RenderPage, answer: &Answer) -> Task<Messa
     )
 }
 
-fn render_image(app: &mut Prev, input: RenderImage, answer: &Answer) -> Task<Message> {
+fn render_image<D: Desk>(app: &mut D, input: RenderImage, answer: &Answer) -> Task<D::Message> {
     let side = input.max_side.unwrap_or(1024).clamp(16, MAX_SIDE);
     picture(app, input.window, Some(side), "render_image", answer)
 }
 
-fn get_image(app: &mut Prev, input: On, answer: &Answer) -> Task<Message> {
+fn get_image<D: Desk>(app: &mut D, input: On, answer: &Answer) -> Task<D::Message> {
     picture(app, input.window, None, "get_image", answer)
 }
 
 /// Draws the image a window shows as a PNG, fitting `max_side` if given.
-fn picture(
-    app: &Prev,
+fn picture<D: Desk>(
+    app: &D,
     window: Option<u64>,
     max_side: Option<u32>,
     tool: &str,
     answer: &Answer,
-) -> Task<Message> {
+) -> Task<D::Message> {
     let image = match app.shown(window) {
         Ok((_, Shown::Image(images))) => {
             // A picture shows the markup too, drawn from its page.
             if let (Some(side), Some((_, Some(viewer), _))) = (max_side, images.agent_markup()) {
-                return markup_picture(viewer, side, answer);
+                return markup_picture::<D>(viewer, side, answer);
             }
             images.shown_image()
         }
@@ -1068,7 +1050,7 @@ fn picture(
     }
     let (width, height) = (image.width, image.height);
     let pixels = image.pixels;
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -1095,10 +1077,10 @@ fn picture(
 }
 
 /// A picture of an image's markup page: the image with its markup.
-fn markup_picture(viewer: &PdfViewer, side: u32, answer: &Answer) -> Task<Message> {
+fn markup_picture<D: Desk>(viewer: &PdfViewer, side: u32, answer: &Answer) -> Task<D::Message> {
     let handle = viewer.handle.clone();
     let size = viewer.info.page_sizes[0];
-    later(
+    later::<D>(
         answer,
         Task::perform(
             async move {
@@ -1115,7 +1097,7 @@ fn markup_picture(viewer: &PdfViewer, side: u32, answer: &Answer) -> Task<Messag
                             height: high,
                         },
                     )?;
-                    Ok::<_, prev_pdf::engine::Error>(prev::drag::png(&bitmap))
+                    Ok::<_, prev_pdf::engine::Error>(crate::drag::png(&bitmap))
                 })
                 .await?
                 .map_err(failed)?

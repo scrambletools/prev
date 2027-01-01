@@ -1,12 +1,13 @@
 //! The settings that matter on a phone or tablet, a screen of their own.
 
 use iced::widget::container;
-use iced::{Center, Element, Fill, Padding, Task};
+use iced::{Center, Element, Fill, Padding, Subscription, Task};
 use prev::fl;
 use prev::look;
 use prev::recents;
 use prev::recognition::settings::{self as recognizing, Downloads};
 use prev::ui::appearance::Appearance;
+use prev::ui::assistant::{self, Assistant};
 use prev::ui::button::{self, Kind};
 use prev::ui::following::{self, Accent};
 use prev::ui::font::Type;
@@ -23,11 +24,13 @@ const ROW: f32 = 56.0;
 pub enum Page {
     Main,
     Languages,
+    Assistant,
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
     Show(Option<Page>),
+    Back,
     Language(String),
     Appearance(Appearance),
     SystemAccent(bool),
@@ -38,6 +41,7 @@ pub enum Message {
     Animations(bool),
     RememberFiles(bool),
     Recognition(recognizing::Message),
+    Models(assistant::Message),
     /// The languages scans are read in changed.
     Reread,
 }
@@ -45,6 +49,9 @@ pub enum Message {
 pub struct State {
     pub settings: Settings,
     pub page: Option<Page>,
+    pub assistant: Assistant,
+    /// The assistant beside a document opened its page.
+    from_panel: bool,
     downloads: Downloads,
     error: Option<String>,
 }
@@ -67,6 +74,8 @@ impl State {
         prev::pdf::colors::choose(settings.page_colors);
         shape::set_surface(settings.corner_radius);
         let state = Self {
+            assistant: crate::assistant::models(settings.assistant_model.clone()),
+            from_panel: false,
             settings,
             page: None,
             downloads: Downloads::default(),
@@ -100,11 +109,29 @@ impl State {
     /// Closes a page; false if none is open.
     pub fn back(&mut self) -> bool {
         match self.page {
-            Some(Page::Languages) => self.page = Some(Page::Main),
+            Some(Page::Assistant) if std::mem::take(&mut self.from_panel) => self.page = None,
+            Some(Page::Languages | Page::Assistant) => self.page = Some(Page::Main),
             Some(Page::Main) => self.page = None,
             None => return false,
         }
         true
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        self.assistant.subscription().map(Message::Models)
+    }
+
+    /// Keeps which model is in use, if that changed.
+    pub fn keep_model(&mut self) {
+        if self.settings.assistant_model.as_deref() != self.assistant.used() {
+            self.settings.assistant_model = self.assistant.used().map(str::to_owned);
+            self.save();
+        }
+    }
+
+    pub fn open_assistant(&mut self) -> Task<Message> {
+        self.from_panel = true;
+        self.update(Message::Show(Some(Page::Assistant)))
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -112,7 +139,19 @@ impl State {
         match message {
             Message::Show(page) => {
                 self.page = page;
+                if page == Some(Page::Assistant) {
+                    return self.assistant.shown().map(Message::Models);
+                }
                 return Task::none();
+            }
+            Message::Back => {
+                self.back();
+                return Task::none();
+            }
+            Message::Models(message) => {
+                let task = self.assistant.update(message).map(Message::Models);
+                self.keep_model();
+                return task;
             }
             Message::Recognition(message) => {
                 let asks = self.downloads.update(settings, message);
@@ -167,12 +206,16 @@ impl State {
         system: &following::System,
         insets: Padding,
     ) -> Element<'_, Message> {
-        let (title, back, content) = match page {
-            Page::Main => (fl!("settings-title"), None, self.main(system)),
-            Page::Languages => (fl!("settings-language"), Some(Page::Main), self.languages()),
+        let (title, content) = match page {
+            Page::Main => (fl!("settings-title"), self.main(system)),
+            Page::Languages => (fl!("settings-language"), self.languages()),
+            Page::Assistant => (
+                fl!("assistant-title"),
+                self.assistant.view().map(Message::Models),
+            ),
         };
         let bar = vec![
-            phone::tool(Icon::ArrowBack, fl!("menu-back"), Message::Show(back)),
+            phone::tool(Icon::ArrowBack, fl!("menu-back"), Message::Back),
             phone::title(title),
         ];
         let room = Padding {
@@ -265,6 +308,18 @@ impl State {
                 animations,
                 settings.animations,
                 Message::Animations,
+            ),
+            component::section(fl!("assistant-title")),
+            choice(
+                self.assistant
+                    .used()
+                    .and_then(|used| {
+                        let models = self.assistant.models();
+                        models.iter().find(|model| model.id == used)
+                    })
+                    .map_or_else(|| fl!("settings-tab-assistant"), |model| model.shown_name()),
+                Icon::SmartToy,
+                Message::Show(Some(Page::Assistant))
             ),
             component::section(fl!("settings-scans")),
             self.downloads

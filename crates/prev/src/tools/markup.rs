@@ -4,11 +4,11 @@
 //! as any edit does. Positions are in page points, from the page's top-left
 //! corner.
 
+use crate::pdf::markup::{self, Shape};
+use crate::pdf::viewer::PdfViewer;
+use crate::pdf::viewer::editing::{self, AgentEdit, EditMessage, HIGHLIGHT_YELLOW};
+use crate::pdf::window as pdf_window;
 use iced::Task;
-use prev::pdf::markup::{self, Shape};
-use prev::pdf::viewer::PdfViewer;
-use prev::pdf::viewer::editing::{self, AgentEdit, EditMessage, HIGHLIGHT_YELLOW};
-use prev::pdf::window as pdf_window;
 use prev_pdf::annotation::{Annotation, Kind as AnnotationKind, Rgb, TextMarkup, new_id};
 use prev_pdf::geometry::{Point, Quad, Rect};
 use prev_pdf::text::TextLayout;
@@ -18,11 +18,11 @@ use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::read::{answered, display, failed, invalid, off_thread};
-use super::{Kind, Tool, number, reply};
-use crate::app::{Message, Prev, TabId};
+use super::read::{Reading, answered, display, failed, invalid, off_thread};
+use super::{Act, Desk, Later, TabId};
+use super::{Kind, Running, Tool, number, reply};
 
-pub(super) fn tools() -> Vec<Tool> {
+pub fn tools<D: Desk>() -> Vec<Tool<D>> {
     vec![
         Tool::new(
             "highlight",
@@ -247,7 +247,7 @@ struct AddRedaction {
 }
 
 /// `"#rrggbb"` as a color, or `None` for "none".
-pub(super) fn color(hex: &str) -> Result<Option<Rgb>, Error> {
+pub fn color(hex: &str) -> Result<Option<Rgb>, Error> {
     let hex = hex.trim();
     if hex.eq_ignore_ascii_case("none") {
         return Ok(None);
@@ -279,24 +279,24 @@ pub(super) fn color(hex: &str) -> Result<Option<Rgb>, Error> {
 }
 
 /// A box given as [x0, y0, x1, y1], in either corner order.
-pub(super) fn area([x0, y0, x1, y1]: [f32; 4]) -> Rect {
+pub fn area([x0, y0, x1, y1]: [f32; 4]) -> Rect {
     Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1))
 }
 
 /// The window a markup tool acts on, with its viewer and page index.
-pub(super) struct Target<'a> {
-    pub(super) id: TabId,
-    pub(super) viewer: &'a PdfViewer,
-    pub(super) page: usize,
-    pub(super) route: Route,
+pub struct Target<'a> {
+    pub id: TabId,
+    pub viewer: &'a PdfViewer,
+    pub page: usize,
+    pub route: Route,
     /// Page points per unit of the tool's positions: 1 for PDFs, and
     /// the image's points per pixel for an image's markup.
-    pub(super) unit: f32,
+    pub unit: f32,
 }
 
 /// Where a window's markup edits go.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum Route {
+pub enum Route {
     Pdf,
     /// The markup of the image at this index in an image window.
     Image(usize),
@@ -304,28 +304,28 @@ pub(crate) enum Route {
 
 /// Where a markup tool's edit goes, kept once the window is let go.
 #[derive(Clone, Copy)]
-pub(super) struct Place {
+pub struct Place {
     id: TabId,
     page: usize,
     route: Route,
 }
 
 impl Place {
-    pub(super) fn id(self) -> TabId {
+    pub fn id(self) -> TabId {
         self.id
     }
 
-    pub(super) fn page(self) -> usize {
+    pub fn page(self) -> usize {
         self.page
     }
 
-    pub(super) fn route(self) -> Route {
+    pub fn route(self) -> Route {
         self.route
     }
 }
 
 impl Target<'_> {
-    pub(super) fn place(&self) -> Place {
+    pub fn place(&self) -> Place {
         Place {
             id: self.id,
             page: self.page,
@@ -333,11 +333,11 @@ impl Target<'_> {
         }
     }
 
-    pub(super) fn point(&self, x: f32, y: f32) -> Point {
+    pub fn point(&self, x: f32, y: f32) -> Point {
         Point::new(x * self.unit, y * self.unit)
     }
 
-    pub(super) fn area(&self, given: [f32; 4]) -> Rect {
+    pub fn area(&self, given: [f32; 4]) -> Rect {
         let rect = area(given);
         Rect::new(
             rect.x0 * self.unit,
@@ -348,8 +348,8 @@ impl Target<'_> {
     }
 }
 
-impl Prev {
-    pub(super) fn markup_target(
+pub trait Marking: Desk {
+    fn markup_target(
         &self,
         window: Option<u64>,
         page: usize,
@@ -389,15 +389,15 @@ impl Prev {
     }
 
     /// Makes `edits` in window `id`'s PDF, then answers with `output`.
-    pub(in crate::app) fn agent_markup(
+    fn agent_markup(
         &mut self,
         id: TabId,
         route: Route,
         answer: &Answer,
         edits: Vec<AgentEdit>,
         output: Output,
-    ) -> Task<Message> {
-        if !self.tabs.contains_key(&id) {
+    ) -> Task<Self::Message> {
+        if self.showing(id).is_none() {
             return reply(
                 answer,
                 Err(invalid(format!("Window {} closed.", number(id)))),
@@ -407,12 +407,13 @@ impl Prev {
             .into_iter()
             .map(|edit| {
                 let edit = pdf_window::Message::Edit(EditMessage::Agent(Box::new(edit)));
-                self.update(match route {
-                    Route::Pdf => Message::Pdf(id, edit),
+                let act = match route {
+                    Route::Pdf => Act::Pdf(edit),
                     Route::Image(index) => {
-                        Message::Image(id, prev::image::window::Message::Markup(index, edit))
+                        Act::Image(crate::image::window::Message::Markup(index, edit))
                     }
-                })
+                };
+                self.act(id, act)
             })
             .collect();
         answer.send(Ok(output));
@@ -420,17 +421,19 @@ impl Prev {
     }
 }
 
+impl<D: Desk> Marking for D {}
+
 /// Answers once `work` finds the edits to make in window `id`.
-pub(super) fn later_edits(
+pub fn later_edits<D: Desk>(
     id: TabId,
     route: Route,
     answer: &Answer,
     work: impl Future<Output = Result<(Vec<AgentEdit>, Output), Error>> + Send + 'static,
-) -> Task<Message> {
+) -> Task<D::Message> {
     let answer = answer.clone();
     Task::perform(work, move |result| match result {
-        Ok((edits, output)) => Message::ToolMarkup(id, route, answer.clone(), edits, output),
-        Err(error) => Message::ToolAnswer(answer.clone(), Err(error)),
+        Ok((edits, output)) => D::later(Later::Markup(id, route, answer.clone(), edits, output)),
+        Err(error) => D::later(Later::Answer(answer.clone(), Err(error))),
     })
 }
 
@@ -543,7 +546,7 @@ fn ids(edits: &[AgentEdit]) -> Vec<String> {
         .collect()
 }
 
-fn highlight(app: &mut Prev, input: Highlight, answer: &Answer) -> Task<Message> {
+fn highlight<D: Desk>(app: &mut D, input: Highlight, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "highlight") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -576,7 +579,7 @@ fn highlight(app: &mut Prev, input: Highlight, answer: &Answer) -> Task<Message>
     if text.is_some() == area.is_some() {
         return reply(answer, Err(invalid("Give either text or box.")));
     }
-    later_edits(id, Route::Pdf, answer, async move {
+    later_edits::<D>(id, Route::Pdf, answer, async move {
         let (quads, contents) = match (text, area) {
             (Some(text), _) => {
                 let found = find(&handle, page, text.clone(), whole_words).await?;
@@ -626,7 +629,7 @@ fn highlight(app: &mut Prev, input: Highlight, answer: &Answer) -> Task<Message>
     })
 }
 
-fn add_note(app: &mut Prev, input: AddNote, answer: &Answer) -> Task<Message> {
+fn add_note<D: Desk>(app: &mut D, input: AddNote, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "add_note") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -647,7 +650,12 @@ fn add_note(app: &mut Prev, input: AddNote, answer: &Answer) -> Task<Message> {
 }
 
 /// Adds `annotation` to page `page` of window `id`, answering with its id.
-fn added(app: &mut Prev, place: Place, annotation: Annotation, answer: &Answer) -> Task<Message> {
+fn added<D: Desk>(
+    app: &mut D,
+    place: Place,
+    annotation: Annotation,
+    answer: &Answer,
+) -> Task<D::Message> {
     let Place { id, page, route } = place;
     let output = Output::Json(json!({ "ids": [annotation.id], "page": page + 1 }));
     app.agent_markup(
@@ -659,7 +667,7 @@ fn added(app: &mut Prev, place: Place, annotation: Annotation, answer: &Answer) 
     )
 }
 
-fn add_text_box(app: &mut Prev, input: AddTextBox, answer: &Answer) -> Task<Message> {
+fn add_text_box<D: Desk>(app: &mut D, input: AddTextBox, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "add_text_box") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -695,7 +703,7 @@ fn add_text_box(app: &mut Prev, input: AddTextBox, answer: &Answer) -> Task<Mess
     added(app, place, annotation, answer)
 }
 
-fn add_shape(app: &mut Prev, input: AddShape, answer: &Answer) -> Task<Message> {
+fn add_shape<D: Desk>(app: &mut D, input: AddShape, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "add_shape") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -743,8 +751,8 @@ fn add_shape(app: &mut Prev, input: AddShape, answer: &Answer) -> Task<Message> 
 
 /// Finds annotation `id` on page `page`, then makes the edits `change`
 /// gives for it.
-fn with_annotation(
-    app: &mut Prev,
+fn with_annotation<D: Desk>(
+    app: &mut D,
     window: Option<u64>,
     page: usize,
     id: String,
@@ -753,14 +761,14 @@ fn with_annotation(
     change: impl FnOnce(usize, f32, Annotation) -> Result<(Vec<AgentEdit>, Output), Error>
     + Send
     + 'static,
-) -> Task<Message> {
+) -> Task<D::Message> {
     let target = match app.markup_target(window, page, tool) {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
     };
     let (window, page, handle) = (target.id, target.page, target.viewer.handle.clone());
     let (route, unit) = (target.route, target.unit);
-    later_edits(window, route, answer, async move {
+    later_edits::<D>(window, route, answer, async move {
         let markup = answered(handle.markup(page)).await?;
         let annotation = markup
             .annotations
@@ -776,7 +784,11 @@ fn with_annotation(
     })
 }
 
-fn edit_annotation(app: &mut Prev, input: EditAnnotation, answer: &Answer) -> Task<Message> {
+fn edit_annotation<D: Desk>(
+    app: &mut D,
+    input: EditAnnotation,
+    answer: &Answer,
+) -> Task<D::Message> {
     let EditAnnotation {
         window,
         page,
@@ -847,7 +859,11 @@ fn edit_annotation(app: &mut Prev, input: EditAnnotation, answer: &Answer) -> Ta
     )
 }
 
-fn delete_annotation(app: &mut Prev, input: DeleteAnnotation, answer: &Answer) -> Task<Message> {
+fn delete_annotation<D: Desk>(
+    app: &mut D,
+    input: DeleteAnnotation,
+    answer: &Answer,
+) -> Task<D::Message> {
     with_annotation(
         app,
         input.window,
@@ -862,7 +878,7 @@ fn delete_annotation(app: &mut Prev, input: DeleteAnnotation, answer: &Answer) -
     )
 }
 
-fn add_redaction(app: &mut Prev, input: AddRedaction, answer: &Answer) -> Task<Message> {
+fn add_redaction<D: Desk>(app: &mut D, input: AddRedaction, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "add_redaction") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -881,7 +897,7 @@ fn add_redaction(app: &mut Prev, input: AddRedaction, answer: &Answer) -> Task<M
     let (id, page, handle) = (target.id, target.page, target.viewer.handle.clone());
     let (text, given) = (input.text, input.area);
     let whole_words = input.whole_words == Some(true);
-    later_edits(id, Route::Pdf, answer, async move {
+    later_edits::<D>(id, Route::Pdf, answer, async move {
         let rects: Vec<Rect> = match (text, given) {
             (Some(text), _) => find(&handle, page, text, whole_words)
                 .await?

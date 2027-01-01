@@ -1,5 +1,6 @@
 //! Shared pieces of the prev application.
 
+pub mod assistant;
 pub mod default_app;
 pub mod device;
 pub mod dialog;
@@ -33,6 +34,7 @@ pub mod recognition;
 pub mod shortcuts;
 #[cfg(test)]
 mod stage;
+pub mod tools;
 pub mod ui;
 pub mod update;
 // scramble-ui's layout macros, which follow the interface's direction,

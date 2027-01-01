@@ -853,6 +853,11 @@ impl PdfWindow {
             Entry::item(sidebar_title(which), message).icon(glyph)
         })
         .collect();
+        entries.insert(
+            0,
+            Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
+                .icon(Icon::SmartToy),
+        );
         entries.push(Entry::divider());
         let bookmark = if marked {
             crate::fl!("pdf-remove-bookmark")

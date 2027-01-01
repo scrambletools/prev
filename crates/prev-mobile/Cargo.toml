@@ -16,7 +16,9 @@ iced = { version = "0.14", features = ["advanced", "image-without-codecs"] }
 i18n-embed-fl = "0.10"
 prev.workspace = true
 prev-store.workspace = true
+scramble-control.workspace = true
 scramble-ui.workspace = true
+serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 log = "0.4"

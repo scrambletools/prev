@@ -3,6 +3,7 @@
 #[cfg(target_os = "android")]
 #[allow(unsafe_code)]
 mod android;
+mod assistant;
 mod original;
 mod settings;
 mod start;
@@ -24,11 +25,14 @@ use prev::markdown::{self, Editing, MarkdownWindow};
 use prev::pdf::colors;
 use prev::pdf::window::{self as pdf_window, PdfWindow};
 use prev::recents::{self, PhoneRecent};
+use prev::tools::{self, Running, TabId};
+use prev::ui::assistant::{Panel, PanelMessage};
 use prev::ui::button::Kind;
 use prev::ui::following;
 use prev::ui::font::Type;
 use prev::ui::{self, Scheme, dropdown, style};
 use prev_store::versions::{self, VersionStore};
+use scramble_control::Answer;
 use scramble_ui::desktop;
 use scramble_ui::mobile::{self, File, Screen};
 use scramble_ui::system::files::{Dialog, Saved};
@@ -81,6 +85,8 @@ enum Message {
     Kept(u32, Result<(), Failure>),
     SaveCopy,
     CopySaved(u32, Result<Option<Saved>, String>),
+    Assistant(TabId, PanelMessage),
+    Tool(tools::Later),
     Discard,
     Back,
     Close,
@@ -115,6 +121,10 @@ struct Mobile {
     back: Option<Instant>,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
+    id: TabId,
+    /// The chat about the document shown.
+    panel: Panel,
+    exports: Vec<(TabId, Answer)>,
     room: Size,
     scale: f32,
     insets: Padding,
@@ -234,6 +244,9 @@ impl Mobile {
             next: None,
             back: None,
             turn: 0,
+            id: TabId::new(),
+            panel: Panel::default(),
+            exports: Vec::new(),
             room: Size::new(390.0, 844.0),
             scale: 1.0,
             insets: Padding::ZERO,
@@ -283,6 +296,7 @@ impl Mobile {
             window::events().map(|(id, event)| Message::Window(id, event)),
             following::changes().map(Message::Look),
             mobile::events().map(Message::System),
+            self.settings.subscription().map(Message::Settings),
             iced::event::listen_with(|event, _, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
                     key: Key::Named(Named::BrowserBack),
@@ -402,6 +416,16 @@ impl Mobile {
                 size: None,
                 media_type: None,
             }),
+            Message::Assistant(id, _) if id != self.id => Task::none(),
+            Message::Assistant(_, message) => self.panel_update(message),
+            Message::Tool(later) => self.go_on(later),
+            Message::Pdf(turn, pdf_window::Message::ToggleAssistant)
+            | Message::Image(turn, image_window::Message::ToggleAssistant)
+            | Message::Text(turn, markdown::Message::ToggleAssistant)
+                if turn == self.turn =>
+            {
+                self.toggle_assistant()
+            }
             Message::Released => {
                 self.view_pdf(|window| window.update(pdf_window::Message::ThumbnailsReleased))
             }
@@ -423,7 +447,7 @@ impl Mobile {
                     task
                 });
                 let kept = self.follow();
-                Task::batch([task, kept])
+                Task::batch([task, kept, self.yield_side()])
             }
             Message::Image(turn, _) if turn != self.turn => Task::none(),
             Message::Image(_, image_window::Message::Open) => self.act(Message::PickImage),
@@ -451,7 +475,7 @@ impl Mobile {
                     return Task::batch([Some(task), next].into_iter().flatten());
                 }
                 let kept = self.follow();
-                Task::batch([task, kept])
+                Task::batch([task, kept, self.yield_side()])
             }
             Message::Text(turn, _) if turn != self.turn => Task::none(),
             Message::Text(_, markdown::Message::LinkClicked(address)) => {
@@ -466,11 +490,8 @@ impl Mobile {
                     window.take_effects();
                     task
                 });
-                if saved {
-                    Task::batch([task, self.keep()])
-                } else {
-                    task
-                }
+                let kept = if saved { self.keep() } else { Task::none() };
+                Task::batch([task, kept, self.yield_side()])
             }
             Message::Kept(turn, _) | Message::CopySaved(turn, _) if turn != self.turn => {
                 Task::none()
@@ -524,10 +545,9 @@ impl Mobile {
                 Task::none()
             }
             Message::Back if self.is_back_again() => Task::none(),
+            Message::Back if self.settings.back() => Task::none(),
+            Message::Back if self.panel.open && !self.has_room_beside() => self.toggle_assistant(),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
-                if self.settings.back() {
-                    return Task::none();
-                }
                 mobile::move_to_background();
                 Task::none()
             }
@@ -574,7 +594,14 @@ impl Mobile {
         self.turn += 1;
         self.shown = Shown::Start(None);
         self.copy = None;
+        self.forget_chat();
         self.recent = recents::latest_on_phone(start::RECENT_SHOWN);
+    }
+
+    /// A document has a chat of its own, which ends with it.
+    fn forget_chat(&mut self) {
+        self.id = TabId::new();
+        self.panel = Panel::default();
     }
 
     /// Keeps where a PDF was read, for the next time it opens.
@@ -684,7 +711,12 @@ impl Mobile {
 
     /// Tells the document the room it has.
     fn fit(&mut self) -> Task<Message> {
-        let (room, insets) = (self.room, self.insets);
+        let (mut room, mut insets) = (self.room, self.insets);
+        let taken = self.taken();
+        if taken > 0.0 {
+            room.width -= taken;
+            insets.right = 0.0;
+        }
         Task::batch([
             self.view_pdf(|window| window.set_room(room, insets)),
             self.view_image(|window| window.set_room(room, insets)),
@@ -732,6 +764,7 @@ impl Mobile {
         self.keep_place();
         self.turn += 1;
         self.copy = None;
+        self.forget_chat();
         let turn = self.turn;
         let kind = match filetype::detect_path(&path) {
             Ok(kind) => kind,
@@ -834,14 +867,16 @@ impl Mobile {
     }
 
     fn view(&self) -> Element<'_, Message> {
+        if let Some(page) = self.settings.page {
+            let page = self.settings.view(page, &self.system, self.insets);
+            return container(page.map(Message::Settings))
+                .style(style::surface)
+                .into();
+        }
         let content = match &self.shown {
-            Shown::Start(error) => match self.settings.page {
-                Some(page) => self
-                    .settings
-                    .view(page, &self.system, self.insets)
-                    .map(Message::Settings),
-                None => start::view(error.as_deref(), &self.recent, self.room, self.insets),
-            },
+            Shown::Start(error) => {
+                start::view(error.as_deref(), &self.recent, self.room, self.insets)
+            }
             Shown::Pdf(window) => {
                 let turn = self.turn;
                 let window = window
@@ -868,6 +903,7 @@ impl Mobile {
     }
 
     fn below_failure<'a>(&'a self, window: Element<'a, Message>) -> Element<'a, Message> {
+        let window = self.with_assistant(window);
         let Some(failed) = self.failed() else {
             return window;
         };

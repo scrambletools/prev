@@ -5,7 +5,6 @@
 //! another window.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use iced::keyboard::Modifiers;
 use iced::widget::{container, space};
@@ -18,23 +17,9 @@ use prev::ui::{self, Icon, Type, component, popover, style};
 
 use super::split::{Link, Split};
 use super::tab_strip::{self, Entry, Gesture};
-use super::{Content, Document, Message, Prev, keep, load_recent, tools};
+use prev::tools::TabId;
 
-/// Names a tab for as long as prev runs, in whatever window it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct TabId(u64);
-
-impl TabId {
-    pub(super) fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        Self(NEXT.fetch_add(1, Ordering::Relaxed))
-    }
-
-    /// The number agents know it by.
-    pub(super) fn number(self) -> u64 {
-        self.0
-    }
-}
+use super::{Content, Document, Message, Prev, keep, load_recent};
 
 /// A document, or the start page, in a window.
 pub(super) struct Tab {
@@ -598,7 +583,7 @@ impl Prev {
         let Some(id) = self.window_of(tab) else {
             return Task::none();
         };
-        Task::batch([self.show(tab), tools::bring_forward(id)])
+        Task::batch([self.show(tab), bring_forward(id)])
     }
 
     /// Tells what window `id` shows how the window is.
@@ -1025,5 +1010,18 @@ fn shown_path(content: &Content) -> Option<PathBuf> {
             || document.path.clone(),
             |images| images.current_path().to_path_buf(),
         )),
+    }
+}
+/// Brings window `id` to the front. Wayland lets a window ask only for
+/// attention, which some compositors answer by focusing it.
+fn bring_forward(id: window::Id) -> Task<Message> {
+    let focus = window::gain_focus(id);
+    if cfg!(target_os = "linux") {
+        Task::batch([
+            focus,
+            window::request_user_attention(id, Some(window::UserAttention::Informational)),
+        ])
+    } else {
+        focus
     }
 }

@@ -5,13 +5,13 @@
 
 use std::sync::Arc;
 
+use crate::filetype::{self, FileKind};
+use crate::image::editor;
+use crate::image::window::{self as image_window, Edit, ImageWindow};
+use crate::pdf::history::{Insertion, PageChange};
+use crate::pdf::viewer::editing::AgentEdit;
 use base64::Engine;
 use iced::Task;
-use prev::filetype::{self, FileKind};
-use prev::image::editor;
-use prev::image::window::{self as image_window, Edit, ImageWindow};
-use prev::pdf::history::{Insertion, PageChange};
-use prev::pdf::viewer::editing::AgentEdit;
 use prev_image::decode::Frame;
 use prev_image::edit::{ColorAdjust, CropRect, Operation};
 use prev_pdf::annotation::{Annotation, FieldKind, Kind as AnnotationKind, StampContent, new_id};
@@ -22,12 +22,13 @@ use scramble_control::{Answer, Error, Output};
 use serde::Deserialize;
 use serde_json::json;
 
+use super::markup::Marking;
 use super::markup::{Route, later_edits};
-use super::read::{Shown, answered, failed, invalid, off_thread};
-use super::{Kind, Tool, number, reply};
-use crate::app::{Message, Prev, TabId};
+use super::read::{Reading, Shown, answered, failed, invalid, off_thread};
+use super::{Act, Desk, Later, TabId};
+use super::{Kind, Running, Tool, number, reply};
 
-pub(super) fn tools() -> Vec<Tool> {
+pub fn tools<D: Desk>() -> Vec<Tool<D>> {
     vec![
         Tool::new(
             "rotate_pages",
@@ -368,15 +369,15 @@ fn picture(path: Option<String>, png: Option<String>) -> Result<Frame, Error> {
     }
 }
 
-impl Prev {
+pub trait Editing: Desk {
     /// Makes page `change` in the PDF window `window` shows.
     fn page_edit(
         &mut self,
         window: Option<u64>,
         tool: &str,
         answer: &Answer,
-        edit: impl FnOnce(&prev::pdf::viewer::PdfViewer) -> Result<(AgentEdit, String), Error>,
-    ) -> Task<Message> {
+        edit: impl FnOnce(&crate::pdf::viewer::PdfViewer) -> Result<(AgentEdit, String), Error>,
+    ) -> Task<Self::Message> {
         let made = self.tool_window(window).and_then(|id| {
             let viewer = self.shown_pdf(window, tool)?;
             Ok((id, edit(viewer)?))
@@ -423,7 +424,7 @@ impl Prev {
         tool: &str,
         answer: &Answer,
         operation: impl FnOnce(&ImageWindow, (u32, u32)) -> Result<Operation, Error>,
-    ) -> Task<Message> {
+    ) -> Task<Self::Message> {
         let made = self.image_target(window, tool).and_then(|(id, images)| {
             let size = images
                 .edited_size()
@@ -438,17 +439,19 @@ impl Prev {
                     "width": width,
                     "height": height,
                 }))));
-                self.update(Message::Image(
+                self.act(
                     id,
-                    image_window::Message::Edit(Edit::Apply(operation)),
-                ))
+                    Act::Image(image_window::Message::Edit(Edit::Apply(operation))),
+                )
             }
             Err(error) => reply(answer, Err(error)),
         }
     }
 }
 
-fn rotate_pages(app: &mut Prev, input: RotatePages, answer: &Answer) -> Task<Message> {
+impl<D: Desk> Editing for D {}
+
+fn rotate_pages<D: Desk>(app: &mut D, input: RotatePages, answer: &Answer) -> Task<D::Message> {
     app.page_edit(input.window, "rotate_pages", answer, |viewer| {
         let pages = page_indices(&input.pages, viewer.page_count())?;
         let quarter_turns = quarter_turns(input.degrees)?;
@@ -463,7 +466,7 @@ fn rotate_pages(app: &mut Prev, input: RotatePages, answer: &Answer) -> Task<Mes
     })
 }
 
-fn delete_pages(app: &mut Prev, input: Pages, answer: &Answer) -> Task<Message> {
+fn delete_pages<D: Desk>(app: &mut D, input: Pages, answer: &Answer) -> Task<D::Message> {
     app.page_edit(input.window, "delete_pages", answer, |viewer| {
         let count = viewer.page_count();
         let pages = page_indices(&input.pages, count)?;
@@ -485,7 +488,7 @@ fn delete_pages(app: &mut Prev, input: Pages, answer: &Answer) -> Task<Message> 
     })
 }
 
-fn move_pages(app: &mut Prev, input: MovePages, answer: &Answer) -> Task<Message> {
+fn move_pages<D: Desk>(app: &mut D, input: MovePages, answer: &Answer) -> Task<D::Message> {
     app.page_edit(input.window, "move_pages", answer, |viewer| {
         let count = viewer.page_count();
         let moving = page_indices(&input.pages, count)?;
@@ -506,7 +509,11 @@ fn move_pages(app: &mut Prev, input: MovePages, answer: &Answer) -> Task<Message
     })
 }
 
-fn insert_blank_page(app: &mut Prev, input: InsertBlank, answer: &Answer) -> Task<Message> {
+fn insert_blank_page<D: Desk>(
+    app: &mut D,
+    input: InsertBlank,
+    answer: &Answer,
+) -> Task<D::Message> {
     app.page_edit(input.window, "insert_blank_page", answer, |viewer| {
         let count = viewer.page_count();
         if input.after > count {
@@ -528,7 +535,7 @@ fn insert_blank_page(app: &mut Prev, input: InsertBlank, answer: &Answer) -> Tas
     })
 }
 
-fn crop_pages(app: &mut Prev, input: CropPages, answer: &Answer) -> Task<Message> {
+fn crop_pages<D: Desk>(app: &mut D, input: CropPages, answer: &Answer) -> Task<D::Message> {
     app.page_edit(input.window, "crop_pages", answer, |viewer| {
         let pages = page_indices(&input.pages, viewer.page_count())?;
         let rect = super::markup::area(input.area);
@@ -547,7 +554,7 @@ fn crop_pages(app: &mut Prev, input: CropPages, answer: &Answer) -> Task<Message
     })
 }
 
-fn fill_field(app: &mut Prev, input: FillField, answer: &Answer) -> Task<Message> {
+fn fill_field<D: Desk>(app: &mut D, input: FillField, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "fill_field") {
         Ok(target) if matches!(target.route, Route::Pdf) => target,
         Ok(_) => return reply(answer, Err(invalid("Images have no form fields."))),
@@ -561,7 +568,7 @@ fn fill_field(app: &mut Prev, input: FillField, answer: &Answer) -> Task<Message
         checked,
         ..
     } = input;
-    later_edits(id, Route::Pdf, answer, async move {
+    later_edits::<D>(id, Route::Pdf, answer, async move {
         let fields = answered(handle.markup(page)).await?.fields;
         let field = match (field_id, &name) {
             (Some(wanted), _) => fields.into_iter().find(|field| field.id == wanted),
@@ -638,7 +645,7 @@ fn fill_field(app: &mut Prev, input: FillField, answer: &Answer) -> Task<Message
     })
 }
 
-fn place_image(app: &mut Prev, input: PlaceImage, answer: &Answer) -> Task<Message> {
+fn place_image<D: Desk>(app: &mut D, input: PlaceImage, answer: &Answer) -> Task<D::Message> {
     let target = match app.markup_target(input.window, input.page, "place_image") {
         Ok(target) => target,
         Err(error) => return reply(answer, Err(error)),
@@ -659,7 +666,7 @@ fn place_image(app: &mut Prev, input: PlaceImage, answer: &Answer) -> Task<Messa
         Err(error) => return reply(answer, Err(error)),
     };
     let (path, png) = (input.path, input.png_base64);
-    later_edits(place.id(), place.route(), answer, async move {
+    later_edits::<D>(place.id(), place.route(), answer, async move {
         let frame = off_thread(move || picture(path, png)).await??;
         let aspect = frame.height as f32 / frame.width.max(1) as f32;
         let rect = match placement {
@@ -701,7 +708,7 @@ enum Placement {
     At(prev_pdf::geometry::Point, Option<f32>),
 }
 
-fn crop(app: &mut Prev, input: Crop, answer: &Answer) -> Task<Message> {
+fn crop<D: Desk>(app: &mut D, input: Crop, answer: &Answer) -> Task<D::Message> {
     app.image_edit(input.window, "crop", answer, |_, (width, height)| {
         let [x0, y0, x1, y1] = input.area;
         let (left, right) = (x0.min(x1).min(width), x0.max(x1).min(width));
@@ -720,7 +727,7 @@ fn crop(app: &mut Prev, input: Crop, answer: &Answer) -> Task<Message> {
     })
 }
 
-fn rotate(app: &mut Prev, input: Rotate, answer: &Answer) -> Task<Message> {
+fn rotate<D: Desk>(app: &mut D, input: Rotate, answer: &Answer) -> Task<D::Message> {
     app.image_edit(input.window, "rotate", answer, |_, _| {
         match (input.degrees, input.flip) {
             (Some(degrees), None) => Ok(Operation::Rotate(quarter_turns(degrees)? as u8)),
@@ -731,7 +738,7 @@ fn rotate(app: &mut Prev, input: Rotate, answer: &Answer) -> Task<Message> {
     })
 }
 
-fn resize(app: &mut Prev, input: Resize, answer: &Answer) -> Task<Message> {
+fn resize<D: Desk>(app: &mut D, input: Resize, answer: &Answer) -> Task<D::Message> {
     app.image_edit(input.window, "resize", answer, |_, size| {
         if input.width.is_none() && input.height.is_none() {
             return Err(invalid("Give a width, a height or both."));
@@ -744,7 +751,7 @@ fn resize(app: &mut Prev, input: Resize, answer: &Answer) -> Task<Message> {
     })
 }
 
-fn adjust_color(app: &mut Prev, input: AdjustColor, answer: &Answer) -> Task<Message> {
+fn adjust_color<D: Desk>(app: &mut D, input: AdjustColor, answer: &Answer) -> Task<D::Message> {
     app.image_edit(input.window, "adjust_color", answer, |images, _| {
         let mut adjust = if input.reset == Some(true) {
             ColorAdjust::default()
@@ -770,7 +777,7 @@ fn adjust_color(app: &mut Prev, input: AdjustColor, answer: &Answer) -> Task<Mes
     })
 }
 
-fn replace_image(app: &mut Prev, input: ReplaceImage, answer: &Answer) -> Task<Message> {
+fn replace_image<D: Desk>(app: &mut D, input: ReplaceImage, answer: &Answer) -> Task<D::Message> {
     let target = app
         .image_target(input.window, "replace_image")
         .and_then(|(id, images)| {
@@ -794,18 +801,18 @@ fn replace_image(app: &mut Prev, input: ReplaceImage, answer: &Answer) -> Task<M
                 .map_err(failed)?;
             Ok::<_, Error>((width, height))
         },
-        move |result| Message::ToolReplaced(id, answer.clone(), result),
+        move |result| D::later(Later::Replaced(id, answer.clone(), result)),
     )
 }
 
-impl Prev {
+pub trait Replacing: Desk {
     /// replace_image saved the file: the window shows it anew.
-    pub(in crate::app) fn image_replaced(
+    fn image_replaced(
         &mut self,
         id: TabId,
         answer: &Answer,
         result: Result<(u32, u32), Error>,
-    ) -> Task<Message> {
+    ) -> Task<Self::Message> {
         match result {
             Ok((width, height)) => {
                 answer.send(Ok(Output::Json(json!({
@@ -814,12 +821,14 @@ impl Prev {
                     "height": height,
                     "version_kept": true,
                 }))));
-                self.update(Message::Image(id, image_window::Message::Reverted(Ok(()))))
+                self.act(id, Act::Image(image_window::Message::Reverted(Ok(()))))
             }
             Err(error) => reply(answer, Err(error)),
         }
     }
 }
+
+impl<D: Desk> Replacing for D {}
 
 #[cfg(test)]
 mod tests {

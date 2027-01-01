@@ -4565,7 +4565,9 @@ dependencies = [
  "log",
  "prev",
  "prev-store",
+ "scramble-control",
  "scramble-ui",
+ "serde_json",
 ]
 
 [[package]]

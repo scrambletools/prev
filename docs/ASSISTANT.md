@@ -8,7 +8,7 @@ describes both for users; this document covers how they work.
 
 ## How it fits together
 
-- **The tool registry** (`crates/prev/src/app/tools.rs` and
+- **The tool registry** (`crates/prev/src/tools.rs` and
   `tools/`): each tool has a name, a kind (read, view, mark up, edit,
   sign, redact or export), an input schema made with `schemars`, a
   description the model reads, and a function that runs it against a
@@ -26,7 +26,9 @@ describes both for users; this document covers how they work.
   for the user's answer tells the agent so as MCP progress.
 - **The assistant panel.** The panel and the Assistant tab of Settings come
   from scramble-ui, shared with the other Scramble Tools apps, and prev
-  gives them its tools and instructions (`crates/prev/src/app/assistant.rs`).
+  gives them its tools and instructions (`crates/prev/src/assistant.rs`).
+  On a phone or tablet it gets the same tools, but for those that need other
+  windows or a path (`crates/prev-mobile/src/assistant.rs`).
   `scramble-control` talks to the model through rig-core, pinned and
   known to that crate alone: Anthropic,
   OpenAI (its Responses API), Google Gemini, Ollama, and any
