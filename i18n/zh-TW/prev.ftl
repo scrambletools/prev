@@ -530,6 +530,7 @@ settings-remember-note = 開始視窗會列出最近的檔案，PDF 會在您上
 settings-scans = 掃描文件
 settings-recognize = 辨識掃描文件中的文字
 settings-recognize-note = 找出掃描版 PDF 中的文字，讓您可以搜尋、選取、複製和醒目提示。辨識在這部電腦上進行，您的檔案維持不變。
+phone-recognize-note = 找出掃描版 PDF 中的文字，讓您可以搜尋、選取、複製和醒目提示。辨識在這部裝置上進行，您的檔案維持不變。
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = 開啟後將下載 { $languages }：{ $size }。

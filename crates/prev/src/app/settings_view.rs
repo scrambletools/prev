@@ -133,7 +133,9 @@ impl Prev {
                 Message::RememberFilesToggled,
             ),
             component::section(prev::fl!("settings-scans")),
-            self.recognition_settings(),
+            self.downloads
+                .view(&self.settings, prev::fl!("settings-recognize-note"))
+                .map(Message::Recognition),
             component::section(prev::fl!("settings-text-editor")),
             switch_row(
                 prev::fl!("settings-vim"),

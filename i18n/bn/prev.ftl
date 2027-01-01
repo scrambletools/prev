@@ -468,6 +468,7 @@ settings-remember-note = শুরুর উইন্ডোতে সাম্�
 settings-scans = স্ক্যান
 settings-recognize = স্ক্যানে লেখা শনাক্ত করুন
 settings-recognize-note = স্ক্যান করা PDF-এর শব্দ খুঁজে বের করে, যাতে আপনি সেগুলো খুঁজতে, নির্বাচন, কপি ও হাইলাইট করতে পারেন। এটি এই কম্পিউটারেই হয়, আর আপনার ফাইল যেমন আছে তেমনই থাকে।
+phone-recognize-note = স্ক্যান করা PDF-এর শব্দ খুঁজে বের করে, যাতে আপনি সেগুলো খুঁজতে, নির্বাচন, কপি ও হাইলাইট করতে পারেন। এটি এই ডিভাইসেই হয়, আর আপনার ফাইল যেমন আছে তেমনই থাকে।
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = এটি চালু করলে { $languages } ডাউনলোড হবে: { $size }।

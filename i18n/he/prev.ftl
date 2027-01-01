@@ -471,6 +471,7 @@ settings-remember-note = חלון הפתיחה מציג קבצים אחרוני�
 settings-scans = סריקות
 settings-recognize = זיהוי טקסט בסריקות
 settings-recognize-note = מוצא את המילים בקובצי PDF סרוקים, כדי שתוכלו לחפש, לבחור, להעתיק ולהדגיש אותן. הזיהוי נעשה במחשב הזה, והקבצים שלכם נשארים כמו שהם.
+phone-recognize-note = מוצא את המילים בקובצי PDF סרוקים, כדי שתוכלו לחפש, לבחור, להעתיק ולהדגיש אותן. הזיהוי נעשה במכשיר הזה, והקבצים שלכם נשארים כמו שהם.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = הפעלת האפשרות מורידה { $languages }: { $size }.

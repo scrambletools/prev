@@ -457,6 +457,7 @@ settings-remember-note = Tetingkap mula menyenaraikan fail terkini, dan PDF dibu
 settings-scans = Imbasan
 settings-recognize = Kenal pasti teks dalam imbasan
 settings-recognize-note = Mencari perkataan dalam PDF yang diimbas supaya anda boleh mencari, memilih, menyalin dan menyerlahkannya. Ini dilakukan pada komputer ini, dan fail anda kekal seperti sedia ada.
+phone-recognize-note = Mencari perkataan dalam PDF yang diimbas supaya anda boleh mencari, memilih, menyalin dan menyerlahkannya. Ini dilakukan pada peranti ini, dan fail anda kekal seperti sedia ada.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Menghidupkannya akan memuat turun { $languages }: { $size }.

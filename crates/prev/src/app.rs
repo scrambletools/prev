@@ -18,6 +18,7 @@ use prev::markdown::{self, MarkdownWindow};
 use prev::menu_macos::Chosen;
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
 use prev::recents::{self, Recent};
+use prev::recognition::settings::{self as recognizing, Downloads};
 use prev::shortcuts::{self, Action};
 use prev::ui::button::{self, Kind};
 use prev::ui::component::Backdrop;
@@ -35,7 +36,6 @@ use crate::External;
 pub(crate) mod agents;
 mod assistant;
 mod keep;
-mod recognition;
 mod settings_view;
 mod split;
 mod tab_strip;
@@ -108,7 +108,7 @@ pub struct Prev {
     /// get their timer.
     notices_seen: BTreeMap<TabId, Vec<String>>,
     /// The languages for text recognition being downloaded.
-    downloads: recognition::Downloads,
+    downloads: Downloads,
     /// Storage paths as typed in the settings dialog, before applying.
     storage_drafts: [String; 3],
     /// Why a typed or chosen path was refused, per storage row.
@@ -383,7 +383,7 @@ pub enum Message {
     RememberFilesToggled(bool),
     OpenInTabsToggled(bool),
     /// Settings: text recognition and its languages.
-    Recognition(recognition::RecognitionMessage),
+    Recognition(recognizing::Message),
     /// Files chosen in an Open dialog shown with no window open.
     #[cfg(target_os = "macos")]
     OpenChosen(Result<Vec<PathBuf>, String>),
@@ -445,7 +445,7 @@ impl Prev {
             updater: prev::update::updater(),
             updates_held: false,
             notices_seen: BTreeMap::new(),
-            downloads: recognition::Downloads::default(),
+            downloads: Downloads::default(),
         };
         let models = prev.share_models();
         ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
@@ -456,7 +456,10 @@ impl Prev {
         #[cfg(target_os = "macos")]
         prev::menu_macos::install();
         prev.refresh_theme();
-        let recognition = prev.start_recognition();
+        let recognition = prev
+            .downloads
+            .start(&prev.settings)
+            .map(Message::Recognition);
         let task = prev.open_paths(paths);
         #[cfg(target_os = "macos")]
         let task = Task::batch([task, load_menu_recent()]);
@@ -931,7 +934,22 @@ impl Prev {
                 }
                 Task::none()
             }
-            Message::Recognition(message) => self.recognition_update(message),
+            Message::Recognition(message) => {
+                let asks = self.downloads.update(&mut self.settings, message);
+                if asks.save {
+                    self.save_settings();
+                }
+                let task = asks.task.unwrap_or_else(Task::none);
+                let mut tasks = vec![task.map(Message::Recognition)];
+                if asks.reread {
+                    let windows: Vec<TabId> = self.tabs.keys().copied().collect();
+                    let read = windows
+                        .into_iter()
+                        .map(|id| self.with_pdf(id, |pdf| pdf.recognize_text()));
+                    tasks.extend(read);
+                }
+                Task::batch(tasks)
+            }
             Message::WindowFocused(id) => {
                 self.focused = Some(id);
                 // Back from the system's own dialogs or settings, where the

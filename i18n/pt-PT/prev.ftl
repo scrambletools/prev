@@ -474,6 +474,7 @@ settings-remember-note = A janela inicial mostra os ficheiros recentes e um PDF 
 settings-scans = Digitalizações
 settings-recognize = Reconhecer texto em digitalizações
 settings-recognize-note = Encontra as palavras em PDF digitalizados para que as possa procurar, selecionar, copiar e realçar. Acontece neste computador e os seus ficheiros ficam como estão.
+phone-recognize-note = Encontra as palavras em PDF digitalizados para que as possa procurar, selecionar, copiar e realçar. Acontece neste dispositivo e os seus ficheiros ficam como estão.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Ativar esta opção transfere { $languages }: { $size }.

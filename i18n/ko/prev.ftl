@@ -549,6 +549,7 @@ settings-remember-note = 시작 창에 최근 파일이 표시되고 PDF는 마�
 settings-scans = 스캔
 settings-recognize = 스캔에서 텍스트 인식
 settings-recognize-note = 스캔한 PDF에서 단어를 찾아 검색, 선택, 복사, 강조 표시할 수 있게 합니다. 이 컴퓨터에서 처리되며 파일은 그대로 유지됩니다.
+phone-recognize-note = 스캔한 PDF에서 단어를 찾아 검색, 선택, 복사, 강조 표시할 수 있게 합니다. 이 기기에서 처리되며 파일은 그대로 유지됩니다.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = 켜면 { $languages }을(를) 다운로드합니다: { $size }.

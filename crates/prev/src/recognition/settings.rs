@@ -1,4 +1,4 @@
-//! Settings > General > Scans: whether text is recognized in scanned PDFs,
+//! The settings for scans: whether text is recognized in scanned PDFs,
 //! and the languages it is recognized in, which prev downloads.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -6,18 +6,18 @@ use std::collections::{BTreeMap, VecDeque};
 use iced::futures::channel::mpsc;
 use iced::widget::{progress_bar, space};
 use iced::{Center, Element, Fill, Task};
-use prev::i18n::Describe;
-use prev::info::human_size;
-use prev::recognition::{self, DownloadError, Language, Languages};
-use prev::ui::button::Kind;
-use prev::ui::{self, Icon, Type, component, style};
-use prev::{column, row};
 use prev_pdf::worker::Ticket;
+use prev_store::settings::Settings;
 
-use super::{Message, Prev, TabId};
+use crate::i18n::Describe;
+use crate::info::human_size;
+use crate::recognition::{self, DownloadError, Language, Languages};
+use crate::ui::button::Kind;
+use crate::ui::{self, Icon, Type, component, style};
+use crate::{column, row};
 
 #[derive(Debug, Clone)]
-pub enum RecognitionMessage {
+pub enum Message {
     Toggled(bool),
     Add(&'static Language),
     Remove(&'static Language),
@@ -28,9 +28,20 @@ pub enum RecognitionMessage {
     Downloaded(u64, Result<(), DownloadError>),
 }
 
+/// What a message asks of the app.
+#[must_use]
+#[derive(Default)]
+pub struct Asks {
+    pub task: Option<Task<Message>>,
+    /// The settings changed, and are to be saved.
+    pub save: bool,
+    /// The languages scans are read in changed, and open documents are to take them up.
+    pub reread: bool,
+}
+
 /// The languages being downloaded, one at a time.
 #[derive(Default)]
-pub(super) struct Downloads {
+pub struct Downloads {
     running: Option<Download>,
     waiting: VecDeque<&'static Language>,
     failed: BTreeMap<&'static str, DownloadError>,
@@ -114,7 +125,7 @@ impl Downloads {
         let (sender, messages) = mpsc::unbounded();
         std::thread::spawn(move || {
             let send = |message| {
-                let _ = sender.unbounded_send(Message::Recognition(message));
+                let _ = sender.unbounded_send(message);
             };
             // A message for each percent is enough.
             let mut shown = 0;
@@ -123,12 +134,12 @@ impl Downloads {
                     let percent = received * 100 / language.size;
                     if percent != shown {
                         shown = percent;
-                        send(RecognitionMessage::Received(id, received));
+                        send(Message::Received(id, received));
                     }
                 }),
-                None => Err(DownloadError::Save(prev::fl!("settings-no-location"))),
+                None => Err(DownloadError::Save(crate::fl!("settings-no-location"))),
             };
-            send(RecognitionMessage::Downloaded(id, result));
+            send(Message::Downloaded(id, result));
         });
         Task::run(messages, |message| message)
     }
@@ -155,143 +166,158 @@ fn chosen(codes: &[String]) -> Vec<&'static Language> {
     languages
 }
 
-impl Prev {
+/// Reads scans in the languages that are downloaded.
+fn use_languages(settings: &Settings) {
+    let languages = recognition::folder().and_then(|folder| {
+        let names: Vec<String> = chosen(&settings.recognize_languages)
+            .into_iter()
+            .filter(|language| recognition::is_downloaded(&folder, language))
+            .map(|language| language.code.to_owned())
+            .collect();
+        let on = settings.recognize_text && !names.is_empty();
+        on.then_some(Languages { folder, names })
+    });
+    recognition::set_languages(languages);
+}
+
+impl Downloads {
     /// Takes up recognition as the settings have it when prev starts:
     /// downloads what is missing and deletes what is not in use.
-    pub(super) fn start_recognition(&mut self) -> Task<Message> {
+    pub fn start(&mut self, settings: &Settings) -> Task<Message> {
         let Some(folder) = recognition::folder() else {
             return Task::none();
         };
         let mut languages = Vec::new();
-        if self.settings.recognize_text {
-            languages = chosen(&self.settings.recognize_languages);
+        if settings.recognize_text {
+            languages = chosen(&settings.recognize_languages);
         }
         recognition::tidy(&folder, &languages);
         for language in languages {
             if !recognition::is_downloaded(&folder, language) {
-                self.downloads.wait_for(language);
+                self.wait_for(language);
             }
         }
-        Task::batch([self.downloads.start_next(), self.use_languages()])
+        use_languages(settings);
+        self.start_next()
     }
 
-    pub(super) fn recognition_update(&mut self, message: RecognitionMessage) -> Task<Message> {
+    pub fn update(&mut self, settings: &mut Settings, message: Message) -> Asks {
         match message {
-            RecognitionMessage::Toggled(on) => {
-                self.downloads.forget_all();
-                self.settings.recognize_text = on;
-                self.settings.recognize_languages = if on {
-                    recognition::first_languages(&prev::i18n::language().tag)
+            Message::Toggled(on) => {
+                self.forget_all();
+                settings.recognize_text = on;
+                settings.recognize_languages = if on {
+                    recognition::first_languages(&crate::i18n::language().tag)
                         .into_iter()
                         .map(|language| language.code.to_owned())
                         .collect()
                 } else {
                     Vec::new()
                 };
-                self.save_settings();
-                self.start_recognition()
+                Asks {
+                    task: Some(self.start(settings)),
+                    save: true,
+                    reread: true,
+                }
             }
-            RecognitionMessage::Add(language) => {
-                let codes = &mut self.settings.recognize_languages;
-                if !codes.iter().any(|code| code == language.code) {
+            Message::Add(language) => {
+                let codes = &mut settings.recognize_languages;
+                let save = !codes.iter().any(|code| code == language.code);
+                if save {
                     codes.push(language.code.to_owned());
-                    self.save_settings();
                 }
+                self.wait_for(language);
                 if recognition::BUNDLED {
-                    return self.use_languages();
+                    use_languages(settings);
                 }
-                self.downloads.wait_for(language);
-                self.downloads.start_next()
+                Asks {
+                    task: Some(self.start_next()),
+                    save,
+                    reread: recognition::BUNDLED,
+                }
             }
-            RecognitionMessage::Retry(language) => {
-                self.downloads.wait_for(language);
-                self.downloads.start_next()
+            Message::Retry(language) => {
+                self.wait_for(language);
+                Asks {
+                    task: Some(self.start_next()),
+                    ..Asks::default()
+                }
             }
-            RecognitionMessage::Remove(language) => {
-                self.settings
+            Message::Remove(language) => {
+                settings
                     .recognize_languages
                     .retain(|code| code != language.code);
-                self.save_settings();
-                self.downloads.forget(language);
+                self.forget(language);
                 if let Some(folder) = recognition::folder() {
                     recognition::delete(&folder, language);
                 }
-                Task::batch([self.downloads.start_next(), self.use_languages()])
+                use_languages(settings);
+                Asks {
+                    task: Some(self.start_next()),
+                    save: true,
+                    reread: true,
+                }
             }
-            RecognitionMessage::Received(id, received) => {
-                if let Some(running) = &mut self.downloads.running
+            Message::Received(id, received) => {
+                if let Some(running) = &mut self.running
                     && running.id == id
                 {
                     running.received = received;
                 }
-                Task::none()
+                Asks::default()
             }
-            RecognitionMessage::Downloaded(id, result) => {
-                if self.downloads.finished(id, result).is_none() {
-                    return Task::none();
+            Message::Downloaded(id, result) => {
+                if self.finished(id, result).is_none() {
+                    return Asks::default();
                 }
                 // Once, with all of them, so pages are not read twice.
-                if self.downloads.is_done() {
-                    self.use_languages()
+                if self.is_done() {
+                    use_languages(settings);
+                    Asks {
+                        reread: true,
+                        ..Asks::default()
+                    }
                 } else {
-                    self.downloads.start_next()
+                    Asks {
+                        task: Some(self.start_next()),
+                        ..Asks::default()
+                    }
                 }
             }
         }
     }
 
-    /// Reads scans in the languages that are downloaded, in every window.
-    fn use_languages(&mut self) -> Task<Message> {
-        let languages = recognition::folder().and_then(|folder| {
-            let names: Vec<String> = chosen(&self.settings.recognize_languages)
-                .into_iter()
-                .filter(|language| recognition::is_downloaded(&folder, language))
-                .map(|language| language.code.to_owned())
-                .collect();
-            let on = self.settings.recognize_text && !names.is_empty();
-            on.then_some(Languages { folder, names })
-        });
-        recognition::set_languages(languages);
-        let windows: Vec<TabId> = self.tabs.keys().copied().collect();
-        Task::batch(
-            windows
-                .into_iter()
-                .map(|id| self.with_pdf(id, |pdf| pdf.recognize_text())),
-        )
-    }
-
     /// The switch, and while it is on, the languages.
-    pub(super) fn recognition_settings(&self) -> Element<'_, Message> {
-        let send = Message::Recognition;
+    pub fn view<'a>(&'a self, settings: &Settings, note: String) -> Element<'a, Message> {
         let small = |text: String| {
             ui::aligned(ui::styled(text, Type::BodySmall).style(style::on_surface_variant))
         };
-        let on = self.settings.recognize_text;
-        let mut rows = column![prev::ui::settings::switch_row(
-            prev::fl!("settings-recognize"),
-            prev::fl!("settings-recognize-note"),
+        let on = settings.recognize_text;
+        let mut rows = column![crate::ui::settings::switch_row(
+            crate::fl!("settings-recognize"),
+            note,
             on,
-            |on| Message::Recognition(RecognitionMessage::Toggled(on)),
+            Message::Toggled,
         )]
         .spacing(12);
         if !on {
-            let first = recognition::first_languages(&prev::i18n::language().tag);
+            let first = recognition::first_languages(&crate::i18n::language().tag);
             let size = first.iter().map(|language| language.size).sum();
             let names: Vec<&str> = first.iter().map(|language| language.name).collect();
             if recognition::BUNDLED {
                 return rows.into();
             }
             return rows
-                .push(small(prev::fl!(
+                .push(small(crate::fl!(
                     "settings-recognize-download",
                     languages = names.join(", "),
                     size = human_size(size)
                 )))
                 .into();
         }
-        let languages = chosen(&self.settings.recognize_languages);
+        let languages = chosen(&settings.recognize_languages);
         if languages.is_empty() {
-            rows = rows.push(small(prev::fl!("settings-recognize-none")));
+            rows = rows.push(small(crate::fl!("settings-recognize-none")));
         }
         for &language in &languages {
             rows = rows.push(self.language_row(language));
@@ -301,11 +327,9 @@ impl Prev {
             .map(Choice)
             .collect();
         rows.push(
-            ui::dropdown::pick(others, None, move |choice: Choice| {
-                send(RecognitionMessage::Add(choice.0))
-            })
-            .placeholder(prev::i18n::lasting(prev::fl!("settings-recognize-add")))
-            .width(Fill),
+            ui::dropdown::pick(others, None, move |choice: Choice| Message::Add(choice.0))
+                .placeholder(crate::i18n::lasting(crate::fl!("settings-recognize-add")))
+                .width(Fill),
         )
         .into()
     }
@@ -314,20 +338,19 @@ impl Prev {
     fn language_row(&self, language: &'static Language) -> Element<'_, Message> {
         let size = human_size(language.size);
         let running = self
-            .downloads
             .running
             .as_ref()
             .filter(|running| running.language == language);
-        let failed = self.downloads.failed.get(language.code);
+        let failed = self.failed.get(language.code);
         let detail = match (running, failed) {
-            (Some(running), _) => prev::fl!(
+            (Some(running), _) => crate::fl!(
                 "settings-recognize-progress",
                 done = human_size(running.received),
                 size = size
             ),
             (None, Some(error)) => error.describe(),
-            (None, None) if self.downloads.waiting.contains(&language) => {
-                prev::fl!("settings-recognize-waiting", size = size)
+            (None, None) if self.waiting.contains(&language) => {
+                crate::fl!("settings-recognize-waiting", size = size)
             }
             (None, None) => size,
         };
@@ -343,8 +366,8 @@ impl Prev {
             None => space().into(),
         };
         let again: Element<'_, Message> = if failed.is_some() {
-            ui::button(Kind::Text, prev::fl!("settings-recognize-retry"))
-                .on_press(Message::Recognition(RecognitionMessage::Retry(language)))
+            ui::button(Kind::Text, crate::fl!("settings-recognize-retry"))
+                .on_press(Message::Retry(language))
                 .into()
         } else {
             space().into()
@@ -359,9 +382,8 @@ impl Prev {
             .width(Fill),
             again,
             component::tip(
-                ui::icon_button(Icon::Delete)
-                    .on_press(Message::Recognition(RecognitionMessage::Remove(language))),
-                prev::fl!("settings-recognize-remove", language = language.name)
+                ui::icon_button(Icon::Delete).on_press(Message::Remove(language)),
+                crate::fl!("settings-recognize-remove", language = language.name)
             ),
         ]
         .spacing(8)

@@ -565,6 +565,7 @@ settings-remember-note = शुरुआती विंडो हाल की 
 settings-scans = स्कैन
 settings-recognize = स्कैन में टेक्स्ट पहचानें
 settings-recognize-note = स्कैन की गई PDF में शब्द ढूँढता है, ताकि आप उन्हें खोज, चुन, कॉपी और हाइलाइट कर सकें। यह इसी कंप्यूटर पर होता है और आपकी फ़ाइलें जैसी हैं वैसी ही रहती हैं।
+phone-recognize-note = स्कैन की गई PDF में शब्द ढूँढता है, ताकि आप उन्हें खोज, चुन, कॉपी और हाइलाइट कर सकें। यह इसी डिवाइस पर होता है और आपकी फ़ाइलें जैसी हैं वैसी ही रहती हैं।
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = इसे चालू करने पर { $languages } डाउनलोड होगी: { $size }।

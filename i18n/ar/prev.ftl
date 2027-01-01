@@ -593,6 +593,7 @@ settings-remember-note = تعرض نافذة البدء الملفات الأخ�
 settings-scans = المستندات الممسوحة
 settings-recognize = التعرّف على النص في المستندات الممسوحة
 settings-recognize-note = يعثر على الكلمات في ملفات PDF الممسوحة ضوئيًا، لتتمكن من البحث فيها وتحديدها ونسخها وتمييزها. يحدث ذلك على هذا الكمبيوتر، وتبقى ملفاتك كما هي.
+phone-recognize-note = يعثر على الكلمات في ملفات PDF الممسوحة ضوئيًا، لتتمكن من البحث فيها وتحديدها ونسخها وتمييزها. يحدث ذلك على هذا الجهاز، وتبقى ملفاتك كما هي.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = تشغيل هذا الخيار ينزّل { $languages }: { $size }.

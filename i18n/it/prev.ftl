@@ -557,6 +557,7 @@ settings-remember-note = La finestra iniziale elenca i file recenti e un PDF si 
 settings-scans = Scansioni
 settings-recognize = Riconosci il testo nelle scansioni
 settings-recognize-note = Trova le parole nei PDF scansionati, così puoi cercarle, selezionarle, copiarle ed evidenziarle. Avviene su questo computer e i tuoi file restano come sono.
+phone-recognize-note = Trova le parole nei PDF scansionati, così puoi cercarle, selezionarle, copiarle ed evidenziarle. Avviene su questo dispositivo e i tuoi file restano come sono.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Attivando l'opzione viene scaricato { $languages }: { $size }.

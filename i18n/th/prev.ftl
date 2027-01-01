@@ -456,6 +456,7 @@ settings-remember-note = หน้าต่างเริ่มต้นแส�
 settings-scans = เอกสารสแกน
 settings-recognize = จดจำข้อความในเอกสารสแกน
 settings-recognize-note = ค้นหาคำใน PDF ที่สแกนไว้ เพื่อให้คุณค้นหา เลือก คัดลอก และไฮไลต์ได้ ทั้งหมดทำบนคอมพิวเตอร์เครื่องนี้ และไฟล์ของคุณยังคงเดิม
+phone-recognize-note = ค้นหาคำใน PDF ที่สแกนไว้ เพื่อให้คุณค้นหา เลือก คัดลอก และไฮไลต์ได้ ทั้งหมดทำบนอุปกรณ์เครื่องนี้ และไฟล์ของคุณยังคงเดิม
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = การเปิดตัวเลือกนี้จะดาวน์โหลด { $languages }: { $size }

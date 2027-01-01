@@ -560,6 +560,7 @@ settings-remember-note = La fenêtre d'accueil affiche les fichiers récents et 
 settings-scans = Documents numérisés
 settings-recognize = Reconnaître le texte des documents numérisés
 settings-recognize-note = Trouve les mots des PDF numérisés pour que vous puissiez les rechercher, les sélectionner, les copier et les surligner. Tout se passe sur cet ordinateur et vos fichiers restent tels quels.
+phone-recognize-note = Trouve les mots des PDF numérisés pour que vous puissiez les rechercher, les sélectionner, les copier et les surligner. Tout se passe sur cet appareil et vos fichiers restent tels quels.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = L'activation télécharge { $languages } : { $size }.

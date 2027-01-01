@@ -560,6 +560,7 @@ settings-remember-note = Het startvenster toont recente bestanden en een pdf ope
 settings-scans = Scans
 settings-recognize = Tekst in scans herkennen
 settings-recognize-note = Vindt de woorden in gescande pdf's, zodat je ze kunt zoeken, selecteren, kopiëren en markeren. Dat gebeurt op deze computer en je bestanden blijven zoals ze zijn.
+phone-recognize-note = Vindt de woorden in gescande pdf's, zodat je ze kunt zoeken, selecteren, kopiëren en markeren. Dat gebeurt op dit apparaat en je bestanden blijven zoals ze zijn.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Als je dit aanzet, wordt { $languages } gedownload: { $size }.

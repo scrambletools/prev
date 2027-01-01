@@ -467,6 +467,7 @@ settings-remember-note = A kezdőablak a legutóbbi fájlokat mutatja, a PDF ped
 settings-scans = Beolvasott oldalak
 settings-recognize = Szöveg felismerése a beolvasott oldalakon
 settings-recognize-note = Megkeresi a szavakat a beolvasott PDF-ekben, így kereshet bennük, kijelölheti, másolhatja és kiemelheti őket. Mindez ezen a számítógépen történik, a fájljai pedig változatlanok maradnak.
+phone-recognize-note = Megkeresi a szavakat a beolvasott PDF-ekben, így kereshet bennük, kijelölheti, másolhatja és kiemelheti őket. Mindez ezen az eszközön történik, a fájljai pedig változatlanok maradnak.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Bekapcsoláskor letöltődik: { $languages }, { $size }.

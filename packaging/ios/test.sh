@@ -44,4 +44,18 @@ for kind in "iPhone 17" "iPad Pro*"; do
     xcrun simctl shutdown "$id"
 done
 rm -rf "$results"/*.xcresult
+if [ -n "${PICTURES_IN_LOG:-}" ]; then
+    grep -hE "printing|panicked|UIPrint" "$results"/*.log | cut -c1-300 | head -60 || true
+    python3 - "$results" <<'PICTURES'
+import base64, json, pathlib, subprocess, sys
+for manifest in sorted(pathlib.Path(sys.argv[1]).glob("*/manifest.json")):
+    for test in json.loads(manifest.read_text()):
+        for picture in test["attachments"]:
+            file = manifest.parent / picture["exportedFileName"]
+            name = picture["suggestedHumanReadableName"].split("_")[0]
+            small = pathlib.Path("/tmp/small.jpg")
+            subprocess.run(["sips", "-Z", "560", "-s", "format", "jpeg", "-s", "formatOptions", "50", file, "--out", small], stdout=subprocess.DEVNULL)
+            print("picture", manifest.parent.name, name, base64.b64encode(small.read_bytes()).decode())
+PICTURES
+fi
 exit "$failed"

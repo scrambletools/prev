@@ -87,6 +87,9 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIActivity", "UIActivityViewController", "UIApplication", "UIInterface", "UIPopoverPresentationController", "UIPopoverSupport", "UIPresentationController", "UIPrintInfo", "UIPrintInteractionController", "UIResponder", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation"] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "1"
+
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
 windows-core = "0.62"

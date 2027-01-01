@@ -5,6 +5,7 @@ use iced::{Center, Element, Fill, Padding, Task};
 use prev::fl;
 use prev::look;
 use prev::recents;
+use prev::recognition::settings::{self as recognizing, Downloads};
 use prev::ui::appearance::Appearance;
 use prev::ui::button::{self, Kind};
 use prev::ui::following::{self, Accent};
@@ -36,11 +37,15 @@ pub enum Message {
     Settled,
     Animations(bool),
     RememberFiles(bool),
+    Recognition(recognizing::Message),
+    /// The languages scans are read in changed.
+    Reread,
 }
 
 pub struct State {
     pub settings: Settings,
     pub page: Option<Page>,
+    downloads: Downloads,
     error: Option<String>,
 }
 
@@ -64,6 +69,7 @@ impl State {
         let state = Self {
             settings,
             page: None,
+            downloads: Downloads::default(),
             error,
         };
         state.speak();
@@ -85,6 +91,12 @@ impl State {
         self.error = failed.map(|error| fl!("settings-save-failed", error = error.to_string()));
     }
 
+    pub fn start_recognition(&mut self) -> Task<Message> {
+        self.downloads
+            .start(&self.settings)
+            .map(Message::Recognition)
+    }
+
     /// Closes a page; false if none is open.
     pub fn back(&mut self) -> bool {
         match self.page {
@@ -102,6 +114,19 @@ impl State {
                 self.page = page;
                 return Task::none();
             }
+            Message::Recognition(message) => {
+                let asks = self.downloads.update(settings, message);
+                if asks.save {
+                    self.save();
+                }
+                let task = asks.task.unwrap_or_else(Task::none);
+                let reread = asks.reread.then(|| Task::done(Message::Reread));
+                return Task::batch([
+                    task.map(Message::Recognition),
+                    reread.unwrap_or_else(Task::none),
+                ]);
+            }
+            Message::Reread => return Task::none(),
             Message::CornerRadius(radius) => {
                 settings.corner_radius = radius;
                 shape::set_surface(radius);
@@ -241,6 +266,10 @@ impl State {
                 settings.animations,
                 Message::Animations,
             ),
+            component::section(fl!("settings-scans")),
+            self.downloads
+                .view(settings, fl!("phone-recognize-note"))
+                .map(Message::Recognition),
             component::section(fl!("app-recent")),
             switch_row(
                 fl!("settings-remember"),

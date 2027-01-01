@@ -242,7 +242,8 @@ impl Mobile {
         mobile.look();
         let given = std::env::args_os().nth(1);
         let given = given.map_or_else(Task::none, |path| Task::done(Message::Open(path.into())));
-        (mobile, given)
+        let recognition = mobile.settings.start_recognition().map(Message::Settings);
+        (mobile, Task::batch([recognition, given]))
     }
 
     fn theme(&self) -> Theme {
@@ -329,6 +330,9 @@ impl Mobile {
                 self.system.update(change);
                 self.look();
                 Task::none()
+            }
+            Message::Settings(settings::Message::Reread) => {
+                self.view_pdf(PdfWindow::recognize_text)
             }
             Message::Settings(message) => {
                 let task = self.settings.update(message).map(Message::Settings);

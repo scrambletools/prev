@@ -7,6 +7,10 @@ on:
         description: Try it in the simulators
         type: boolean
         default: true
+      pictures:
+        description: Show the simulators' pictures in the log too
+        type: boolean
+        default: false
       sign:
         description: Try signing it for the App Store, uploading nothing
         type: boolean
@@ -45,6 +49,8 @@ jobs:
           path: target/ios
       - run: brew install xcodegen
       - run: packaging/ios/test.sh target/ios/prev.app target/ios-results
+        env:
+          PICTURES_IN_LOG: ${{ inputs.pictures && '1' || '' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:

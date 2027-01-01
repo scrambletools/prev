@@ -557,6 +557,7 @@ settings-remember-note = Başlangıç penceresi son dosyaları listeler ve PDF k
 settings-scans = Taramalar
 settings-recognize = Taramalardaki metni tanı
 settings-recognize-note = Taranmış PDF'lerdeki sözcükleri bulur; böylece onları arayabilir, seçebilir, kopyalayabilir ve vurgulayabilirsiniz. Bu işlem bu bilgisayarda yapılır ve dosyalarınız olduğu gibi kalır.
+phone-recognize-note = Taranmış PDF'lerdeki sözcükleri bulur; böylece onları arayabilir, seçebilir, kopyalayabilir ve vurgulayabilirsiniz. Bu işlem bu aygıtta yapılır ve dosyalarınız olduğu gibi kalır.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Bunu açınca { $languages } indirilir: { $size }.

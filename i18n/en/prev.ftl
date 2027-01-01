@@ -576,6 +576,7 @@ settings-remember-note = The start window lists recent files, and a PDF opens wh
 settings-scans = Scans
 settings-recognize = Recognize text in scans
 settings-recognize-note = Finds the words in scanned PDFs, so you can search, select, copy and highlight them. It happens on this computer, and your files stay as they are.
+phone-recognize-note = Finds the words in scanned PDFs, so you can search, select, copy and highlight them. It happens on this device, and your files stay as they are.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Turning this on downloads { $languages }: { $size }.

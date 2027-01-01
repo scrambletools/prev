@@ -580,6 +580,7 @@ settings-remember-note = Okno startowe pokazuje ostatnie pliki, a PDF otwiera si
 settings-scans = Skany
 settings-recognize = Rozpoznawaj tekst w skanach
 settings-recognize-note = Znajduje słowa w zeskanowanych plikach PDF, aby można je było wyszukiwać, zaznaczać, kopiować i wyróżniać. Odbywa się to na tym komputerze, a pliki pozostają bez zmian.
+phone-recognize-note = Znajduje słowa w zeskanowanych plikach PDF, aby można je było wyszukiwać, zaznaczać, kopiować i wyróżniać. Odbywa się to na tym urządzeniu, a pliki pozostają bez zmian.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Włączenie pobiera { $languages }: { $size }.

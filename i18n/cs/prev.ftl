@@ -490,6 +490,7 @@ settings-remember-note = Úvodní okno ukazuje nedávné soubory a PDF se otevř
 settings-scans = Skeny
 settings-recognize = Rozpoznávat text ve skenech
 settings-recognize-note = Najde slova v naskenovaných PDF, takže je můžete hledat, vybírat, kopírovat a zvýrazňovat. Probíhá to v tomto počítači a vaše soubory zůstanou, jak jsou.
+phone-recognize-note = Najde slova v naskenovaných PDF, takže je můžete hledat, vybírat, kopírovat a zvýrazňovat. Probíhá to v tomto zařízení a vaše soubory zůstanou, jak jsou.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Zapnutím se stáhne { $languages }: { $size }.

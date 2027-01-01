@@ -2,6 +2,7 @@
 //! prev downloads when the user turns it on, and the thread that reads.
 
 mod languages;
+pub mod settings;
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -250,7 +251,7 @@ fn agent() -> ureq::Agent {
             .timeout_recv_body(Some(Duration::from_secs(15 * 60)))
             .tls_config(
                 TlsConfig::builder()
-                    .root_certs(RootCerts::PlatformVerifier)
+                    .root_certs(roots())
                     .unversioned_rustls_crypto_provider(Arc::new(
                         rustls::crypto::aws_lc_rs::default_provider(),
                     ))
@@ -258,6 +259,21 @@ fn agent() -> ureq::Agent {
             )
             .build(),
     )
+}
+
+#[cfg(not(target_os = "android"))]
+fn roots() -> RootCerts {
+    RootCerts::PlatformVerifier
+}
+
+/// Android's own verifier needs a Java library, so these are Mozilla's.
+#[cfg(target_os = "android")]
+fn roots() -> RootCerts {
+    let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter();
+    roots
+        .map(|root| ureq::tls::Certificate::from_der(root))
+        .collect::<Vec<_>>()
+        .into()
 }
 
 /// What scans are read in; none while recognition is off.

@@ -473,6 +473,7 @@ settings-remember-note = La finestra d'inici mostra els fitxers recents, i un PD
 settings-scans = Documents escanejats
 settings-recognize = Reconeix el text dels documents escanejats
 settings-recognize-note = Troba les paraules dels PDF escanejats perquè les puguis cercar, seleccionar, copiar i ressaltar. Es fa en aquest ordinador i els teus fitxers queden com estan.
+phone-recognize-note = Troba les paraules dels PDF escanejats perquè les puguis cercar, seleccionar, copiar i ressaltar. Es fa en aquest dispositiu i els teus fitxers queden com estan.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = En activar-ho es baixa { $languages }: { $size }.

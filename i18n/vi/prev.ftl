@@ -457,6 +457,7 @@ settings-remember-note = Cửa sổ bắt đầu liệt kê các tệp gần đ�
 settings-scans = Bản quét
 settings-recognize = Nhận dạng văn bản trong bản quét
 settings-recognize-note = Tìm các từ trong PDF được quét để bạn có thể tìm kiếm, chọn, sao chép và tô sáng. Việc này diễn ra trên máy tính này, và các tệp của bạn vẫn giữ nguyên.
+phone-recognize-note = Tìm các từ trong PDF được quét để bạn có thể tìm kiếm, chọn, sao chép và tô sáng. Việc này diễn ra trên thiết bị này, và các tệp của bạn vẫn giữ nguyên.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Bật mục này sẽ tải xuống { $languages }: { $size }.

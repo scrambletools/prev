@@ -557,6 +557,7 @@ settings-remember-note = پنجرهٔ آغاز پرونده‌های اخیر ر
 settings-scans = اسکن‌ها
 settings-recognize = تشخیص متن در اسکن‌ها
 settings-recognize-note = واژه‌های PDFهای اسکن‌شده را پیدا می‌کند تا بتوانید آن‌ها را جستجو، انتخاب، کپی و برجسته کنید. این کار روی همین رایانه انجام می‌شود و پرونده‌هایتان همان‌طور که هستند می‌مانند.
+phone-recognize-note = واژه‌های PDFهای اسکن‌شده را پیدا می‌کند تا بتوانید آن‌ها را جستجو، انتخاب، کپی و برجسته کنید. این کار روی همین دستگاه انجام می‌شود و پرونده‌هایتان همان‌طور که هستند می‌مانند.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = با روشن کردن آن، { $languages } بارگیری می‌شود: { $size }.

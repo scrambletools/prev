@@ -585,6 +585,7 @@ settings-remember-note = У початковому вікні показано �
 settings-scans = Скани
 settings-recognize = Розпізнавати текст у сканах
 settings-recognize-note = Знаходить слова у відсканованих PDF, щоб їх можна було шукати, виділяти, копіювати й підсвічувати. Усе відбувається на цьому комп'ютері, а ваші файли залишаються без змін.
+phone-recognize-note = Знаходить слова у відсканованих PDF, щоб їх можна було шукати, виділяти, копіювати й підсвічувати. Усе відбувається на цьому пристрої, а ваші файли залишаються без змін.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Після ввімкнення завантажиться { $languages }: { $size }.

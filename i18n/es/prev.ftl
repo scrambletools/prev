@@ -557,6 +557,7 @@ settings-remember-note = La ventana de inicio muestra los archivos recientes y u
 settings-scans = Escaneos
 settings-recognize = Reconocer texto en escaneos
 settings-recognize-note = Encuentra las palabras de los PDF escaneados para que puedas buscarlas, seleccionarlas, copiarlas y resaltarlas. Se hace en este ordenador y tus archivos quedan como están.
+phone-recognize-note = Encuentra las palabras de los PDF escaneados para que puedas buscarlas, seleccionarlas, copiarlas y resaltarlas. Se hace en este dispositivo y tus archivos quedan como están.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Al activarlo se descarga { $languages }: { $size }.

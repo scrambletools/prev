@@ -482,6 +482,7 @@ settings-remember-note = Fereastra de pornire arată fișierele recente, iar un 
 settings-scans = Scanări
 settings-recognize = Recunoaște textul din scanări
 settings-recognize-note = Găsește cuvintele din PDF-urile scanate, ca să le puteți căuta, selecta, copia și evidenția. Totul se petrece pe acest computer, iar fișierele rămân așa cum sunt.
+phone-recognize-note = Găsește cuvintele din PDF-urile scanate, ca să le puteți căuta, selecta, copia și evidenția. Totul se petrece pe acest dispozitiv, iar fișierele rămân așa cum sunt.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Activarea descarcă { $languages }: { $size }.

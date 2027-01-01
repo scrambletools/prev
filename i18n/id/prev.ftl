@@ -457,6 +457,7 @@ settings-remember-note = Jendela awal menampilkan file terbaru, dan PDF terbuka 
 settings-scans = Hasil pindai
 settings-recognize = Kenali teks pada hasil pindai
 settings-recognize-note = Menemukan kata-kata dalam PDF hasil pindai agar Anda dapat mencari, memilih, menyalin, dan menyorotnya. Ini dilakukan di komputer ini, dan file Anda tetap apa adanya.
+phone-recognize-note = Menemukan kata-kata dalam PDF hasil pindai agar Anda dapat mencari, memilih, menyalin, dan menyorotnya. Ini dilakukan di perangkat ini, dan file Anda tetap apa adanya.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Mengaktifkan ini akan mengunduh { $languages }: { $size }.

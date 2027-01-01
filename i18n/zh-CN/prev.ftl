@@ -530,6 +530,7 @@ settings-remember-note = 开始窗口会列出最近的文件，PDF 会在您上
 settings-scans = 扫描件
 settings-recognize = 识别扫描件中的文字
 settings-recognize-note = 找出扫描版 PDF 中的文字，以便您搜索、选择、复制和高亮显示。识别在这台电脑上进行，您的文件保持不变。
+phone-recognize-note = 找出扫描版 PDF 中的文字，以便您搜索、选择、复制和高亮显示。识别在这台设备上进行，您的文件保持不变。
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = 开启后将下载 { $languages }：{ $size }。

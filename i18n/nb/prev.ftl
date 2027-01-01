@@ -464,6 +464,7 @@ settings-remember-note = Startvinduet viser nylige filer, og en PDF åpnes der d
 settings-scans = Skanninger
 settings-recognize = Gjenkjenn tekst i skanninger
 settings-recognize-note = Finner ordene i skannede PDF-er, så du kan søke i, merke, kopiere og utheve dem. Det skjer på denne datamaskinen, og filene dine forblir som de er.
+phone-recognize-note = Finner ordene i skannede PDF-er, så du kan søke i, merke, kopiere og utheve dem. Det skjer på denne enheten, og filene dine forblir som de er.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Når du slår dette på, lastes { $languages } ned: { $size }.

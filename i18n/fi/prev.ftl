@@ -465,6 +465,7 @@ settings-remember-note = Aloitusikkuna näyttää viimeisimmät tiedostot, ja PD
 settings-scans = Skannaukset
 settings-recognize = Tunnista teksti skannauksista
 settings-recognize-note = Löytää sanat skannatuista PDF-tiedostoista, jotta voit hakea, valita, kopioida ja korostaa niitä. Tämä tapahtuu tällä tietokoneella, ja tiedostosi pysyvät ennallaan.
+phone-recognize-note = Löytää sanat skannatuista PDF-tiedostoista, jotta voit hakea, valita, kopioida ja korostaa niitä. Tämä tapahtuu tällä laitteella, ja tiedostosi pysyvät ennallaan.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Käyttöönotto lataa: { $languages }, { $size }.

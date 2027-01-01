@@ -530,6 +530,7 @@ settings-remember-note = 開始ウインドウに最近使ったファイルを�
 settings-scans = スキャン
 settings-recognize = スキャンの文字を認識する
 settings-recognize-note = スキャンしたPDFから文字を見つけ、検索、選択、コピー、ハイライトができるようにします。処理はこのコンピュータで行われ、ファイルは変更されません。
+phone-recognize-note = スキャンしたPDFから文字を見つけ、検索、選択、コピー、ハイライトができるようにします。処理はこのデバイスで行われ、ファイルは変更されません。
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = オンにすると{ $languages }をダウンロードします（{ $size }）。

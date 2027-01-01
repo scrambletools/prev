@@ -472,6 +472,7 @@ settings-remember-note = Dirisha la kuanzia linaonyesha faili za hivi karibuni, 
 settings-scans = Hati zilizochanganuliwa
 settings-recognize = Tambua maandishi katika hati zilizochanganuliwa
 settings-recognize-note = Hupata maneno katika PDF zilizochanganuliwa ili uweze kuyatafuta, kuyachagua, kuyanakili na kuyaangazia. Hufanyika kwenye kompyuta hii, na faili zako hubaki kama zilivyo.
+phone-recognize-note = Hupata maneno katika PDF zilizochanganuliwa ili uweze kuyatafuta, kuyachagua, kuyanakili na kuyaangazia. Hufanyika kwenye kifaa hiki, na faili zako hubaki kama zilivyo.
 # $languages names one or two languages, such as "עברית, English"; $size is
 # a file size such as "5.1 MB".
 settings-recognize-download = Kuwasha hili hupakua { $languages }: { $size }.
