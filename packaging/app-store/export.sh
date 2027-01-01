@@ -35,6 +35,8 @@ app="$archive/Products/Applications/$name.app"
 plist="$app/Contents/Info.plist"
 of() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
 id=$(of CFBundleIdentifier)
+# The owner's answer for test builds only; a version that is sold needs its own.
+[ "${INTERNAL:-}" != true ] || plutil -replace ITSAppUsesNonExemptEncryption -bool false "$plist"
 
 # Xcode signs again with what the app is signed for already.
 allowed="$work/allowed.entitlements"

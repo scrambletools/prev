@@ -122,7 +122,8 @@ For a trial in TestFlight, sign main with
 `gh workflow run app-store.yml -f package=sign -f keep=true`, which keeps the
 package for a day, or without `keep` throws it away. Apple offers such a
 build only to internal testers and never in the store, so it cannot become
-the release. Nothing is uploaded here.
+the release. It is marked as needing no encryption documents, as the iPhone
+and iPad trial is. Nothing is uploaded here.
 
 The plan is that Scramble Tools' publishing repository uploads that package,
 and no App Store key is stored here. That repository is not ready yet. Until
