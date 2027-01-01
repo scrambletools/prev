@@ -17,11 +17,13 @@ size=$(adb shell wm size | awk '{ print $NF }')
 width=${size%x*}
 height=${size#*x}
 top=
-# Android tells of the status bar only once it has drawn it.
+# Android tells of the status bar only once it has drawn it, and grows it past a camera later.
+bars() { adb shell dumpsys window | sed -n 's/.*statusBars.*frame=\[0,0\]\[[0-9]*,\([0-9]*\)\].*/\1/p' | sort -n | tail -1; }
 for _ in $(seq 30); do
-    top=$(adb shell dumpsys window | sed -n 's/.*statusBars.*frame=\[0,0\]\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)
-    [ "${top:-0}" -gt 0 ] && break
-    sleep 2
+    before=$top
+    top=$(bars)
+    [ "${top:-0}" -gt 0 ] && [ "$top" = "$before" ] && break
+    sleep 4
 done
 [ "${top:-0}" -gt 0 ] || { echo "Android shows no status bar" >&2; exit 1; }
 
@@ -76,6 +78,7 @@ give() {
     sleep "$wait"
 }
 
+echo "status bar: $top of $height, at $density dpi"
 adb install -r "$apk"
 adb shell pm clear "$app" >/dev/null
 adb logcat -c
@@ -200,8 +203,8 @@ sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/lo
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
     pids=$(sed -n "s/.*Start proc \([0-9]*\):${app//./\\.}.*/\1/p" "$results/log.txt" | paste -sd '|')
-    grep -E "^[^ ]+ +[^ ]+ +($pids) +[0-9]+ [WEF] |PrintSpooler|PrintManager|PrintActivity|START u0" "$results/log.txt" | cut -c1-260 | tail -250 || true
+    grep -E "^[^ ]+ +[^ ]+ +($pids) +[0-9]+ ([WEF] |I Rust)|PrintSpooler|PrintManager|PrintActivity|START u0" "$results/log.txt" | cut -c1-260 | tail -250 || true
     echo "pictures, in base64:"
-    montage -label '%t' "$results"/*.png -resize 220x -geometry +4+4 -tile 9x -quality 70 jpg:- | base64 -w 4000
+    2>/dev/null montage "$results"/*.png -resize 300x -geometry +4+4 -tile 9x -quality 70 jpg:- | base64 -w 4000
 fi
 exit $failed

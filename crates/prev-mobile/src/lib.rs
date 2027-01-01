@@ -8,7 +8,7 @@ mod settings;
 mod start;
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use iced::futures::channel::oneshot;
 use iced::keyboard::{self, Key, key::Named};
@@ -38,6 +38,7 @@ use original::{Failure, Original};
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const VERSIONS_KEPT: Duration = Duration::from_secs(90 * 24 * 3600);
 const VERSIONS_SIZE: u64 = 500 * 1024 * 1024;
+const BACK_AGAIN: Duration = Duration::from_millis(250);
 const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
 /// Markdown often comes as `application/octet-stream`.
 const MEDIA_TYPES: [&str; 9] = [
@@ -111,6 +112,7 @@ struct Mobile {
     shown: Shown,
     copy: Option<Copy>,
     next: Option<File>,
+    back: Option<Instant>,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
     room: Size,
@@ -230,6 +232,7 @@ impl Mobile {
             shown: Shown::Start(None),
             copy: None,
             next: None,
+            back: None,
             turn: 0,
             room: Size::new(390.0, 844.0),
             scale: 1.0,
@@ -520,6 +523,7 @@ impl Mobile {
                 self.leave();
                 Task::none()
             }
+            Message::Back if self.is_back_again() => Task::none(),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
                 if self.settings.back() {
                     return Task::none();
@@ -556,6 +560,13 @@ impl Mobile {
                 task
             }
         }
+    }
+
+    /// Android's Back button can arrive both as a key and as a gesture.
+    fn is_back_again(&mut self) -> bool {
+        let now = Instant::now();
+        let last = self.back.replace(now);
+        last.is_some_and(|last| now.duration_since(last) < BACK_AGAIN)
     }
 
     fn leave(&mut self) {
