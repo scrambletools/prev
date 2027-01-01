@@ -160,7 +160,7 @@ mod tests {
         fs::write(&path, &archive).unwrap();
         let script = "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print([z.read(n) for n in z.namelist()], z.namelist()[1])";
         let read = std::process::Command::new("python3")
-            .args(["-c", script])
+            .args(["-X", "utf8", "-c", script])
             .arg(&path)
             .output();
         if let Ok(read) = read {

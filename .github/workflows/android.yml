@@ -2,6 +2,11 @@ name: Android trial
 
 on:
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: Show the pictures in the log too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -70,6 +75,8 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu swiftshader_indirect >emulator.log 2>&1 &
       - name: Try it
+        env:
+          PICTURES_IN_LOG: ${{ inputs.pictures && '1' || '' }}
         run: |
           timeout 400 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
           sleep 20

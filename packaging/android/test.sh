@@ -171,11 +171,16 @@ sleep "$wait"
 alive "sharing"
 changes "turning the image" tap "$(px 82)" $((foot - $(px 28)))
 shot 12-turned
+changes "asking about the turned image" give Planting-plan.md text/markdown
+shot 12-asked
+stop
+launch
 changes "opening Markdown" give Planting-plan.md text/markdown
 shot 13-markdown
 stop
 launch
-changes "opening Markdown to edit" give Planting-plan.md text/markdown --grant-write-uri-permission
+changes "opening Markdown to edit" give Planting-plan.md text/markdown \
+    "--grant-write-uri-permission --grant-persistable-uri-permission"
 changes "the editor" bar 70
 shot 14-editing
 changes "typing in the editor" adb shell input text Typed
@@ -193,4 +198,9 @@ shot 18-recent-opened
 alive "opening files"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1
+if [ -n "${PICTURES_IN_LOG:-}" ]; then
+    grep -iE "run.prev|prev *:|print(spooler|manager)|AndroidRuntime" "$results/log.txt" | cut -c1-240 | tail -150
+    echo "pictures, in base64:"
+    montage -label '%t' "$results"/*.png -resize 220x -geometry +4+4 -tile 9x -quality 70 jpg:- | base64 -w 4000
+fi
 exit $failed

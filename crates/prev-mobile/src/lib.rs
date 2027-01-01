@@ -110,6 +110,7 @@ struct Copy {
 struct Mobile {
     shown: Shown,
     copy: Option<Copy>,
+    next: Option<File>,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
     room: Size,
@@ -228,6 +229,7 @@ impl Mobile {
         let mut mobile = Self {
             shown: Shown::Start(None),
             copy: None,
+            next: None,
             turn: 0,
             room: Size::new(390.0, 844.0),
             scale: 1.0,
@@ -438,7 +440,8 @@ impl Mobile {
                 });
                 if closing {
                     self.leave();
-                    return task;
+                    let next = self.next.take().map(|file| self.take(file));
+                    return Task::batch([Some(task), next].into_iter().flatten());
                 }
                 let kept = self.follow();
                 Task::batch([task, kept])
@@ -537,6 +540,7 @@ impl Mobile {
                 closing.unwrap_or_else(|| self.act(Message::Close))
             }
             Message::Close => {
+                self.next = None;
                 let (task, settled) = self.settle();
                 let asks = match &mut self.shown {
                     Shown::Image(window) => !window.request_close(),
@@ -680,6 +684,12 @@ impl Mobile {
     fn take(&mut self, file: File) -> Task<Message> {
         let (task, settled) = self.settle();
         if !settled {
+            return task;
+        }
+        if let Shown::Image(window) = &mut self.shown
+            && !window.request_close()
+        {
+            self.next = Some(file);
             return task;
         }
         self.turn += 1;
