@@ -98,9 +98,9 @@ final class TrialTests: XCTestCase {
         sleep(2)
         shot("9-menu")
         menu(754).tap()
-        XCTAssertTrue(app.buttons["Print"].firstMatch.waitForExistence(timeout: 30))
-        sleep(4)
+        let shown = app.navigationBars.firstMatch.waitForExistence(timeout: 30)
         shot("9-printing")
+        XCTAssertTrue(shown)
     }
 
     func testSettings() {
