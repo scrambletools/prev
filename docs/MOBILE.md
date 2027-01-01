@@ -10,7 +10,8 @@ It hosts the same PDF, image and Markdown windows under a touch interface. What 
 | Control by agents (`prev --mcp`) | Apps on these systems can't start or reach one another that way |
 | The assistant's tools for windows, panels, printing, exporting and files by path | There is one window, and a model knows no path here. The same things are in the menus |
 | Adding pictures to a Markdown document | prev gets a copy of the one file, so a picture beside it can't be found from it |
-| Default app settings, update checks, shortcuts | The system and the stores take care of these, and a phone has no keyboard |
+| Default app settings, update checks | The system and the stores take care of these |
+| Changing the shortcuts, and the one for going to a page | There is no settings file to edit, and no field for a page's number |
 | Edit in place beside a file, such as its folder's images | The system gives prev the one file that was opened |
 | Showing a file in its folder, moving and renaming it | The system's file app does this |
 
@@ -20,7 +21,9 @@ Android laptops, such as Googlebooks, are desktop targets for the Android app to
 there with a keyboard, a mouse and windows of any size. Still to do, after the first test builds:
 
 - test with a keyboard and mouse, in a window that is resized, in the emulator's desktop windowing
-- the desktop's shortcuts, right-click menus and zooming with Ctrl and the wheel
+- a mouse, and the keys held with others: the desktop's shortcuts and zooming with Ctrl and the wheel
+  work in prev-mobile, but winit on Android passes on neither modifiers, nor the wheel, nor a mouse as
+  one. On an iPad only Cut, Copy, Paste and Select all arrive. That is for the shared kit to add
 - tabs and several windows
 - Split View
 

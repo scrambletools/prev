@@ -9,7 +9,7 @@ use prev::assistant::{APP, Beside};
 use prev::fl;
 use prev::tools::{self, Act, Desk, Later, Running, Showing, TabId, Tool};
 use prev::ui::assistant::{Ask, Assistant, PanelMessage, Place};
-use prev::ui::{phone, style};
+use prev::ui::{phone, spoken, style};
 use prev_store::settings::{self, AskBefore};
 use scramble_control::{Answer, Error, Request, code};
 use serde_json::{Value, json};
@@ -116,8 +116,9 @@ impl Mobile {
 
     /// The document with the assistant beside it, or under it on a phone.
     pub fn with_assistant<'a>(&'a self, window: Element<'a, Message>) -> Element<'a, Message> {
+        let window = container(window).width(Fill);
         if !self.panel.open {
-            return window;
+            return iced::widget::stack![row![window]].into();
         }
         let wide = self.has_room_beside();
         let place = if wide { Place::Beside } else { Place::Below };
@@ -134,11 +135,17 @@ impl Mobile {
             ..self.insets_below()
         });
         if wide {
-            row![container(window).width(Fill), panel].into()
+            iced::widget::stack![row![window, panel]].into()
         } else {
-            panel.width(Fill).into()
+            over(row![window].into(), panel.width(Fill).into())
         }
     }
+}
+
+/// Keeps what is covered, and with it where it is scrolled to.
+pub fn over<'a>(below: Element<'a, Message>, page: Element<'a, Message>) -> Element<'a, Message> {
+    let page = spoken::spoken(spoken::Meaning::covering(), iced::widget::opaque(page));
+    iced::widget::stack![below, page].into()
 }
 
 impl Desk for Mobile {

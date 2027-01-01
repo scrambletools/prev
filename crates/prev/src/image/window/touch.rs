@@ -161,6 +161,10 @@ impl ImageWindow {
         Ok(())
     }
 
+    pub fn is_selecting(&self) -> bool {
+        self.selecting
+    }
+
     /// Closes what is open over the picture; `None` once nothing is.
     pub fn back(&mut self) -> Option<Task<Message>> {
         let touch = self.touch.as_mut()?;

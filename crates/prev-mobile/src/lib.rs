@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use iced::futures::channel::oneshot;
-use iced::keyboard::{self, Key, key::Named};
+use iced::keyboard::{self, Key, Modifiers, key::Named};
 use iced::widget::{column, container, row};
 use iced::{Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
 use prev::device;
@@ -25,11 +25,13 @@ use prev::markdown::{self, Editing, MarkdownWindow};
 use prev::pdf::colors;
 use prev::pdf::window::{self as pdf_window, PdfWindow};
 use prev::recents::{self, PhoneRecent};
+use prev::shortcuts::{self, Action};
 use prev::tools::{self, Running, TabId};
 use prev::ui::assistant::{Panel, PanelMessage};
 use prev::ui::button::Kind;
 use prev::ui::following;
 use prev::ui::font::Type;
+use prev::ui::phone;
 use prev::ui::{self, Scheme, dropdown, style};
 use prev_store::versions::{self, VersionStore};
 use scramble_control::Answer;
@@ -87,6 +89,7 @@ enum Message {
     Assistant(TabId, PanelMessage),
     Tool(tools::Later),
     Discard,
+    Key(Key, Modifiers),
     Back,
     Close,
 }
@@ -294,12 +297,17 @@ impl Mobile {
             following::changes().map(Message::Look),
             mobile::events().map(Message::System),
             self.settings.subscription().map(Message::Settings),
-            iced::event::listen_with(|event, _, _| match event {
+            iced::event::listen_with(|event, status, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
                     key: Key::Named(Named::BrowserBack),
-                    repeat: false,
+                    repeat,
                     ..
-                }) => Some(Message::Back),
+                }) => (!repeat).then_some(Message::Back),
+                Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
+                    if status == iced::event::Status::Ignored =>
+                {
+                    Some(Message::Key(key, modifiers))
+                }
                 _ => None,
             }),
         ])
@@ -548,28 +556,34 @@ impl Mobile {
                 self.leave();
                 self.go_to_next()
             }
+            Message::Key(key, modifiers) => match shortcuts::lookup(&key, modifiers) {
+                Some(Action::Escape) => self.escape(),
+                _ if self.is_covered() => Task::none(),
+                Some(action) => self.shortcut(action),
+                None => {
+                    let task = match &mut self.shown {
+                        Shown::Image(_) => self.view_image(|window| {
+                            window.key(&key, modifiers).unwrap_or_else(Task::none)
+                        }),
+                        _ => self.view_pdf(|window| {
+                            let task = window.key(&key, modifiers);
+                            window.take_effects();
+                            task.unwrap_or_else(Task::none)
+                        }),
+                    };
+                    let kept = self.follow();
+                    Task::batch([task, kept])
+                }
+            },
             Message::Back if self.settings.back() => Task::none(),
             Message::Back if self.panel.open && !self.has_room_beside() => self.toggle_assistant(),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
                 mobile::move_to_background();
                 Task::none()
             }
-            Message::Back => {
-                let turn = self.turn;
-                let closing = match &mut self.shown {
-                    Shown::Pdf(window) => window
-                        .back()
-                        .map(|task| task.map(move |message| Message::Pdf(turn, message))),
-                    Shown::Image(window) => window
-                        .back()
-                        .map(|task| task.map(move |message| Message::Image(turn, message))),
-                    Shown::Text(window) => window
-                        .back()
-                        .map(|task| task.map(move |message| Message::Text(turn, message))),
-                    Shown::Start(_) => None,
-                };
-                closing.unwrap_or_else(|| self.act(Message::Close))
-            }
+            Message::Back => self
+                .close_open()
+                .unwrap_or_else(|| self.act(Message::Close)),
             Message::Close => {
                 self.next = None;
                 let (task, settled) = self.settle();
@@ -583,6 +597,84 @@ impl Mobile {
                 task
             }
         }
+    }
+
+    /// Closes what is open over the document; `None` once nothing is.
+    fn close_open(&mut self) -> Option<Task<Message>> {
+        let turn = self.turn;
+        match &mut self.shown {
+            Shown::Pdf(window) => window
+                .back()
+                .map(|task| task.map(move |message| Message::Pdf(turn, message))),
+            Shown::Image(window) => window
+                .back()
+                .map(|task| task.map(move |message| Message::Image(turn, message))),
+            Shown::Text(window) => window
+                .back()
+                .map(|task| task.map(move |message| Message::Text(turn, message))),
+            Shown::Start(_) => None,
+        }
+    }
+
+    /// Whether the settings or the assistant hide the document.
+    fn is_covered(&self) -> bool {
+        self.settings.page.is_some() || (self.panel.open && !self.has_room_beside())
+    }
+
+    /// Goes back as far as the document, which stays open.
+    fn escape(&mut self) -> Task<Message> {
+        if self.is_covered() {
+            return self.act(Message::Back);
+        }
+        self.close_open().unwrap_or_else(Task::none)
+    }
+
+    fn shortcut(&mut self, action: Action) -> Task<Message> {
+        match action {
+            Action::Open => return self.act(Message::Pick),
+            Action::Settings => {
+                let page = settings::Message::Show(Some(settings::Page::Main));
+                return self.act(Message::Settings(page));
+            }
+            Action::CloseWindow if !matches!(self.shown, Shown::Start(_)) => {
+                return self.act(Message::Close);
+            }
+            Action::GoToPage => return Task::none(),
+            _ => {}
+        }
+        let task = match &mut self.shown {
+            Shown::Start(_) => return Task::none(),
+            Shown::Pdf(_) => self.view_pdf(|window| {
+                let task = match action {
+                    Action::Find => {
+                        window.update(pdf_window::Message::Touch(pdf_window::TouchMessage::Search))
+                    }
+                    _ => window.shortcut(action).unwrap_or_else(Task::none),
+                };
+                window.take_effects();
+                task
+            }),
+            Shown::Image(_) => self.view_image(|window| {
+                let crops = action == Action::Crop && !window.is_selecting();
+                if crops {
+                    let select = image_window::TouchMessage::Select(true);
+                    return window.update(image_window::Message::Touch(select));
+                }
+                window.shortcut(action).unwrap_or_else(Task::none)
+            }),
+            Shown::Text(_) => self.view_text(|window| {
+                let task = match action {
+                    Action::Find => {
+                        window.update(markdown::Message::Touch(markdown::TouchMessage::Search))
+                    }
+                    _ => window.shortcut(action).unwrap_or_else(Task::none),
+                };
+                window.take_effects();
+                task
+            }),
+        };
+        let kept = self.follow();
+        Task::batch([task, kept, self.yield_side()])
     }
 
     /// Opens the file that waited until the one shown could close.
@@ -867,12 +959,6 @@ impl Mobile {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        if let Some(page) = self.settings.page {
-            let page = self.settings.view(page, &self.system, self.insets);
-            return container(page.map(Message::Settings))
-                .style(style::surface)
-                .into();
-        }
         let content = match &self.shown {
             Shown::Start(error) => {
                 start::view(error.as_deref(), &self.recent, self.room, self.insets)
@@ -899,13 +985,19 @@ impl Mobile {
                 self.below_failure(window)
             }
         };
-        container(content).style(style::surface).into()
+        let content = container(content).style(style::surface);
+        let Some(page) = self.settings.page else {
+            return iced::widget::stack![content].into();
+        };
+        let page = self.settings.view(page, &self.system, self.insets);
+        let page = container(page.map(Message::Settings)).style(style::surface);
+        assistant::over(content.into(), page.into())
     }
 
     fn below_failure<'a>(&'a self, window: Element<'a, Message>) -> Element<'a, Message> {
         let window = self.with_assistant(window);
         let Some(failed) = self.failed() else {
-            return window;
+            return column![phone::nothing(), window].into();
         };
         let failed = container(not_saved(failed)).padding(Padding {
             bottom: 0.0,
