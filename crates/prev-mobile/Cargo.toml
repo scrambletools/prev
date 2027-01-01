@@ -1,6 +1,6 @@
 [package]
 name = "prev-mobile"
-description = "A trial of prev on iPhone, iPad and Android: opens and reads files"
+description = "prev on iPhone, iPad and Android"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,6 @@ workspace = true
 iced = { version = "0.14", features = ["advanced", "image-without-codecs"] }
 i18n-embed-fl = "0.10"
 prev.workspace = true
-prev-pdf.workspace = true
 prev-store.workspace = true
 scramble-ui.workspace = true
 

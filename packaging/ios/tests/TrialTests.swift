@@ -31,6 +31,14 @@ final class TrialTests: XCTestCase {
         return at(1, 0).withOffset(CGVector(dx: -fromRight, dy: top))
     }
 
+    func bar(fromLeft: CGFloat) -> XCUICoordinate {
+        at(0, 0).withOffset(CGVector(dx: fromLeft, dy: safeTop() + 28))
+    }
+
+    func menu(_ down: CGFloat) -> XCUICoordinate {
+        at(1, 0).withOffset(CGVector(dx: -110, dy: safeTop() + down))
+    }
+
     func safeTop() -> CGFloat {
         let status = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
         return status.exists ? status.frame.maxY : 24
@@ -69,12 +77,36 @@ final class TrialTests: XCTestCase {
         at(0.5, 1).withOffset(CGVector(dx: 0, dy: -72)).tap()
         sleep(2)
         shot("7-copied")
-        bar(fromRight: 78).tap()
+        bar(fromRight: 120).tap()
         sleep(3)
         shot("8-keyboard")
         app.typeText("the")
         sleep(3)
         shot("9-found")
+    }
+
+    func testMarkup() {
+        openSample()
+        bar(fromRight: 70).tap()
+        sleep(2)
+        shot("9-markup")
+    }
+
+    func testPrinting() {
+        openSample()
+        bar(fromRight: 26).tap()
+        sleep(2)
+        shot("9-menu")
+        menu(754).tap()
+        XCTAssertTrue(app.buttons["Print"].firstMatch.waitForExistence(timeout: 30))
+        sleep(4)
+        shot("9-printing")
+    }
+
+    func testSettings() {
+        bar(fromRight: 30).tap()
+        sleep(2)
+        shot("1-settings")
     }
 
     func testPicking() {
@@ -100,7 +132,7 @@ final class TrialTests: XCTestCase {
     }
 
     func testPickingPhoto() {
-        pickImage(from: "Photo gallery")
+        pickImage(from: "Photos")
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 60))
         sleep(3)
@@ -118,7 +150,7 @@ final class TrialTests: XCTestCase {
         sleep(5)
     }
 
-    func testImages() {
+    func testViewingImages() {
         open("Evening sail.jpg")
         shot("13-image")
         app.pinch(withScale: 3, velocity: 3)
@@ -127,11 +159,17 @@ final class TrialTests: XCTestCase {
         app.swipeLeft()
         sleep(2)
         shot("15-image-moved")
+        bar(fromRight: 26).tap()
+        sleep(2)
+        menu(160).tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 30))
+        sleep(3)
+        shot("15-sharing")
         open("Evening sail.heic")
         shot("16-heic")
     }
 
-    func testText() {
+    func testViewingText() {
         open("Planting plan.md")
         shot("17-markdown")
         app.swipeUp()
@@ -140,7 +178,7 @@ final class TrialTests: XCTestCase {
         app.pinch(withScale: 2, velocity: 2)
         sleep(2)
         shot("19-markdown-larger")
-        bar(fromRight: 126).tap()
+        bar(fromRight: 120).tap()
         sleep(3)
         app.typeText("the")
         sleep(3)
@@ -151,9 +189,9 @@ final class TrialTests: XCTestCase {
         shot("22-code")
     }
 
-    func testEditing() throws {
+    func testWriting() throws {
         open("Edited.md")
-        bar(fromRight: 78).tap()
+        bar(fromRight: 70).tap()
         sleep(3)
         shot("23-editing")
         app.typeText("Typed\nhere ")
@@ -161,8 +199,13 @@ final class TrialTests: XCTestCase {
         shot("24-typed")
         let saved = try String(contentsOfFile: "/tmp/prev-trial/Edited.md", encoding: .utf8)
         XCTAssertTrue(saved.hasPrefix("Typed\nhere # Edited"), saved)
-        bar(fromRight: 30).tap()
+        bar(fromLeft: 30).tap()
         sleep(3)
         shot("25-read-again")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        sleep(3)
+        shot("26-recent")
     }
 }

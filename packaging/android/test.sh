@@ -25,6 +25,9 @@ for _ in $(seq 30); do
 done
 [ "${top:-0}" -gt 0 ] || { echo "Android shows no status bar" >&2; exit 1; }
 
+foot=$(adb shell dumpsys window | sed -n "s/.*navigationBars.*frame=\[0,\([0-9]*\)\]\[$width,$height\].*/\1/p" | head -1)
+foot=${foot:-$height}
+
 px() { echo $(($1 * density / 160)); }
 tap() { adb shell input tap "$1" "$2"; sleep "$wait"; }
 bar() { tap $((width - $(px "$1"))) $((top + $(px 28))); }
@@ -43,6 +46,19 @@ changes() {
     echo "$what: the screen did not change" >&2
     failed=1
 }
+# Runs a step and waits for the screen of another app or part of Android.
+shows() {
+    local what=$1 name=$2
+    "${@:3}"
+    for _ in $(seq 10); do
+        sleep "$wait"
+        adb shell dumpsys activity activities | grep -i "ResumedActivity.*$name" >/dev/null && { echo "$what: ok"; return; }
+    done
+    echo "$what: $name did not open" >&2
+    failed=1
+}
+menu() { tap $((width - $(px 110))) $((top + $(px "$1"))); }
+left() { tap "$(px "$1")" $((top + $(px 28))); }
 alive() { adb shell pidof "$app" >/dev/null || { echo "prev is not running after $1" >&2; exit 1; }; }
 launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
 stop() { adb shell am force-stop "$app"; sleep 1; }
@@ -61,6 +77,7 @@ give() {
 }
 
 adb install -r "$apk"
+adb shell pm clear "$app" >/dev/null
 adb logcat -c
 adb logcat >"$results/log.txt" &
 log=$!
@@ -99,7 +116,19 @@ shot 06-landscape
 adb shell settings put system user_rotation 0
 sleep "$wait"
 
-changes "search and its keyboard" bar 78
+changes "the markup tools" bar 70
+shot 06-markup
+adb shell input keyevent BACK
+sleep "$wait"
+changes "the menu" bar 26
+shot 06-menu
+shows "printing" printspooler menu 754
+shot 06-printing
+adb shell input keyevent BACK
+sleep "$wait"
+alive "printing"
+
+changes "search and its keyboard" bar 120
 shot 07-keyboard
 changes "typing" adb shell input text the
 shot 08-found
@@ -121,6 +150,11 @@ shot 11-picker
 stop
 
 launch
+changes "the settings" bar 30
+shot 11-settings
+stop
+
+launch
 changes "the choice for an image" tap $((width / 2)) $((height / 2 + $(px 118)))
 shot 11-choice
 stop
@@ -128,20 +162,34 @@ stop
 launch
 changes "opening an image" give Evening-sail.jpg image/jpeg
 shot 12-image
+bar 26
+shot 12-image-menu
+shows "sharing" "chooser\|resolver" menu 160
+shot 12-sharing
+adb shell input keyevent BACK
+sleep "$wait"
+alive "sharing"
+changes "turning the image" tap "$(px 82)" $((foot - $(px 28)))
+shot 12-turned
 changes "opening Markdown" give Planting-plan.md text/markdown
 shot 13-markdown
 stop
 launch
 changes "opening Markdown to edit" give Planting-plan.md text/markdown --grant-write-uri-permission
-changes "the editor" bar 78
+changes "the editor" bar 70
 shot 14-editing
 changes "typing in the editor" adb shell input text Typed
 sleep 4
 shot 15-typed
 start=$(adb shell head -c 5 /sdcard/Download/Planting-plan.md)
 if [ "$start" = Typed ]; then echo "saving: ok"; else echo "saving: the file starts with $start" >&2; failed=1; fi
-changes "reading again" bar 30
+changes "reading again" left 30
 shot 16-read-again
+stop
+launch
+shot 17-recent
+changes "opening a recent file" tap $((width / 2)) $((top + $(px 276)))
+shot 18-recent-opened
 alive "opening files"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1

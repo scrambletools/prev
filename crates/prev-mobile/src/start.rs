@@ -78,7 +78,7 @@ pub fn view<'a>(
                 .into()
         };
         let heading = row![
-            container(component::section(fl!("app-recent")))
+            container(ui::styled(fl!("app-recent"), Type::TitleSmall).style(style::primary_text))
                 .width(Fill)
                 .align_x(ui::dir::horizontal_start()),
             ui::button(Kind::Text, fl!("app-recent-clear"))

@@ -4563,7 +4563,6 @@ dependencies = [
  "iced",
  "log",
  "prev",
- "prev-pdf",
  "prev-store",
  "scramble-ui",
 ]
