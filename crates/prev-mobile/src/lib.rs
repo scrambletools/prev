@@ -9,13 +9,10 @@ mod settings;
 mod start;
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use iced::futures::channel::oneshot;
-use iced::keyboard::{
-    self, Key,
-    key::{Named, Physical},
-};
+use iced::keyboard::{self, Key, key::Named};
 use iced::widget::{column, container, row};
 use iced::{Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
 use prev::device;
@@ -45,7 +42,6 @@ use original::{Failure, Original};
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const VERSIONS_KEPT: Duration = Duration::from_secs(90 * 24 * 3600);
 const VERSIONS_SIZE: u64 = 500 * 1024 * 1024;
-const BACK_AGAIN: Duration = Duration::from_secs(2);
 const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
 /// Markdown often comes as `application/octet-stream`.
 const MEDIA_TYPES: [&str; 9] = [
@@ -92,8 +88,6 @@ enum Message {
     Tool(tools::Later),
     Discard,
     Back,
-    /// Android's Back, as the system tells it or as the button's own key.
-    BackKey(bool),
     Close,
 }
 
@@ -123,7 +117,6 @@ struct Mobile {
     shown: Shown,
     copy: Option<Copy>,
     next: Option<File>,
-    back: Option<(Instant, i32)>,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
     id: TabId,
@@ -247,7 +240,6 @@ impl Mobile {
             shown: Shown::Start(None),
             copy: None,
             next: None,
-            back: None,
             turn: 0,
             id: TabId::new(),
             panel: Panel::default(),
@@ -305,10 +297,9 @@ impl Mobile {
             iced::event::listen_with(|event, _, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
                     key: Key::Named(Named::BrowserBack),
-                    physical_key,
                     repeat: false,
                     ..
-                }) => Some(Message::BackKey(matches!(physical_key, Physical::Code(_)))),
+                }) => Some(Message::Back),
                 _ => None,
             }),
         ])
@@ -556,13 +547,6 @@ impl Mobile {
             Message::Discard => {
                 self.leave();
                 self.go_to_next()
-            }
-            Message::BackKey(told) => {
-                if is_new_back(&mut self.back, told, Instant::now()) {
-                    self.act(Message::Back)
-                } else {
-                    Task::none()
-                }
             }
             Message::Back if self.settings.back() => Task::none(),
             Message::Back if self.panel.open && !self.has_room_beside() => self.toggle_assistant(),
@@ -945,17 +929,6 @@ impl Mobile {
     }
 }
 
-/// Each Back can arrive twice, as the system tells it and as a key, in any order and far apart.
-fn is_new_back(last: &mut Option<(Instant, i32)>, told: bool, now: Instant) -> bool {
-    let ahead = match *last {
-        Some((then, ahead)) if now.duration_since(then) < BACK_AGAIN => ahead,
-        _ => 0,
-    };
-    let next = if told { ahead + 1 } else { ahead - 1 };
-    *last = Some((now, next));
-    next.abs() > ahead.abs()
-}
-
 /// Whether the file can hold what is changed in the copy: not one from the photo library, or one the copy is in another format than.
 fn takes_edits(file: &File, copy: &Path) -> bool {
     let converted = file.media_type.as_deref().is_some_and(|kind| {
@@ -1006,27 +979,4 @@ fn not_saved(why: &str) -> Element<'_, Message> {
     .padding(16)
     .style(style::chrome)
     .into()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_back_told_twice_goes_back_once() {
-        let now = Instant::now();
-        let acts = |order: &[bool]| {
-            let mut last = None;
-            let mut acts = 0;
-            for told in order {
-                acts += i32::from(is_new_back(&mut last, *told, now));
-            }
-            acts
-        };
-        assert_eq!(acts(&[false, true]), 1);
-        assert_eq!(acts(&[false, true, false, true]), 2);
-        assert_eq!(acts(&[false, false, true, true]), 2);
-        assert_eq!(acts(&[true, true, true]), 3);
-        assert_eq!(acts(&[false, false]), 2);
-    }
 }
