@@ -1,6 +1,7 @@
-//! The file a text was opened from. prev edits a copy, as a phone gives an app no room beside the file itself.
+//! The file a document was opened from. prev edits a copy, as a phone gives an app no room beside the file itself.
 
 use std::fmt;
+use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,10 +24,13 @@ impl fmt::Display for Failure {
     }
 }
 
+/// Tells contents apart without holding them.
+type Print = (u64, u64);
+
 struct Held {
     file: File,
     /// What the file holds, as far as prev knows.
-    known: Vec<u8>,
+    known: Print,
 }
 
 #[derive(Clone)]
@@ -35,7 +39,7 @@ pub struct Original(Arc<Mutex<Held>>);
 impl Original {
     /// `copy` is the file as it was read.
     pub fn new(file: File, copy: &Path) -> io::Result<Self> {
-        let known = std::fs::read(copy)?;
+        let known = print(std::fs::File::open(copy)?)?;
         Ok(Self(Arc::new(Mutex::new(Held { file, known }))))
     }
 
@@ -43,14 +47,14 @@ impl Original {
     pub fn save(&self, copy: &Path) -> Result<(), Failure> {
         let refused = |error: io::Error| Failure::Refused(error.to_string());
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let new = std::fs::read(copy).map_err(refused)?;
+        let new = std::fs::File::open(copy).and_then(print).map_err(refused)?;
         if new == held.known {
             return Ok(());
         }
-        if read(&held.file).map_err(refused)? != held.known {
+        if held.file.open().and_then(print).map_err(refused)? != held.known {
             return Err(Failure::Changed);
         }
-        write(&held.file, &new).map_err(refused)?;
+        write(&held.file, copy).map_err(refused)?;
         held.known = new;
         Ok(())
     }
@@ -58,22 +62,33 @@ impl Original {
     /// Writes what `copy` holds to `file`, which is saved to from now on.
     pub fn move_to(&self, file: File, copy: &Path) -> io::Result<()> {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let new = std::fs::read(copy)?;
-        write(&file, &new)?;
-        *held = Held { file, known: new };
+        let known = print(std::fs::File::open(copy)?)?;
+        write(&file, copy)?;
+        *held = Held { file, known };
         Ok(())
     }
 }
 
-fn read(file: &File) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    file.open()?.read_to_end(&mut bytes)?;
-    Ok(bytes)
+fn print(mut file: std::fs::File) -> io::Result<Print> {
+    let mut hasher = DefaultHasher::new();
+    let (mut length, mut buffer) = (0, vec![0; 1 << 16]);
+    loop {
+        match file.read(&mut buffer)? {
+            0 => return Ok((length, hasher.finish())),
+            read => {
+                // In one piece per byte, as reads come in any size.
+                buffer[..read]
+                    .iter()
+                    .for_each(|byte| hasher.write_u8(*byte));
+                length += read as u64;
+            }
+        }
+    }
 }
 
-fn write(file: &File, bytes: &[u8]) -> io::Result<()> {
+fn write(file: &File, copy: &Path) -> io::Result<()> {
     let mut to = file.write()?;
-    to.write_all(bytes)?;
+    io::copy(&mut std::fs::File::open(copy)?, &mut to)?;
     to.flush()
 }
 

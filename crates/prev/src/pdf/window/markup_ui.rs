@@ -33,12 +33,15 @@ use crate::ui::component::{self, Backdrop};
 use crate::ui::dropdown::{self, Entry, Segment, Swatch};
 use crate::ui::{self, Icon, Scheme, Type, icon, shape, style};
 
+pub(super) type Slot<'a> = (Element<'a, Message>, f32, Option<u8>, bool);
+
 /// Where the redaction tools are among the markup bar's slots.
 const REDACT_SLOT: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Menu {
     Pages,
+    More,
     Export,
     Eraser,
     Colors,
@@ -208,6 +211,15 @@ fn page_face(font: Font) -> Face {
             Font::Times => ("Times New Roman", 0.746),
             Font::Courier => ("Courier New", 0.688),
         }
+    } else if cfg!(any(target_os = "android", target_os = "ios")) {
+        let font = match font {
+            Font::Courier => iced::Font::MONOSPACE,
+            _ => ui::font::TEXT,
+        };
+        return Face {
+            font,
+            ascent: 0.729,
+        };
     } else if cfg!(target_os = "macos") {
         // Measured on macOS 26 against the page's drawing: the editor's first
         // baseline falls 0.11 sizes above the fonts' ascents there.
@@ -256,7 +268,7 @@ const TEXT_RUN_BAR_HEIGHT: f32 = 40.0;
 /// Bold, italic and colors for the selected text of the box being typed
 /// in; a swatch without a color gives the text back the box's own, if it
 /// is `colored` otherwise.
-fn text_run_bar<'a>(colored: bool) -> Element<'a, Message> {
+pub(super) fn text_run_tools<'a>(colored: bool) -> Element<'a, Message> {
     let change = |change| edit(EditMessage::TextRun(change));
     // Tooltips go above: below, they would cover the text.
     let tool = |glyph, label, message| {
@@ -288,7 +300,11 @@ fn text_run_bar<'a>(colored: bool) -> Element<'a, Message> {
             change(RunChange::Color(Some(*color))),
         ));
     }
-    let bar = container(bar)
+    bar.into()
+}
+
+fn text_run_bar<'a>(colored: bool) -> Element<'a, Message> {
+    let bar = container(text_run_tools(colored))
         .height(TEXT_RUN_BAR_HEIGHT)
         .padding([0, 4])
         .align_y(Center)
@@ -621,8 +637,9 @@ impl PdfWindow {
         )
     }
 
-    /// The markup bar at `width`, with groups that do not fit in "More".
-    fn markup_bar_at<'a>(&'a self, viewer: &'a PdfViewer, width: f32) -> Element<'a, Message> {
+    /// The markup bar's groups, the last of them on its right: each with its width,
+    /// when it moves into "More", and whether a divider goes before it.
+    pub(super) fn markup_slots<'a>(&'a self, viewer: &'a PdfViewer) -> Vec<Slot<'a>> {
         let tool = viewer.edit.tool;
         let tool_button = |glyph: Icon, label: String, this: Tool| {
             component::toggle_tool(glyph, label, tool == this, edit(EditMessage::SetTool(this)))
@@ -859,9 +876,7 @@ impl PdfWindow {
             Tool::Note,
         ));
         let drawing_tools_count = drawing_tools.len() as f32;
-        // Each slot: its content, its width, when it moves into "More", and
-        // whether a divider goes before it in the bar.
-        let mut slots: Vec<(Element<'a, Message>, f32, Option<u8>, bool)> = vec![
+        let mut slots: Vec<Slot<'a>> = vec![
             if self.image_mode {
                 (
                     tool_button(
@@ -1004,6 +1019,13 @@ impl PdfWindow {
         if self.image_mode {
             slots.remove(REDACT_SLOT);
         }
+        slots
+    }
+
+    /// The markup bar at `width`, with groups that do not fit in "More".
+    fn markup_bar_at<'a>(&'a self, viewer: &'a PdfViewer, width: f32) -> Element<'a, Message> {
+        let slots = self.markup_slots(viewer);
+        let _fixed = crate::ui::dir::fixed();
         let widths: Vec<(f32, Option<u8>)> = slots
             .iter()
             .map(|(_, width, order, _)| (*width, *order))
@@ -1076,6 +1098,10 @@ impl PdfWindow {
             Some((x - viewer.view.x, y - viewer.view.y))
         };
         let placed = |element: Element<'a, Message>, (x, y): (f32, f32)| -> Element<'a, Message> {
+            let x = match &self.touch {
+                Some(_) => x.min(viewer.view.width - NOTE_WIDTH - 8.0),
+                None => x,
+            };
             pin(element)
                 .x(x.max(0.0))
                 .y(y.max(0.0))
@@ -1166,9 +1192,12 @@ impl PdfWindow {
                 ))
                 .width((annotation.rect.width() * scale - 2.0 * inset).max(0.0) + 2.0 * EDITOR_PAD);
                 editor_shift = (inset - EDITOR_PAD, inset - EDITOR_PAD + drop);
-                column![text_run_bar(edit.has_own_color()), field]
-                    .spacing(4)
-                    .into()
+                match &self.touch {
+                    Some(_) => field.into(),
+                    None => column![text_run_bar(edit.has_own_color()), field]
+                        .spacing(4)
+                        .into(),
+                }
             } else {
                 note_card(editor, edit.page, annotation)
             };
@@ -1176,10 +1205,11 @@ impl PdfWindow {
                 (origin.0 + annotation.rect.width() * scale + 8.0, origin.1)
             } else {
                 // The style bar sits above the box, which stays in place.
-                (
-                    origin.0 + editor_shift.0,
-                    origin.1 + editor_shift.1 - TEXT_RUN_BAR_HEIGHT - 4.0,
-                )
+                let bar = match &self.touch {
+                    Some(_) => 0.0,
+                    None => TEXT_RUN_BAR_HEIGHT + 4.0,
+                };
+                (origin.0 + editor_shift.0, origin.1 + editor_shift.1 - bar)
             };
             return Some(placed(element, position));
         }
@@ -1296,16 +1326,16 @@ impl PdfWindow {
             selected: dialog.tab == which,
             on_press: Message::SignatureTab(which),
         };
+        let pad = iced::Size::new(self.dialog_width(PAD.width), PAD.height);
         let surface: Element<'a, Message> = match dialog.tab {
             SignatureTab::Draw => column![
-                signature_pad(&dialog.strokes, PAD, Message::SignatureStroke)
+                signature_pad(&dialog.strokes, pad, Message::SignatureStroke)
                     .scale(self.device_scale)
                     .pen(dialog.pen_width, dialog.ink),
                 ui::aligned(
-                    ui::styled(crate::fl!("signature-draw-hint"), Type::BodySmall)
-                        .style(style::on_surface_variant)
+                    ui::styled(draw_hint(), Type::BodySmall).style(style::on_surface_variant)
                 ),
-                pen_controls(dialog, true),
+                pen_controls(dialog, true, pad.width),
             ]
             .spacing(8)
             .into(),
@@ -1339,10 +1369,10 @@ impl PdfWindow {
                     border: iced::border::rounded(shape::MEDIUM),
                     ..Default::default()
                 }),
-                pen_controls(dialog, false),
+                pen_controls(dialog, false, pad.width),
             ]
             .spacing(8)
-            .width(PAD.width)
+            .width(pad.width)
             .into(),
             SignatureTab::Image => {
                 let preview: Element<'a, Message> = match &dialog.image {
@@ -1360,8 +1390,8 @@ impl PdfWindow {
                 };
                 column![
                     container(preview)
-                        .center_x(PAD.width)
-                        .center_y(PAD.height)
+                        .center_x(pad.width)
+                        .center_y(pad.height)
                         .style(|_| iced::widget::container::Style {
                             background: Some(Color::WHITE.into()),
                             border: iced::border::rounded(shape::MEDIUM),
@@ -1394,7 +1424,7 @@ impl PdfWindow {
             ),
         ]
         .spacing(16)
-        .width(PAD.width);
+        .width(pad.width);
         if let Some(error) = &dialog.error {
             body = body.push(ui::aligned(
                 ui::styled(error.as_str(), Type::BodyMedium).style(style::error_text),
@@ -1412,16 +1442,7 @@ impl PdfWindow {
             ]
             .spacing(8),
         );
-        let card = container(body).padding(24).style(style::dialog);
-        stack![
-            base,
-            iced::widget::opaque(
-                container(ui::enter::grow(card))
-                    .center(Fill)
-                    .style(style::scrim)
-            )
-        ]
-        .into()
+        self.dialog_over(base, body.into())
     }
 }
 
@@ -1464,7 +1485,7 @@ impl PdfWindow {
 }
 
 /// Ink swatches and, for drawing, a pen width slider.
-fn pen_controls<'a>(dialog: &SignatureDialog, width: bool) -> Element<'a, Message> {
+fn pen_controls<'a>(dialog: &SignatureDialog, width: bool, room: f32) -> Element<'a, Message> {
     let inks = row(signature::INKS.iter().map(|(ink, _)| {
         component::swatch(
             Some(Color::from_rgb8(ink[0], ink[1], ink[2])),
@@ -1484,30 +1505,34 @@ fn pen_controls<'a>(dialog: &SignatureDialog, width: bool) -> Element<'a, Messag
         let backdrop = |theme: &Theme, status| {
             style::slider(Backdrop::ContainerHigh.color(&Scheme::of(theme)))(theme, status)
         };
-        controls = controls.push(space::horizontal()).push(
-            row![
-                ui::styled(crate::fl!("signature-thickness"), Type::LabelLarge)
-                    .style(style::on_surface_variant),
-                iced::widget::slider(
-                    signature::PEN_WIDTHS,
-                    dialog.pen_width,
-                    Message::SignaturePenWidth
-                )
-                .step(0.5_f32)
-                .width(120)
-                .height(style::SLIDER_HEIGHT)
-                .style(backdrop),
-            ]
-            .spacing(8)
-            .align_y(Center),
-        );
+        let thickness = row![
+            ui::styled(crate::fl!("signature-thickness"), Type::LabelLarge)
+                .style(style::on_surface_variant),
+            iced::widget::slider(
+                signature::PEN_WIDTHS,
+                dialog.pen_width,
+                Message::SignaturePenWidth
+            )
+            .step(0.5_f32)
+            .width(120)
+            .height(style::SLIDER_HEIGHT)
+            .style(backdrop),
+        ]
+        .spacing(8)
+        .align_y(Center);
+        if room < PAD.width {
+            return column![controls, thickness].spacing(8).width(room).into();
+        }
+        controls = controls.push(space::horizontal()).push(thickness);
     }
-    controls.width(PAD.width).into()
+    controls.width(room).into()
 }
 
 /// Ink on a note: the note is always yellow, so its icons use a fixed dark
 /// color rather than the theme's, which is faint on yellow in dark mode.
 const NOTE_INK: Color = Color::from_rgb(0.24, 0.22, 0.1);
+
+const NOTE_WIDTH: f32 = 260.0;
 
 /// A small icon button on a note.
 fn note_button<'a>(glyph: Icon, message: Message) -> Element<'a, Message> {
@@ -1572,7 +1597,7 @@ fn note_card<'a>(
         .spacing(4),
     )
     .padding(crate::ui::dir::padding(6.0, 6.0, 10.0, 12.0))
-    .width(260)
+    .width(NOTE_WIDTH)
     .style(move |theme: &Theme| {
         let scheme = Scheme::of(theme);
         iced::widget::container::Style {
@@ -1680,4 +1705,12 @@ fn load_signatures() -> Task<Message> {
         }),
         |result| Message::SignaturesLoaded(result.unwrap_or_default()),
     )
+}
+
+fn draw_hint() -> String {
+    if crate::dialog::ON_PHONE {
+        crate::fl!("signature-finger-hint")
+    } else {
+        crate::fl!("signature-draw-hint")
+    }
 }

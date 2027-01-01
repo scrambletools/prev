@@ -2,9 +2,14 @@
 
 use std::path::PathBuf;
 
-use scramble_system::files::{Dialog, File};
+use scramble_system::files::{Choice, Dialog, File, Photos};
 
 use crate::filetype;
+
+pub mod phone;
+
+/// Whether files are chosen and saved as on a phone.
+pub const ON_PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 const PDF: &[&str] = &["pdf"];
 const IMAGES: &[&str] = &[
@@ -50,12 +55,18 @@ pub async fn open_files() -> Result<Vec<PathBuf>, String> {
             dialog.kind(name, extensions, types)
         });
     let files = dialog.several().await?;
-    Ok(files.into_iter().map(|file| file.path).collect())
+    files.into_iter().map(path).collect()
 }
 
 /// Asks for a picture to put in a document, starting in `folder`. Cancelling yields `None`.
 pub async fn choose_picture(folder: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+    let choice = Choice {
+        photos: crate::fl!("dialog-photos"),
+        files: crate::fl!("dialog-files"),
+        cancel: crate::fl!("common-cancel"),
+    };
     let chosen = Dialog::new(crate::fl!("dialog-choose-picture"))
+        .photos_or_files(Photos::Pictures, choice)
         .kind(
             crate::fl!("dialog-filter-images"),
             &[IMAGES, SVG].concat(),
@@ -63,7 +74,7 @@ pub async fn choose_picture(folder: Option<PathBuf>) -> Result<Option<PathBuf>, 
         )
         .folder(folder)
         .one();
-    Ok(chosen.await?.map(path))
+    chosen.await?.map(path).transpose()
 }
 
 /// Asks for a folder, starting in `current`. Cancelling yields `None`.
@@ -74,16 +85,48 @@ pub async fn choose_folder(
     Dialog::new(title).folder(current).whole_folder().await
 }
 
+/// Asks for a picture on a phone, in the looks of the app. Cancelling yields `None`.
+pub async fn choose_photo(title: String, dark: bool) -> Result<Option<File>, String> {
+    let choice = Choice {
+        photos: crate::fl!("dialog-photos"),
+        files: crate::fl!("dialog-files"),
+        cancel: crate::fl!("common-cancel"),
+    };
+    Dialog::new(title)
+        .kind(crate::fl!("dialog-filter-images"), &[], &["image/*"])
+        .photos_or_files(Photos::Pictures, choice)
+        .dark(dark)
+        .one()
+        .await
+}
+
 /// Asks where to save a file, suggesting `name`, starting in `folder`. Cancelling yields `None`.
 pub async fn save_file(
     title: String,
     name: String,
     folder: Option<PathBuf>,
 ) -> Result<Option<PathBuf>, String> {
+    if ON_PHONE {
+        let folder = phone::fresh("made").map_err(|error| error.to_string())?;
+        return Ok(Some(folder.join(name)));
+    }
     let saved = Dialog::new(title).folder(folder).save(&name).await?;
-    Ok(saved.map(|saved| path(saved.file)))
+    Ok(saved.map(|saved| saved.file.path))
 }
 
-fn path(file: File) -> PathBuf {
-    file.path
+/// Gives files just written where [`save_file`] said to the person, which only a phone has to. False if they declined.
+pub async fn hand_over(written: Vec<PathBuf>) -> Result<bool, String> {
+    if ON_PHONE {
+        phone::hand_over(written).await
+    } else {
+        Ok(true)
+    }
+}
+
+fn path(file: File) -> Result<PathBuf, String> {
+    if ON_PHONE {
+        phone::local(&file).map_err(|error| error.to_string())
+    } else {
+        Ok(file.path)
+    }
 }

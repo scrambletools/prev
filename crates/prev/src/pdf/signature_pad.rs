@@ -186,7 +186,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for SignaturePad<'_, Messag
                     // pointer's jitter; the curve through the rest is
                     // smoother without them.
                     const MIN_STEP: f32 = 1.5;
-                    let point = local(*position);
+                    let point = local(cursor.land().position().unwrap_or(*position));
                     let far = current
                         .last()
                         .is_none_or(|last| (point.0 - last.0).hypot(point.1 - last.1) >= MIN_STEP);

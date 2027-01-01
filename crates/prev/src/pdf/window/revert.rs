@@ -63,6 +63,7 @@ impl PdfWindow {
         // The contents replaced are kept as a version, and those put back
         // still are one.
         self.original_kept = true;
+        self.writes += 1;
         let metadata = match &self.state {
             State::Ready(viewer) if self.inspector.is_some() => {
                 Task::perform(viewer.handle.metadata(), |result| {

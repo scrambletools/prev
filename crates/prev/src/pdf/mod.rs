@@ -9,6 +9,7 @@ pub mod history;
 pub mod layout;
 pub mod markup;
 pub mod overlay;
+pub mod pen;
 pub mod rich_editor;
 pub mod signature;
 pub mod signature_pad;

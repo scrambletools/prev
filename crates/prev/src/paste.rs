@@ -109,6 +109,16 @@ pub(crate) fn decode(bytes: &[u8], format: ImageFormat) -> Option<Bitmap> {
     })
 }
 
+/// The picture in the file at `path`.
+pub(crate) fn picture(path: &std::path::Path) -> Option<Bitmap> {
+    match crate::filetype::detect_path(path) {
+        Ok(Some(crate::filetype::FileKind::Image(format))) => {
+            decode(&std::fs::read(path).ok()?, format)
+        }
+        _ => None,
+    }
+}
+
 /// The first file in a URI list, if it is an image.
 fn image_file(uris: &str) -> Option<Bitmap> {
     let path = uris

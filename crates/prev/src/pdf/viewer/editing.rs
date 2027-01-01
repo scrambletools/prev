@@ -790,7 +790,7 @@ impl PdfViewer {
         }
 
         let per_pixel = self.points_per_pixel();
-        let handle_size = markup::HANDLE_PIXELS * per_pixel;
+        let handle_size = self.handle_pixels() * per_pixel;
         if let Some((page, annotation)) = self
             .selected_annotation()
             .map(|(page, annotation)| (page, annotation.clone()))
@@ -805,7 +805,7 @@ impl PdfViewer {
             }
         }
         if let Some((page, point)) = hit {
-            let slop = markup::HIT_SLOP * per_pixel.max(1.0);
+            let slop = self.hit_slop() * per_pixel.max(1.0);
             let found = self.markup.get(&page).and_then(|markup| {
                 markup::hit_annotation(&markup.annotations, point, slop).cloned()
             });
@@ -1047,7 +1047,7 @@ impl PdfViewer {
     pub fn area_handle_at(&self, x: f32, y: f32) -> Option<(usize, Rect, Handle, Point)> {
         let (page, rect) = self.edit.area?;
         let point = self.layout.to_page(page, x, y)?;
-        let handle = markup::HANDLE_PIXELS * self.points_per_pixel();
+        let handle = self.handle_pixels() * self.points_per_pixel();
         markup::hit_edge(rect, point, handle).map(|edge| (page, rect, edge, point))
     }
 
@@ -1060,12 +1060,12 @@ impl PdfViewer {
         if let Some((page, mark)) = self.selected_annotation()
             && mark.kind == Kind::Redact
             && let Some(point) = self.layout.to_page(page, x, y)
-            && let Some(handle) = markup::hit_handle(mark, point, markup::HANDLE_PIXELS * per_pixel)
+            && let Some(handle) = markup::hit_handle(mark, point, self.handle_pixels() * per_pixel)
         {
             return Some((page, mark, handle, point));
         }
         let (page, point) = self.layout.hit(x, y)?;
-        let slop = markup::HIT_SLOP * per_pixel.max(1.0);
+        let slop = self.hit_slop() * per_pixel.max(1.0);
         let mark = markup::hit_annotation(&self.markup.get(&page)?.annotations, point, slop)?;
         (mark.kind == Kind::Redact).then_some((page, mark, Handle::Body, point))
     }
@@ -1819,6 +1819,7 @@ impl PdfViewer {
     }
 
     pub(super) fn send(&mut self, page: usize, edit: Edit, sent: Sent) -> Task<PdfMessage> {
+        self.sent += 1;
         let receiver = self.handle.edit(page, edit);
         self.current(receiver, move |result| {
             let result = match result {

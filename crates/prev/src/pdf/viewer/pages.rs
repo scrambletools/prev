@@ -295,6 +295,7 @@ impl PdfViewer {
         entry: Option<Entry>,
         select: Option<Vec<usize>>,
     ) -> Task<PdfMessage> {
+        self.sent += 1;
         let receiver = self.handle.pages(edit.clone());
         let sent = PagesSent {
             edit,

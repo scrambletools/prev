@@ -309,6 +309,9 @@ impl PdfWindow {
     // Thumbnails.
 
     pub(super) fn thumbnail_pressed(&mut self, page: usize) -> Task<Message> {
+        if let Some(task) = self.thumbnail_tapped(page) {
+            return task;
+        }
         let modifiers = self.modifiers;
         self.pages_focus = true;
         let Some(viewer) = self.viewer_mut() else {
@@ -374,6 +377,9 @@ impl PdfWindow {
     }
 
     pub(super) fn thumbnails_released(&mut self) -> Task<Message> {
+        if let Some(task) = self.pages_let_go() {
+            return task;
+        }
         crate::drag::watch_pointer(false);
         let Some(drag) = self.thumbnail_drag.take() else {
             return Task::none();
@@ -549,10 +555,7 @@ impl PdfWindow {
     pub(super) fn export_update(&mut self, message: ExportMessage) -> Task<Message> {
         let Some(export) = self.export_dialog.as_mut() else {
             if let ExportMessage::Done(result) = message {
-                self.notice = Some(match result {
-                    Ok(done) => done,
-                    Err(error) => crate::fl!("pages-export-failed", error = error),
-                });
+                self.exported(result);
             }
             return Task::none();
         };
@@ -629,13 +632,18 @@ impl PdfWindow {
                 export.error = Some(crate::fl!("pdf-file-dialog-failed", error = error));
             }
             ExportMessage::Done(result) => {
-                self.notice = Some(match result {
-                    Ok(done) => done,
-                    Err(error) => crate::fl!("pages-export-failed", error = error),
-                });
+                self.exported(result);
             }
         }
         Task::none()
+    }
+
+    /// Nothing is said of an export the person declined to save.
+    fn exported(&mut self, result: Result<String, String>) {
+        self.notice = match result {
+            Ok(done) => Some(done).filter(|done| !done.is_empty()),
+            Err(error) => Some(crate::fl!("pages-export-failed", error = error)),
+        };
     }
 
     fn run_export(&mut self, target: PathBuf) -> Task<Message> {
@@ -674,12 +682,15 @@ impl PdfWindow {
                         .map_err(|error| error.to_string())
                 }),
             );
-            return Task::perform(receiver, move |result| {
-                Message::Export(ExportMessage::Done(
-                    flatten(result)
-                        .map(|()| crate::fl!("pages-export-done", name = name.as_str()))
-                        .map_err(|error| error.describe()),
-                ))
+            let handed = async move {
+                flatten(receiver.await).map_err(|error| error.describe())?;
+                if !dialog::hand_over(vec![target]).await? {
+                    return Ok(String::new());
+                }
+                Ok(crate::fl!("pages-export-done", name = name.as_str()))
+            };
+            return Task::perform(handed, |result| {
+                Message::Export(ExportMessage::Done(result))
             });
         }
         let displays: Vec<_> = pages
@@ -693,18 +704,20 @@ impl PdfWindow {
                 for display in displays {
                     rendered.push(flatten(display.await).map_err(|error| error.describe())?);
                 }
-                spawn(move || export::write_images(&target, &rendered, format, dpi, quality))
+                let write = move || export::write_images(&target, &rendered, format, dpi, quality);
+                let written = spawn(write)
                     .await
-                    .unwrap_or_else(|_| Err(crate::fl!("pages-export-stopped")))
+                    .unwrap_or_else(|_| Err(crate::fl!("pages-export-stopped")))?;
+                let count = written.len();
+                if !dialog::hand_over(written).await? {
+                    return Ok(String::new());
+                }
+                Ok(match count {
+                    1 => crate::fl!("pages-export-done", name = name.as_str()),
+                    count => crate::fl!("pages-export-done-images", count = count),
+                })
             },
-            move |result| {
-                Message::Export(ExportMessage::Done(result.map(
-                    |written| match written.len() {
-                        1 => crate::fl!("pages-export-done", name = name.as_str()),
-                        count => crate::fl!("pages-export-done-images", count = count),
-                    },
-                )))
-            },
+            |result| Message::Export(ExportMessage::Done(result)),
         )
     }
 
@@ -744,7 +757,7 @@ impl PdfWindow {
             formats,
         ]
         .spacing(12)
-        .width(440);
+        .width(self.dialog_width(440.0));
         if export.format == Format::Pdf {
             body = body.push(check(
                 crate::fl!("pages-export-reduce"),
@@ -851,16 +864,7 @@ impl PdfWindow {
             .spacing(8)
             .align_y(Center),
         );
-        let card = container(body).padding(24).style(style::dialog);
-        iced::widget::stack![
-            base,
-            iced::widget::opaque(
-                container(ui::enter::grow(card))
-                    .center(Fill)
-                    .style(style::scrim)
-            )
-        ]
-        .into()
+        self.dialog_over(base, body.into())
     }
 }
 

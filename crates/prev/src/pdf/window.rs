@@ -32,6 +32,7 @@ mod markup_ui;
 mod pages_ui;
 mod results_ui;
 mod revert;
+mod touch;
 use crate::i18n::Describe;
 use crate::image::editor::spawn;
 use crate::portal;
@@ -42,6 +43,7 @@ use crate::ui::resize::{self, Drag, Width};
 use crate::ui::{self, Icon, Type, icon, style};
 pub use markup_ui::{LoadedSignature, Menu, SignatureTab};
 pub use pages_ui::{ExportMessage, PageAction};
+pub use touch::TouchMessage;
 
 const SIDEBAR_WIDTH: Width = Width::new(264.0, 248.0, 480.0);
 /// Sidebar width not taken by a thumbnail: margins, frame and scrollbar.
@@ -206,6 +208,8 @@ pub enum Message {
     PagesDragReady(Vec<usize>, Result<Vec<u8>, String>),
     /// An image file dropped on a page, decoded, and where it goes.
     DroppedImage(Option<prev_pdf::engine::Bitmap>, Option<(f32, f32)>),
+    /// From fingers, on a phone or tablet.
+    Touch(TouchMessage),
 }
 
 /// Changes the app applies to the window itself, files it opens, or, for
@@ -337,6 +341,13 @@ pub struct PdfWindow {
     insert_at: Option<usize>,
     /// Where among the thumbnails something dragged over them would go.
     drop_hover: Option<usize>,
+    /// Shown for fingers, as on a phone.
+    touch: Option<touch::Touch>,
+    /// Where the file came from, when `path` is a copy of it, and its name there.
+    known_as: Option<PathBuf>,
+    /// Edits sent to the document when it was last saved.
+    sent_saved: u64,
+    writes: u64,
 }
 
 /// What an image window shows of a PDF window marking up its image.
@@ -420,6 +431,10 @@ impl PdfWindow {
             drag_started: false,
             insert_at: None,
             drop_hover: None,
+            touch: None,
+            known_as: None,
+            sent_saved: 0,
+            writes: 0,
         };
         let task = Task::perform(opened, |result| {
             Message::Opened(flatten(result).map_err(|error| error.describe()))
@@ -648,7 +663,7 @@ impl PdfWindow {
     /// Whether thumbnails are being pressed or dragged, so the app sends
     /// the button's release wherever it happens.
     pub fn wants_release(&self) -> bool {
-        self.thumbnail_drag.is_some()
+        self.thumbnail_drag.is_some() || self.holds_pages()
     }
 
     pub fn in_slideshow(&self) -> bool {
@@ -721,7 +736,16 @@ impl PdfWindow {
         let page_before = viewer.current;
         let text_before = viewer.edit.text.is_some();
         let field_before = viewer.edit.field.as_ref().map(|field| field.field.id);
-        let task = viewer.update(message).map(Message::Viewer);
+        let typing_before = viewer.is_typing();
+        let height_before = viewer.view.height;
+        let mut task = viewer.update(message).map(Message::Viewer);
+        if self.touch.is_some() && viewer.is_typing() {
+            if !typing_before {
+                task = Task::batch([task, viewer.enlarge_typed().map(Message::Viewer)]);
+            } else if viewer.view.height != height_before {
+                task = Task::batch([task, viewer.show_typed().map(Message::Viewer)]);
+            }
+        }
         let mut focus = Vec::new();
         // Pressing a style's button took the focus from the text being typed.
         if (!text_before || styles) && viewer.edit.text.is_some() {
@@ -760,7 +784,9 @@ impl PdfWindow {
     }
 
     fn thumbnail_width(&self) -> f32 {
-        (self.sidebar_width.value - THUMBNAIL_INSET).max(1.0)
+        let columns = self.thumbnail_columns() as f32;
+        let margin = 32.0;
+        ((self.sidebar_width.value - margin) / columns - THUMBNAIL_INSET + margin).max(1.0)
     }
 
     /// Scrolls the thumbnail list so the current page's thumbnail is in view.
@@ -771,13 +797,11 @@ impl PdfWindow {
         if self.sidebar != Some(Sidebar::Thumbnails) {
             return Task::none();
         }
-        let heights = viewer
-            .info
-            .page_sizes
-            .iter()
-            .map(|size| thumbnail_height(size, self.thumbnail_width()) + THUMBNAIL_SPACING);
-        let top: f32 = heights.clone().take(viewer.current).sum();
-        let height = heights.clone().nth(viewer.current).unwrap_or(0.0);
+        let rows = self.thumbnail_rows(viewer);
+        let row = viewer.current / self.thumbnail_columns();
+        let (top, height) = rows
+            .get(row)
+            .map_or((0.0, 0.0), |(_, top, height)| (*top, *height));
         let (offset, visible) = self.thumbnails_view;
         if top >= offset && top + height <= offset + visible {
             return Task::none();
@@ -876,7 +900,10 @@ impl PdfWindow {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        self.touched(&message);
         match message {
+            Message::Touch(message) => self.touch_update(message),
+            Message::Viewer(PdfMessage::ViewChanged(view)) if self.is_held(&view) => Task::none(),
             Message::Opened(Ok(Opened::Ready(info))) => self.ready(info),
             Message::Opened(Ok(Opened::NeedsPassword)) => {
                 if let State::Opening(handle) = &self.state {
@@ -980,7 +1007,7 @@ impl PdfWindow {
             Message::OutlineLoaded(outline) => {
                 self.outline_loaded = true;
                 if let State::Ready(viewer) = &mut self.state {
-                    if !outline.is_empty() && self.sidebar.is_none() {
+                    if !outline.is_empty() && self.sidebar.is_none() && self.touch.is_none() {
                         self.sidebar = Some(Sidebar::Contents);
                     }
                     viewer.info.outline = outline;
@@ -1021,6 +1048,7 @@ impl PdfWindow {
                 match result {
                     Ok(()) => {
                         self.original_kept = true;
+                        self.writes += 1;
                         self.saved_generation = self.saved_generation.max(generation);
                     }
                     Err(error) => self.notice = Some(crate::fl!("pdf-save-failed", error = error)),
@@ -1146,13 +1174,15 @@ impl PdfWindow {
             return Task::none();
         }
         if let Some(store) = bookmarks::default_path() {
-            self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
+            self.bookmarks = BookmarkStore::load_from(&store)
+                .get(self.known_as())
+                .to_vec();
         }
         let outline = handle.outline();
         let mut viewer = PdfViewer::new(handle, info, render_pool());
         if !self.image_mode
             && self.bench.is_none()
-            && let Some(place) = crate::recents::place(&self.path)
+            && let Some(place) = crate::recents::place(self.known_as())
         {
             viewer.open_at(place);
         }
@@ -1161,6 +1191,7 @@ impl PdfWindow {
             viewer.colors = colors::chosen();
         }
         self.state = State::Ready(Box::new(viewer));
+        self.reach_farther();
         let outline = Task::perform(outline, |result| {
             Message::OutlineLoaded(flatten(result).unwrap_or_default())
         });
@@ -1223,20 +1254,21 @@ impl PdfWindow {
         if self.sidebar != Some(Sidebar::Thumbnails) {
             return Task::none();
         }
+        let State::Ready(viewer) = &self.state else {
+            return Task::none();
+        };
+        let (columns, count) = (self.thumbnail_columns(), viewer.page_count());
+        let pages: Vec<usize> = self
+            .thumbnail_rows(viewer)
+            .into_iter()
+            .filter(|(_, top, tall)| {
+                top + tall >= offset - 200.0 && *top <= offset + height + 200.0
+            })
+            .flat_map(|(first, ..)| first..(first + columns).min(count))
+            .collect();
         let State::Ready(viewer) = &mut self.state else {
             return Task::none();
         };
-        let width = (self.sidebar_width.value - THUMBNAIL_INSET).max(1.0);
-        let sizes = viewer.info.page_sizes.clone();
-        let mut y = 0.0;
-        let mut pages = Vec::new();
-        for (index, size) in sizes.iter().enumerate() {
-            let item_height = thumbnail_height(size, width) + THUMBNAIL_SPACING;
-            if y + item_height >= offset - 200.0 && y <= offset + height + 200.0 {
-                pages.push(index);
-            }
-            y += item_height;
-        }
         viewer.request_thumbnails(pages).map(Message::Viewer)
     }
 
@@ -1415,8 +1447,8 @@ impl PdfWindow {
             return;
         };
         let mut store = BookmarkStore::load_from(&store_path);
-        store.toggle(&self.path, page, title);
-        self.bookmarks = store.get(&self.path).to_vec();
+        store.toggle(self.known_as(), page, title);
+        self.bookmarks = store.get(self.known_as()).to_vec();
         self.notice = store
             .save_to(&store_path)
             .err()
@@ -1537,21 +1569,16 @@ impl PdfWindow {
     /// The window, with `side` in the place of a panel on the right: the
     /// window's whole height, beside the bars, as the inspector is.
     pub fn view_with<'a>(&'a self, side: Option<Element<'a, Message>>) -> Element<'a, Message> {
+        if let Some(body) = self.touch_view() {
+            return self.covered(body);
+        }
         let name = self
             .path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let body: Element<'_, Message> = match &self.state {
-            State::Opening(_) => {
-                component::empty_state(Icon::Draft, crate::fl!("pdf-opening"), name)
-            }
-            State::Failed(error) => {
-                component::empty_state(Icon::Error, crate::fl!("pdf-open-failed"), error.as_str())
-            }
-            State::Locked {
-                password, wrong, ..
-            } => self.password_view(name, password, *wrong),
+            State::Opening(_) | State::Locked { .. } | State::Failed(_) => self.unready_view(name),
             State::Ready(viewer) if self.slideshow.is_some() => {
                 self.canvas(viewer, Some(Color::BLACK))
             }
@@ -1602,6 +1629,27 @@ impl PdfWindow {
                 window.into()
             }
         };
+        self.covered(body)
+    }
+
+    /// What shows until the document is open.
+    fn unready_view(&self, name: String) -> Element<'_, Message> {
+        match &self.state {
+            State::Opening(_) => {
+                component::empty_state(Icon::Draft, crate::fl!("pdf-opening"), name)
+            }
+            State::Failed(error) => {
+                component::empty_state(Icon::Error, crate::fl!("pdf-open-failed"), error.as_str())
+            }
+            State::Locked {
+                password, wrong, ..
+            } => self.password_view(name, password, *wrong),
+            State::Ready(_) => space().into(),
+        }
+    }
+
+    /// The window with its notice and dialogs over it.
+    fn covered<'a>(&'a self, body: Element<'a, Message>) -> Element<'a, Message> {
         let body = container(body)
             .width(Fill)
             .height(Fill)
@@ -1694,9 +1742,10 @@ impl PdfWindow {
             .width(Fill)
             .height(Fill);
         if backdrop.is_some() {
-            return scroll.into();
+            return self.canvas_for_fingers(viewer, scroll.into());
         }
         let scroll = ui::probe::probe(scroll, &self.canvas_bounds);
+        let scroll = self.canvas_for_fingers(viewer, scroll);
         let editors = self.page_editors(viewer).unwrap_or_else(|| space().into());
         iced::widget::stack![scroll, editors].into()
     }
@@ -1798,21 +1847,7 @@ impl PdfWindow {
         );
 
         let search = &viewer.search;
-        let matches = if search.query.trim().is_empty() {
-            String::new()
-        } else if search.matches.is_empty() && search.finished {
-            crate::fl!("pdf-search-not-found")
-        } else if search.matches.is_empty() {
-            crate::fl!("pdf-searching")
-        } else {
-            let current = search.current.map_or(0, |current| current + 1);
-            let total = search.matches.len();
-            if search.finished {
-                crate::fl!("pdf-search-match", current = current, total = total)
-            } else {
-                crate::fl!("pdf-search-match-more", current = current, total = total)
-            }
-        };
+        let matches = matches_label(search);
         let has_matches = !search.matches.is_empty();
         let search_bar = |width: f32| {
             component::search_bar(
@@ -2127,6 +2162,20 @@ impl PdfWindow {
         viewer: &'a PdfViewer,
         metadata: Option<&'a prev_pdf::engine::Metadata>,
     ) -> Element<'a, Message> {
+        component::side_sheet_resizable(
+            crate::i18n::lasting(crate::fl!("pdf-inspector")),
+            Message::ToggleInspector,
+            self.inspector_content(viewer, metadata),
+            self.inspector_width.value,
+            Message::InspectorResized,
+        )
+    }
+
+    fn inspector_content<'a>(
+        &'a self,
+        viewer: &'a PdfViewer,
+        metadata: Option<&'a prev_pdf::engine::Metadata>,
+    ) -> Element<'a, Message> {
         use crate::info::{self, Fact};
         let fact = |label: String, value: String| -> Fact { (label, value) };
         let mut document = Vec::new();
@@ -2186,7 +2235,7 @@ impl PdfWindow {
                 ),
             ));
         }
-        let content: Element<'a, Message> = if metadata.is_none() {
+        if metadata.is_none() {
             ui::styled(crate::fl!("pdf-loading"), Type::BodyMedium)
                 .style(style::on_surface_variant)
                 .into()
@@ -2209,51 +2258,15 @@ impl PdfWindow {
             column![facts, info::versions_view(&self.versions, revert)]
                 .spacing(6)
                 .into()
-        };
-        component::side_sheet_resizable(
-            crate::i18n::lasting(crate::fl!("pdf-inspector")),
-            Message::ToggleInspector,
-            content,
-            self.inspector_width.value,
-            Message::InspectorResized,
-        )
+        }
     }
 
     fn sidebar_view<'a>(&'a self, viewer: &'a PdfViewer, sidebar: Sidebar) -> Element<'a, Message> {
-        let tab = |label: &'a str, glyph: Icon, which: Sidebar| component::Tab {
-            label,
-            icon: Some(glyph),
-            selected: sidebar == which,
-            on_press: Message::ShowSidebar(Some(which)),
-        };
-        let tabs = component::tabs(vec![
-            tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-pages")),
-                Icon::GridView,
-                Sidebar::Thumbnails,
-            ),
-            tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-contents")),
-                Icon::Toc,
-                Sidebar::Contents,
-            ),
-            tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-notes")),
-                Icon::StickyNote,
-                Sidebar::Notes,
-            ),
-            tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-bookmarks")),
-                Icon::Bookmarks,
-                Sidebar::Bookmarks,
-            ),
-            tab(
-                crate::i18n::lasting(crate::fl!("pdf-tab-search")),
-                Icon::Search,
-                Sidebar::Search,
-            ),
-        ]);
-        let list: Element<'a, Message> = match sidebar {
+        column![sidebar_tabs(sidebar), self.sidebar_list(viewer, sidebar)].into()
+    }
+
+    fn sidebar_list<'a>(&'a self, viewer: &'a PdfViewer, sidebar: Sidebar) -> Element<'a, Message> {
+        match sidebar {
             Sidebar::Thumbnails => {
                 let gap = self.dragging_gap();
                 let count = viewer.page_count();
@@ -2263,17 +2276,25 @@ impl PdfWindow {
                     .iter()
                     .enumerate()
                     .map(|(page, size)| {
-                        let dragged = self.is_dragged(page);
+                        let dragged = self.is_dragged(page) || self.is_page_held(page);
                         thumbnail(
                             viewer,
                             page,
                             *size,
                             self.thumbnail_width(),
-                            gap == Some(page),
+                            gap == Some(page) && self.thumbnail_columns() == 1,
                             dragged,
                         )
                     });
-                let list = column(thumbnails)
+                let list = match self.thumbnail_columns() {
+                    1 => column(thumbnails),
+                    columns => {
+                        let rows = self.thumbnail_rows(viewer);
+                        let heights = rows.into_iter().map(|(.., height)| height);
+                        column(thumbnail_grid(thumbnails, heights, columns, gap))
+                    }
+                };
+                let list = list
                     .push(pages_ui::drop_marker(gap == Some(count)))
                     .spacing(0)
                     .width(Fill)
@@ -2345,9 +2366,44 @@ impl PdfWindow {
                     .height(Fill)
                     .into()
             }
-        };
-        column![tabs, list].into()
+        }
     }
+}
+
+fn sidebar_tabs<'a>(sidebar: Sidebar) -> Element<'a, Message> {
+    let tab = |label: &'static str, glyph: Icon, which: Sidebar| component::Tab {
+        label,
+        icon: Some(glyph),
+        selected: sidebar == which,
+        on_press: Message::ShowSidebar(Some(which)),
+    };
+    component::tabs(vec![
+        tab(
+            crate::i18n::lasting(crate::fl!("pdf-tab-pages")),
+            Icon::GridView,
+            Sidebar::Thumbnails,
+        ),
+        tab(
+            crate::i18n::lasting(crate::fl!("pdf-tab-contents")),
+            Icon::Toc,
+            Sidebar::Contents,
+        ),
+        tab(
+            crate::i18n::lasting(crate::fl!("pdf-tab-notes")),
+            Icon::StickyNote,
+            Sidebar::Notes,
+        ),
+        tab(
+            crate::i18n::lasting(crate::fl!("pdf-tab-bookmarks")),
+            Icon::Bookmarks,
+            Sidebar::Bookmarks,
+        ),
+        tab(
+            crate::i18n::lasting(crate::fl!("pdf-tab-search")),
+            Icon::Search,
+            Sidebar::Search,
+        ),
+    ])
 }
 
 fn thumbnail_height(size: &prev_pdf::geometry::Size, width: f32) -> f32 {
@@ -2406,6 +2462,57 @@ fn thumbnail<'a>(
     .spacing(4)
     .height(Length::Fixed(height + THUMBNAIL_SPACING))
     .into()
+}
+
+fn matches_label(search: &super::viewer::SearchState) -> String {
+    if search.query.trim().is_empty() {
+        String::new()
+    } else if search.matches.is_empty() && search.finished {
+        crate::fl!("pdf-search-not-found")
+    } else if search.matches.is_empty() {
+        crate::fl!("pdf-searching")
+    } else {
+        let current = search.current.map_or(0, |current| current + 1);
+        let total = search.matches.len();
+        if search.finished {
+            crate::fl!("pdf-search-match", current = current, total = total)
+        } else {
+            crate::fl!("pdf-search-match-more", current = current, total = total)
+        }
+    }
+}
+
+/// Rows of thumbnails, with a mark before the page that what is dragged would go in front of.
+fn thumbnail_grid<'a>(
+    thumbnails: impl Iterator<Item = Element<'a, Message>>,
+    heights: impl Iterator<Item = f32>,
+    columns: usize,
+    gap: Option<usize>,
+) -> Vec<Element<'a, Message>> {
+    let mut rows = Vec::new();
+    let mut thumbnails = thumbnails.enumerate();
+    for height in heights {
+        let mut row = iced::widget::row![];
+        for _ in 0..columns {
+            row = row.push(match thumbnails.next() {
+                Some((page, thumbnail)) => {
+                    let mark = container(space().width(3).height(Fill)).style(move |theme| {
+                        let color = (gap == Some(page)).then(|| ui::Scheme::of(theme).primary);
+                        container::Style {
+                            background: color.map(Into::into),
+                            ..Default::default()
+                        }
+                    });
+                    iced::widget::row![mark, container(thumbnail).center_x(Fill)]
+                        .width(Fill)
+                        .height(height)
+                }
+                None => iced::widget::row![space().width(Fill)].width(Fill),
+            });
+        }
+        rows.push(row.height(height).into());
+    }
+    rows
 }
 
 /// The height of an outline entry: 15% less from one line to the next

@@ -152,6 +152,7 @@ signature-tab-draw = Draw
 signature-tab-type = Type
 signature-tab-image = Image
 signature-draw-hint = Sign with your mouse, pen or touchpad on the line.
+signature-finger-hint = Sign with your finger or a pen on the line.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Your name
 signature-image-hint = Choose a photo or scan of your signature on white paper.
@@ -328,6 +329,8 @@ pages-paste = { $count ->
 }
 pages-crop = Crop to Selection
 pages-select-all = Select All Pages
+# Button on a phone: tapping pages then selects them.
+pages-select-several = Select several pages
 pages-delete = { $count ->
     [one] Delete Page
    *[other] Delete Pages
@@ -517,6 +520,9 @@ dialog-choose-signatures = Choose the signatures folder
 dialog-choose-versions = Choose the version history folder
 dialog-choose-bookmarks = Choose the bookmarks file
 dialog-choose-picture = Choose an image
+# Where to choose a picture from, on a phone.
+dialog-photos = Photos
+dialog-files = Files
 
 ## Command line
 

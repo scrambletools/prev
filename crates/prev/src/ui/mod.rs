@@ -5,6 +5,8 @@
 pub use scramble_ui::*;
 
 pub mod export;
+mod fingertip;
+pub mod phone;
 
 use iced::widget::{self, text_input};
 use iced::{Element, Fill};

@@ -74,6 +74,9 @@ pub fn in_view(position: iced::Point, viewport: &Rectangle) -> (f32, f32) {
     (position.x - viewport.x, position.y - viewport.y)
 }
 
+/// Across the round end of a selection made with a finger.
+const END_KNOB: f32 = 14.0;
+
 /// Pixels of scrolling that make one zoom step. macOS reports most mice,
 /// not only touchpads, as moving by pixels, a few at a time, so a notch
 /// there is only a handful of them.
@@ -147,7 +150,7 @@ impl<Message> PageCanvas<'_, Message> {
         let per_pixel = 1.0 / super::layout::points_to_pixels(viewer.layout.zoom);
         if let Some((page, annotation)) = viewer.selected_annotation() {
             let point = viewer.layout.to_page(page, x, y)?;
-            match markup::hit_handle(annotation, point, markup::HANDLE_PIXELS * per_pixel) {
+            match markup::hit_handle(annotation, point, viewer.handle_pixels() * per_pixel) {
                 Some(Handle::Body) if markup::movable(annotation) => {
                     return Some(mouse::Interaction::Idle);
                 }
@@ -157,7 +160,7 @@ impl<Message> PageCanvas<'_, Message> {
         }
         let (page, point) = viewer.layout.hit(x, y)?;
         let markup = viewer.markup.get(&page)?;
-        let slop = markup::HIT_SLOP * per_pixel.max(1.0);
+        let slop = viewer.hit_slop() * per_pixel.max(1.0);
         if markup::hit_annotation(&markup.annotations, point, slop).is_some() {
             return Some(mouse::Interaction::Idle);
         }
@@ -629,6 +632,40 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                                 ..Quad::default()
                             },
                             Background::Color(selection_color),
+                        );
+                    }
+                }
+                let ends = viewer.selection_ends().filter(|_| viewer.reach > 1.0);
+                for (end, (at, rect)) in ends.into_iter().flatten().enumerate() {
+                    if at != page {
+                        continue;
+                    }
+                    let rect = to_screen(rect);
+                    let x = if end == 0 {
+                        rect.x
+                    } else {
+                        rect.x + rect.width
+                    };
+                    let accent = Background::Color(colors::accent(theme, viewer.colors));
+                    let stem = Rectangle {
+                        x: x - 1.0,
+                        width: 2.0,
+                        ..rect
+                    };
+                    let knob = Rectangle {
+                        x: x - END_KNOB / 2.0,
+                        y: rect.y + rect.height,
+                        width: END_KNOB,
+                        height: END_KNOB,
+                    };
+                    for (bounds, radius) in [(stem, 0.0), (knob, END_KNOB / 2.0)] {
+                        renderer.fill_quad(
+                            Quad {
+                                bounds,
+                                border: iced::border::rounded(radius),
+                                ..Quad::default()
+                            },
+                            accent,
                         );
                     }
                 }

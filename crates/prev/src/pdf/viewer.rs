@@ -26,6 +26,7 @@ mod reading;
 pub mod recognizing;
 #[cfg(test)]
 pub(super) mod test_support;
+mod touch;
 mod trail;
 pub use editing::{Editing, FieldEdit, TextEdit};
 pub use trail::Way;
@@ -334,6 +335,10 @@ pub struct PdfViewer {
     /// rectangle in page points and number.
     pub pointed: Option<(usize, Rect, u64)>,
     recognizing: recognizing::Recognizing,
+    /// How much farther than a mouse's what is pressed is found.
+    pub reach: f32,
+    /// Edits given to the document thread, answered or not.
+    sent: u64,
 }
 
 impl PdfViewer {
@@ -408,6 +413,8 @@ impl PdfViewer {
             selected_pages: std::collections::BTreeSet::new(),
             pointed: None,
             recognizing: recognizing::Recognizing::default(),
+            reach: 1.0,
+            sent: 0,
         }
     }
 
