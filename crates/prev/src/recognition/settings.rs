@@ -322,7 +322,8 @@ impl Downloads {
         for &language in &languages {
             rows = rows.push(self.language_row(language));
         }
-        let others: Vec<Choice> = recognition::offered()
+        let others: Vec<Choice> = recognition::LANGUAGES
+            .iter()
             .filter(|language| !languages.contains(language))
             .map(Choice)
             .collect();

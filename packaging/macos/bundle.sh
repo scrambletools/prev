@@ -108,7 +108,7 @@ together pdfium "$app/Contents/Frameworks/libpdfium.dylib"
 cp "$root/pdfium/PDFIUM-LICENSES.txt" "$root/docs/THIRD-PARTY.md" "$licenses/"
 python3 "$root/scripts/third-party.py" --texts "$licenses/CRATES.txt"
 if $store; then
-    "$root/scripts/fetch-tessdata.sh" "$root/target/tessdata" --interface
+    "$root/scripts/fetch-tessdata.sh" "$root/target/tessdata" --all
     cp -R "$root/target/tessdata" "$app/Contents/Resources/"
 fi
 

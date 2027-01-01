@@ -81,7 +81,7 @@ names = run("nm", "-u", program).stdout + run("strings", "-a", program).stdout
 found = sorted({match for name in PRIVATE for match in re.findall(rf"^{name}$", names, re.M) if match})
 check("no private API", not re.search("|".join(rf"^(?:{name})$" for name in PRIVATE), names, re.M), str(found))
 languages = list((app / "Contents/Resources/tessdata").glob("*.traineddata"))
-check("comes with the languages of text recognition", len(languages) == 36, str(len(languages)))
+check("comes with the languages of text recognition", len(languages) == 119, str(len(languages)))
 info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
 bundle = info["CFBundleIdentifier"]
 

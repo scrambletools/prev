@@ -23,9 +23,9 @@ Mac has one or the other in Applications.
   - Settings does not offer to make prev the default app, which macOS
     lets no sandboxed app do. Finder's Get Info does it.
 - **No updater**, as the store updates its apps.
-- **The languages of text recognition come with the app**, those of
-  prev's interface, instead of being downloaded: an app in the store may
-  add nothing to itself.
+- **The languages of text recognition come with the app**, every one the
+  download offers, instead of being downloaded: an app in the store may
+  add nothing to itself. They make it about 240 MB larger.
 - **No private API.** winit blurs windows through the window server's
   private library and takes some cursors by undocumented names; its
   feature `macos-public-api` leaves these out (scramble-ui's

@@ -16,17 +16,9 @@ use ureq::tls::{RootCerts, TlsConfig};
 pub use languages::{LANGUAGES, Language};
 pub use prev_pdf::recognize::Languages;
 
-/// Whether prev comes with the languages it offers, and downloads none:
+/// Whether prev comes with every language, and downloads none:
 /// the Mac App Store lets an app add nothing to itself.
 pub const BUNDLED: bool = cfg!(feature = "app-store");
-
-/// The languages to choose from: all, or where prev comes with them, the
-/// interface's.
-pub fn offered() -> impl Iterator<Item = &'static Language> {
-    LANGUAGES
-        .iter()
-        .filter(|language| !BUNDLED || INTERFACE.iter().any(|(_, code)| *code == language.code))
-}
 
 /// The language every scan is read in beside the interface's.
 const ENGLISH: &str = "eng";
