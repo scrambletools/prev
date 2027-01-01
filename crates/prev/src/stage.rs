@@ -177,6 +177,10 @@ impl<P: Play> Stage<P> {
                     }
                     self.cache = interface.into_cache();
                 }
+                Action::Image(iced_runtime::image::Action::Allocate(handle, sender)) => {
+                    use iced::advanced::image::Renderer as _;
+                    let _ = sender.send(self.renderer.load_image(&handle));
+                }
                 _ => {}
             }
         }

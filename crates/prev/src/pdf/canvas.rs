@@ -10,6 +10,7 @@ use iced::advanced::widget::{self, Tree, Widget};
 use iced::advanced::{Clipboard, Shell};
 use iced::keyboard::{self, Modifiers};
 use iced::mouse::{self, Cursor, ScrollDelta};
+use iced::widget::image::Handle as ImageHandle;
 use iced::{
     Background, Border, Color, Element, Event, Length, Rectangle, Shadow, Size, Theme, window,
 };
@@ -515,7 +516,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             }
             // An annotation being moved: the page without it where it was,
             // then the annotation where it is going.
-            if let Some((without, from, alone, to)) = viewer.lift_images(page) {
+            if let Some(lift) = viewer.lift_images(page) {
                 let on_page = |rect: prev_pdf::geometry::Rect| {
                     Rectangle::new(
                         iced::Point::new(
@@ -528,12 +529,40 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                         ),
                     )
                 };
-                for (handle, rect) in [(without, from), (alone, to)] {
+                let draw = |renderer: &mut iced::Renderer, handle: &ImageHandle, rect| {
                     renderer.draw_image(
                         Image::new(handle.clone()).filter_method(FilterMethod::Linear),
                         on_page(rect),
                         page_rect,
                     );
+                };
+                draw(renderer, lift.without, lift.from);
+                let Some((text_box, covered)) = &lift.text_box else {
+                    draw(renderer, lift.alone, lift.to);
+                    continue;
+                };
+                let pixel = viewer.device_scale.max(0.01);
+                let Some(clip) = page_rect.intersection(viewport) else {
+                    continue;
+                };
+                let inner = whole_pixels(on_page(*covered), viewport, pixel);
+                let style = colors::annotation(viewer.colors, text_box).style;
+                if let Some(fill) = style.color {
+                    let color = overlay::color(fill, style.opacity.clamp(0.0, 1.0));
+                    renderer.with_layer(clip, |renderer| {
+                        for bounds in around(on_page(text_box.rect), inner) {
+                            renderer.fill_quad(
+                                Quad {
+                                    bounds,
+                                    ..Quad::default()
+                                },
+                                Background::Color(color),
+                            );
+                        }
+                    });
+                }
+                if let Some(clip) = inner.intersection(&clip) {
+                    renderer.with_layer(clip, |renderer| draw(renderer, lift.alone, lift.to));
                 }
             }
         }
@@ -721,6 +750,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             let shown = colors::annotation(viewer.colors, annotation);
             overlay::paint(&mut frame, &shown, &mapping, viewer.device_scale);
         }
+        for (page, _) in &pages {
+            if let Some(lift) = viewer.lift_images(*page)
+                && let Some((text_box, _)) = &lift.text_box
+                && let Some(mapping) = mapping_for(*page)
+            {
+                let shown = colors::annotation(viewer.colors, text_box);
+                overlay::text_box_border(&mut frame, &shown, &mapping);
+            }
+        }
         if let Some((page, annotation)) = viewer.selected_annotation()
             && let Some(mapping) = mapping_for(page)
         {
@@ -774,6 +812,54 @@ pub fn handle_interaction(handle: Handle) -> mouse::Interaction {
         Handle::Edge { .. } => mouse::Interaction::ResizingDiagonallyUp,
         Handle::LineStart | Handle::LineEnd | Handle::Body => mouse::Interaction::Crosshair,
     }
+}
+
+fn whole_pixels(rect: Rectangle, viewport: &Rectangle, device_scale: f32) -> Rectangle {
+    let first =
+        |at: f32, origin: f32| ((at - origin) * device_scale - 0.01).ceil() / device_scale + origin;
+    let last = |at: f32, origin: f32| {
+        ((at - origin) * device_scale + 0.01).floor() / device_scale + origin
+    };
+    let (x, y) = (first(rect.x, viewport.x), first(rect.y, viewport.y));
+    Rectangle {
+        x,
+        y,
+        width: (last(rect.x + rect.width, viewport.x) - x).max(0.0),
+        height: (last(rect.y + rect.height, viewport.y) - y).max(0.0),
+    }
+}
+
+fn around(outer: Rectangle, inner: Rectangle) -> Vec<Rectangle> {
+    let Some(inner) = inner.intersection(&outer) else {
+        return vec![outer];
+    };
+    let (right, bottom) = (inner.x + inner.width, inner.y + inner.height);
+    [
+        Rectangle {
+            height: inner.y - outer.y,
+            ..outer
+        },
+        Rectangle {
+            y: bottom,
+            height: outer.y + outer.height - bottom,
+            ..outer
+        },
+        Rectangle {
+            width: inner.x - outer.x,
+            y: inner.y,
+            height: inner.height,
+            ..outer
+        },
+        Rectangle {
+            x: right,
+            y: inner.y,
+            width: outer.x + outer.width - right,
+            height: inner.height,
+        },
+    ]
+    .into_iter()
+    .filter(|part| part.width > 0.0 && part.height > 0.0)
+    .collect()
 }
 
 /// A page's rectangle, moved and sized to whole device pixels on screen:
@@ -1000,6 +1086,80 @@ mod tests {
             .to_document(page, prev_pdf::geometry::Point::new(x, y));
         let (x, y) = place.expect("on the page");
         stage.point_at(x - viewer.view.x, y - viewer.view.y);
+    }
+
+    #[test]
+    fn text_keeps_its_size_while_its_box_is_resized() {
+        use prev_pdf::annotation::{Align, Annotation, Rgb};
+        use prev_pdf::geometry::Rect;
+
+        for (align, fill) in [
+            (Align::Left, None),
+            (Align::Left, Some(Rgb::new(1.0, 1.0, 0.6))),
+            (Align::Center, Some(Rgb::new(1.0, 1.0, 0.6))),
+            (Align::Right, None),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut stage = stage(&dir);
+            let rect = Rect::new(90.0, 120.0, 180.0, 160.0);
+            let mut text = Annotation::new("box", Kind::FreeText, rect);
+            text.contents = "Stay".into();
+            text.style.align = align;
+            text.style.color = fill;
+            text.style.line_width = 2.0;
+            text.style.text_color = Rgb::new(1.0, 0.0, 0.0);
+            test_support::add(&mut stage.play.viewer, 0, text);
+            let id = stage.play.viewer.markup[&0].annotations[0].id.clone();
+            stage.play.viewer.edit.selected = Some((0, id));
+            send(&mut stage, PdfMessage::Zoom(Zoom::To(1.0)));
+            let (x, y) = corner(&stage);
+            send(&mut stage, PdfMessage::ScrollBy { dx: -x, dy: -y });
+
+            let text_of = |stage: &mut Stage<Page>, rect: Rect, name: &str| {
+                let picture = stage.picture(&Theme::Light, 1.0);
+                if let Some(folder) = std::env::var_os("PREV_PICTURES") {
+                    let name = format!("{align:?}-{}-{name}.png", fill.is_some());
+                    let file = std::path::Path::new(&folder).join(name);
+                    picture.save(file).unwrap();
+                }
+                let viewer = &stage.play.viewer;
+                let at = |x, y| {
+                    let point = prev_pdf::geometry::Point::new(x, y);
+                    let (x, y) = viewer.layout.to_document(0, point).unwrap();
+                    (x - viewer.view.x, y - viewer.view.y)
+                };
+                let (from, to) = (
+                    at(rect.x0 + 4.0, rect.y0 + 4.0),
+                    at(rect.x1 - 4.0, rect.y1 - 4.0),
+                );
+                let red = picture.enumerate_pixels().filter(|(x, y, pixel)| {
+                    let (x, y) = (*x as f32, *y as f32);
+                    let inside = x > from.0 && x < to.0 && y > from.1 && y < to.1;
+                    inside && pixel[0] > 200 && pixel[1] < 90 && pixel[2] < 90
+                });
+                let (mut xs, mut ys): (Vec<u32>, Vec<u32>) = red.map(|(x, y, _)| (x, y)).unzip();
+                xs.sort_unstable();
+                ys.sort_unstable();
+                (xs[xs.len() - 1] - xs[0], ys[ys.len() - 1] - ys[0], ys[0])
+            };
+
+            let before = text_of(&mut stage, rect, "before");
+            go(&mut stage, 0, 180.0, 140.0);
+            stage.press();
+            go(&mut stage, 0, 190.0, 140.0);
+            for (step, x) in [(0, 190.0), (1, 240.0), (2, 150.0)] {
+                let viewer = &mut stage.play.viewer;
+                let to = prev_pdf::geometry::Point::new(x, 140.0);
+                let (x1, y1) = viewer.layout.to_document(0, to).unwrap();
+                let late = viewer.update(PdfMessage::Drag { x: x1, y: y1 });
+                let wide = Rect { x1: x, ..rect };
+                let during = text_of(&mut stage, wide, &format!("{step}-during"));
+                assert_eq!(during, before, "{align:?}, {fill:?}, to {x}");
+                stage.run(vec![late]);
+                let drafted = text_of(&mut stage, wide, &format!("{step}-drafted"));
+                assert_eq!(drafted, before, "{align:?}, {fill:?}, drafted at {x}");
+            }
+        }
     }
 
     #[test]

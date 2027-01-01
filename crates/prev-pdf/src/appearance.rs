@@ -110,7 +110,7 @@ impl Pen {
 }
 
 /// How long the dashes of a line are, and the gaps between them.
-pub(crate) fn dash(width: f32) -> f32 {
+pub fn dash(width: f32) -> f32 {
     (width * 3.0).max(3.0)
 }
 

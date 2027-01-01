@@ -69,6 +69,10 @@ fn send(viewer: &mut PdfViewer, message: EditMessage) {
 pub(in crate::pdf) fn draw(viewer: &mut PdfViewer, page: usize, strokes: Vec<Vec<Point>>) {
     let points: Vec<Point> = strokes.iter().flatten().copied().collect();
     let annotation = Annotation::new(new_id(), Kind::Ink(strokes), markup::bounds(&points));
+    add(viewer, page, annotation);
+}
+
+pub(in crate::pdf) fn add(viewer: &mut PdfViewer, page: usize, annotation: Annotation) {
     let add = AgentEdit::Add { page, annotation };
     send(viewer, EditMessage::Agent(Box::new(add)));
 }

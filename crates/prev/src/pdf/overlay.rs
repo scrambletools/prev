@@ -236,6 +236,55 @@ pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, devi
     }
 }
 
+pub fn text_box_border(frame: &mut Frame, text_box: &Annotation, mapping: &Mapping) {
+    let style = &text_box.style;
+    let width = style.line_width;
+    if style.color.is_none() || width <= 0.0 {
+        return;
+    }
+    let rect = text_box.rect;
+    let line = color(style.text_color, style.opacity.clamp(0.0, 1.0));
+    let inset = |by: f32| {
+        let (origin, size) = mapping.rect(Rect::new(
+            rect.x0 + by,
+            rect.y0 + by,
+            (rect.x1 - by).max(rect.x0 + by),
+            (rect.y1 - by).max(rect.y0 + by),
+        ));
+        (origin, size)
+    };
+    if style.dashed {
+        let dash = [prev_pdf::dash(width) * mapping.scale; 2];
+        let (origin, size) = inset(width / 2.0);
+        frame.stroke(
+            &Path::rectangle(origin, size),
+            Stroke {
+                line_dash: LineDash {
+                    segments: &dash,
+                    offset: 0,
+                },
+                ..Stroke::default()
+                    .with_color(line)
+                    .with_width(width * mapping.scale)
+            },
+        );
+        return;
+    }
+    let ring = Path::new(|builder| {
+        for by in [0.0, width] {
+            let (origin, size) = inset(by);
+            builder.rectangle(origin, size);
+        }
+    });
+    frame.fill(
+        &ring,
+        Fill {
+            style: line.into(),
+            rule: fill::Rule::EvenOdd,
+        },
+    );
+}
+
 /// A redaction mark's outline: its selection's box, without the handles.
 /// Marks are saved without one of their own, so it keeps its width at
 /// every zoom.

@@ -208,6 +208,16 @@ pub struct Lift {
     source: Option<Source>,
 }
 
+/// A lift's images, and where they go on the page.
+pub struct LiftImages<'a> {
+    pub without: &'a ImageHandle,
+    pub from: Rect,
+    pub alone: &'a ImageHandle,
+    pub to: Rect,
+    /// A text box being resized, and the part of it `alone` shows unstretched.
+    pub text_box: Option<(Annotation, Rect)>,
+}
+
 /// A page to render, kept with the lift.
 #[derive(Clone)]
 pub struct Source(Arc<dyn PageDisplay>);
@@ -255,6 +265,30 @@ fn stretched(rect: Rect, area: Rect, to: Rect) -> Rect {
         to.y0 - (rect.y0 - area.y0) * scale_y,
         to.x1 + (area.x1 - rect.x1) * scale_x,
         to.y1 + (area.y1 - rect.y1) * scale_y,
+    )
+}
+
+/// How far text moves with its box, in whole pixels at `scale` to stay sharp.
+fn carried(align: Align, from: Rect, to: Rect, scale: f32) -> (f32, f32) {
+    let x = match align {
+        Align::Left => to.x0 - from.x0,
+        Align::Center => to.center().x - from.center().x,
+        Align::Right => to.x1 - from.x1,
+    };
+    let whole = |distance: f32| (distance * scale).round() / scale;
+    (whole(x), whole(to.y0 - from.y0))
+}
+
+fn inside_border(rect: Rect, style: &Style) -> Rect {
+    let border = match style.color {
+        Some(_) => style.line_width.max(0.0),
+        None => 0.0,
+    };
+    Rect::new(
+        rect.x0 + border,
+        rect.y0 + border,
+        (rect.x1 - border).max(rect.x0 + border),
+        (rect.y1 - border).max(rect.y0 + border),
     )
 }
 
@@ -958,43 +992,56 @@ impl PdfViewer {
     /// The lift's images and where to draw them on `page`: the page without
     /// the annotation over its old place, and the annotation where the
     /// pointer has it.
-    pub fn lift_images(&self, page: usize) -> Option<(&ImageHandle, Rect, &ImageHandle, Rect)> {
+    pub fn lift_images(&self, page: usize) -> Option<LiftImages<'_>> {
         let lift = self.edit.lift.as_ref().filter(|lift| lift.page == page)?;
         // A press is not a move until the pointer goes somewhere.
         if lift.placed.is_none() && !self.moving() {
             return None;
         }
         let (without, alone) = lift.images.as_ref()?;
+        let annotation = self.annotation(page, &lift.id);
         let moved = match (&lift.placed, self.preview()) {
             (Some(placed), _) => *placed,
             (None, Some((_, moved))) if moved.id == lift.id => moved.rect,
-            _ => self.annotation(page, &lift.id)?.rect,
+            _ => annotation?.rect,
         };
-        let line = self
-            .annotation(page, &lift.id)
-            .is_some_and(|annotation| matches!(annotation.kind, Kind::Line { .. }));
-        if self.reshaping() || lift.reshaped.is_some() {
-            if let Some(draft) = &lift.draft {
-                // A line shows where it was rendered: stretched between
-                // other ends, its arrow heads would bend.
-                let target = if line {
-                    draft.area
-                } else {
-                    stretched(draft.shape.rect, draft.area, moved)
-                };
-                return Some((without, lift.area, &draft.image, target));
+        let reshaping = self.reshaping() || lift.reshaped.is_some();
+        let (image, rect, area) = match &lift.draft {
+            Some(draft) if reshaping => (&draft.image, draft.shape.rect, draft.area),
+            _ => (alone, lift.original, lift.area),
+        };
+        let mut text_box = None;
+        let to = match annotation.map(|annotation| (&annotation.kind, annotation)) {
+            // A line shows where it was rendered: stretched between other
+            // ends, its arrow heads would bend.
+            Some((Kind::Line { .. }, _)) if reshaping => area,
+            Some((Kind::FreeText, annotation)) if reshaping => {
+                let (x, y) = carried(annotation.style.align, rect, moved, lift.scale);
+                let carry =
+                    |rect: Rect| Rect::new(rect.x0 + x, rect.y0 + y, rect.x1 + x, rect.y1 + y);
+                let to = carry(area);
+                let shown = carry(inside_border(rect, &annotation.style));
+                let room = inside_border(moved, &annotation.style);
+                let covered = Rect::new(
+                    shown.x0.max(room.x0).max(to.x0),
+                    shown.y0.max(room.y0).max(to.y0),
+                    shown.x1.min(room.x1).min(to.x1),
+                    shown.y1.min(room.y1).min(to.y1),
+                );
+                let mut resized = annotation.clone();
+                resized.rect = moved;
+                text_box = Some((resized, covered));
+                to
             }
-            // As it was, until its first draft is ready.
-            if line {
-                return Some((without, lift.area, alone, lift.area));
-            }
-        }
-        Some((
+            _ => stretched(rect, area, moved),
+        };
+        Some(LiftImages {
             without,
-            lift.area,
-            alone,
-            stretched(lift.original, lift.area, moved),
-        ))
+            from: lift.area,
+            alone: image,
+            to,
+            text_box,
+        })
     }
 
     /// Whether a handle that reshapes the selected annotation is being

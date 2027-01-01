@@ -13,6 +13,7 @@ mod lines;
 mod measure;
 mod object;
 
+pub use appearance::dash;
 pub use pdf_pages::{
     PictureDocument, count_pages, draw_annotations_to_print, image_document, image_page_document,
     select_pages,

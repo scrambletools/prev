@@ -55,6 +55,8 @@ All notable changes to prev. Versions follow
 
 ### Fixed
 
+- Text in a PDF's text box keeps its size while the box is resized. It
+  stretched with the box for a moment at every step.
 - A settings file prev can't write, such as one kept read-only, is still
   read. After an update that added a setting, prev could start with its
   defaults instead.
