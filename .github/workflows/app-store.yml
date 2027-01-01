@@ -21,6 +21,10 @@ on:
         type: choice
         options: [none, check the setup, build, sign, upload, prepare, submit]
         default: none
+      keep:
+        description: Keep the package signed from main for a day, for TestFlight
+        type: boolean
+        default: false
       screenshots:
         description: Take the store's screenshots
         type: boolean
@@ -124,7 +128,7 @@ jobs:
           path: dist/prev.app.zip
 
   sign:
-    # From main it is only a trial, whose package is not kept.
+    # From main it is only a trial, which Apple offers to nobody but internal testers.
     if: >-
       startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.package == 'sign')
       || github.ref == 'refs/heads/main' && inputs.package == 'sign'
@@ -154,12 +158,14 @@ jobs:
           ditto -x -k prev.app.zip dist
           PROFILE=$RUNNER_TEMP/store.provisionprofile packaging/app-store/export.sh \
             dist/prev.app packaging/macos/app-store.entitlements dist
+        env:
+          INTERNAL: ${{ github.ref == 'refs/heads/main' }}
       - if: always()
         name: Remove the signing keychain
         run: |
           security delete-keychain "$RUNNER_TEMP/store.keychain-db" || true
           rm -f "$RUNNER_TEMP/store.provisionprofile"
-      - if: startsWith(github.ref, 'refs/tags/v')
+      - if: startsWith(github.ref, 'refs/tags/v') || inputs.keep
         uses: actions/upload-artifact@v4
         with:
           name: app-store-package

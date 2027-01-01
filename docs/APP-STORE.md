@@ -116,8 +116,13 @@ The run on the version's tag builds and signs prev, and keeps the package
 as the artifact `app-store-package` for a day, with What's New beside it in
 `whats-new.txt`, whose first line is the version. It does so for no branch or
 pull request. Sign a tag again with
-`gh workflow run app-store.yml --ref vX.Y.Z -f package=sign`. Without
-`--ref` it signs main as a trial and throws the package away.
+`gh workflow run app-store.yml --ref vX.Y.Z -f package=sign`.
+
+For a trial in TestFlight, sign main with
+`gh workflow run app-store.yml -f package=sign -f keep=true`, which keeps the
+package for a day, or without `keep` throws it away. Apple offers such a
+build only to internal testers and never in the store, so it cannot become
+the release. Nothing is uploaded here.
 
 The plan is that Scramble Tools' publishing repository uploads that package,
 and no App Store key is stored here. That repository is not ready yet. Until

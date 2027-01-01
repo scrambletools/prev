@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signs APP for the Mac App Store with Xcode's account or the profile PROFILE, and uploads it only with --upload (docs/APP-STORE.md).
+# Signs APP for the Mac App Store with Xcode's account or the profile PROFILE, for internal testers only with INTERNAL=true, and uploads it only with --upload (docs/APP-STORE.md).
 #   packaging/app-store/export.sh [--upload] APP ENTITLEMENTS OUT
 set -euo pipefail
 
@@ -98,6 +98,9 @@ if [ -n "${PROFILE:-}" ]; then
         -c 'Add :provisioningProfiles dict' \
         -c "Add :provisioningProfiles:$id string $uuid" "$work/options.plist"
 fi
+if [ "${INTERNAL:-}" = true ]; then
+    /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' "$work/options.plist"
+fi
 
 # Exports the archive by the options in $1, to $2.
 export_archive() {
@@ -128,6 +131,10 @@ for key in $(plutil -convert json -o - "$allowed" | python3 -c 'import json, sys
         exit 1
     }
 done
+if [ "${INTERNAL:-}" = true ] && [ "$(plutil -extract TFInternalTestingOnly raw "$signed/Contents/Info.plist")" != true ]; then
+    echo "the app is not marked for internal testing only" >&2
+    exit 1
+fi
 cp "$package" "$out/"
 echo "$out/$(basename "$package")"
 
