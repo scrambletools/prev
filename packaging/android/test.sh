@@ -62,7 +62,13 @@ shows() {
 menu() { tap $((width - $(px 110))) $((top + $(px "$1"))); }
 left() { tap "$(px "$1")" $((top + $(px 28))); }
 alive() { adb shell pidof "$app" >/dev/null || { echo "prev is not running after $1" >&2; exit 1; }; }
-launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
+launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; measure; }
+# The bar may grow once more after the start, and every tap on the toolbar counts from it.
+measure() {
+    local now
+    now=$(bars)
+    [ "${now:-0}" -le 0 ] || [ "$now" = "$top" ] || { echo "status bar: $now now"; top=$now; }
+}
 stop() { adb shell am force-stop "$app"; sleep 1; }
 sample() { tap $((width / 2)) $((height / 2 + $(px 182))); sleep "$wait"; }
 
@@ -76,6 +82,7 @@ give() {
         -d "content://media/external/file/$id" -n "$app/run.prev.MainActivity" >/dev/null
     sleep "$wait"
     sleep "$wait"
+    measure
 }
 
 echo "status bar: $top of $height, at $density dpi"
@@ -97,6 +104,7 @@ stop
 launch
 shot 01-start
 changes "opening the sample" sample
+measure
 shot 02-opened
 changes "scrolling" adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 120
 shot 03-flung
@@ -119,6 +127,7 @@ shot 06-landscape
 adb shell settings put system user_rotation 0
 sleep "$wait"
 
+measure
 changes "the markup tools" bar 70
 shot 06-markup
 adb shell input keyevent BACK
@@ -206,6 +215,7 @@ grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
     pids=$(sed -n "s/.*Start proc \([0-9]*\):${app//./\\.}.*/\1/p" "$results/log.txt" | paste -sd '|')
     grep -E "^[^ ]+ +[^ ]+ +($pids) +[0-9]+ ([WEF] |I Rust)|PrintSpooler|PrintManager|PrintActivity|START u0" "$results/log.txt" | cut -c1-260 | tail -250 || true
+    grep "prev: " "$results/log.txt" | cut -c1-200 || true
     echo "pictures, in base64:"
     2>/dev/null montage "$results"/*.png -resize 300x -geometry +4+4 -tile 9x -quality 70 jpg:- | base64 -w 4000
 fi
