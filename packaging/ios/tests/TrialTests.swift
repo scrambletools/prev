@@ -92,7 +92,7 @@ final class TrialTests: XCTestCase {
         shot("9-markup")
     }
 
-    func testPrinting() {
+    func testSendingToPrinter() {
         openSample()
         bar(fromRight: 26).tap()
         sleep(2)
