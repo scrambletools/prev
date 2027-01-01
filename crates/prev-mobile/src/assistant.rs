@@ -131,7 +131,7 @@ impl Mobile {
         let panel = container(panel).height(Fill).style(style::chrome);
         let panel = panel.padding(Padding {
             left,
-            ..self.insets
+            ..self.insets_below()
         });
         if wide {
             row![container(window).width(Fill), panel].into()

@@ -174,8 +174,10 @@ sleep "$wait"
 alive "sharing"
 changes "turning the image" tap "$(px 82)" $((foot - $(px 28)))
 shot 12-turned
-changes "asking about the turned image" give Planting-plan.md text/markdown
+give Planting-plan.md text/markdown
 shot 12-asked
+changes "discarding the turned image" tap "$(px 82)" $((top + $(px 66)))
+shot 12-next
 stop
 launch
 changes "opening Markdown" give Planting-plan.md text/markdown

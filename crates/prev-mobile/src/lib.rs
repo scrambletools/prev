@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use iced::futures::channel::oneshot;
-use iced::keyboard::{self, Key, key::Named};
+use iced::keyboard::{
+    self, Key,
+    key::{Named, Physical},
+};
 use iced::widget::{column, container, row};
 use iced::{Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
 use prev::device;
@@ -42,7 +45,7 @@ use original::{Failure, Original};
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const VERSIONS_KEPT: Duration = Duration::from_secs(90 * 24 * 3600);
 const VERSIONS_SIZE: u64 = 500 * 1024 * 1024;
-const BACK_AGAIN: Duration = Duration::from_millis(250);
+const BACK_AGAIN: Duration = Duration::from_secs(2);
 const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
 /// Markdown often comes as `application/octet-stream`.
 const MEDIA_TYPES: [&str; 9] = [
@@ -89,6 +92,8 @@ enum Message {
     Tool(tools::Later),
     Discard,
     Back,
+    /// Android's Back, as the system tells it or as the button's own key.
+    BackKey(bool),
     Close,
 }
 
@@ -118,7 +123,7 @@ struct Mobile {
     shown: Shown,
     copy: Option<Copy>,
     next: Option<File>,
-    back: Option<Instant>,
+    back: Option<(Instant, i32)>,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
     id: TabId,
@@ -300,15 +305,21 @@ impl Mobile {
             iced::event::listen_with(|event, _, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
                     key: Key::Named(Named::BrowserBack),
+                    physical_key,
+                    repeat: false,
                     ..
-                }) => Some(Message::Back),
+                }) => Some(Message::BackKey(matches!(physical_key, Physical::Code(_)))),
                 _ => None,
             }),
         ])
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
-        let task = self.act(message);
+        let failed = self.failed().is_some();
+        let mut task = self.act(message);
+        if self.failed().is_some() != failed {
+            task = Task::batch([task, self.fit()]);
+        }
         let slides = matches!(&self.shown, Shown::Pdf(window) if window.in_slideshow());
         mobile::dress(Screen {
             full: slides,
@@ -471,8 +482,7 @@ impl Mobile {
                 });
                 if closing {
                     self.leave();
-                    let next = self.next.take().map(|file| self.take(file));
-                    return Task::batch([Some(task), next].into_iter().flatten());
+                    return Task::batch([task, self.go_to_next()]);
                 }
                 let kept = self.follow();
                 Task::batch([task, kept, self.yield_side()])
@@ -538,13 +548,24 @@ impl Mobile {
                     .move_to(file, &copy.path)
                     .err()
                     .map(|error| error.to_string());
-                task
+                if copy.failed.is_some() {
+                    return task;
+                }
+                Task::batch([task, self.go_to_next()])
             }
             Message::Discard => {
                 self.leave();
-                Task::none()
+                self.go_to_next()
             }
-            Message::Back if self.is_back_again() => Task::none(),
+            Message::BackKey(told) => {
+                let acts = is_new_back(&mut self.back, told, Instant::now());
+                eprintln!("prev: back, told {told}, acts {acts}");
+                if acts {
+                    self.act(Message::Back)
+                } else {
+                    Task::none()
+                }
+            }
             Message::Back if self.settings.back() => Task::none(),
             Message::Back if self.panel.open && !self.has_room_beside() => self.toggle_assistant(),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
@@ -582,11 +603,10 @@ impl Mobile {
         }
     }
 
-    /// Android's Back button can arrive both as a key and as a gesture.
-    fn is_back_again(&mut self) -> bool {
-        let now = Instant::now();
-        let last = self.back.replace(now);
-        last.is_some_and(|last| now.duration_since(last) < BACK_AGAIN)
+    /// Opens the file that waited until the one shown could close.
+    fn go_to_next(&mut self) -> Task<Message> {
+        let next = self.next.take().map(|file| self.take(file));
+        next.unwrap_or_else(Task::none)
     }
 
     fn leave(&mut self) {
@@ -711,7 +731,7 @@ impl Mobile {
 
     /// Tells the document the room it has.
     fn fit(&mut self) -> Task<Message> {
-        let (mut room, mut insets) = (self.room, self.insets);
+        let (mut room, mut insets) = (self.room, self.insets_below());
         let taken = self.taken();
         if taken > 0.0 {
             room.width -= taken;
@@ -731,6 +751,7 @@ impl Mobile {
     fn take(&mut self, file: File) -> Task<Message> {
         let (task, settled) = self.settle();
         if !settled {
+            self.next = Some(file);
             return task;
         }
         if let Shown::Image(window) = &mut self.shown
@@ -914,9 +935,30 @@ impl Mobile {
         column![failed, window].into()
     }
 
+    /// What the system covers of the document, under the notice of a failure if there is one.
+    fn insets_below(&self) -> Padding {
+        let top = if self.failed().is_some() {
+            0.0
+        } else {
+            self.insets.top
+        };
+        Padding { top, ..self.insets }
+    }
+
     fn failed(&self) -> Option<&str> {
         self.copy.as_ref()?.failed.as_deref()
     }
+}
+
+/// Each Back can arrive twice, as the system tells it and as a key, in any order and far apart.
+fn is_new_back(last: &mut Option<(Instant, i32)>, told: bool, now: Instant) -> bool {
+    let ahead = match *last {
+        Some((then, ahead)) if now.duration_since(then) < BACK_AGAIN => ahead,
+        _ => 0,
+    };
+    let next = if told { ahead + 1 } else { ahead - 1 };
+    *last = Some((now, next));
+    next.abs() > ahead.abs()
 }
 
 /// Whether the file can hold what is changed in the copy: not one from the photo library, or one the copy is in another format than.
@@ -969,4 +1011,27 @@ fn not_saved(why: &str) -> Element<'_, Message> {
     .padding(16)
     .style(style::chrome)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_back_told_twice_goes_back_once() {
+        let now = Instant::now();
+        let acts = |order: &[bool]| {
+            let mut last = None;
+            let mut acts = 0;
+            for told in order {
+                acts += i32::from(is_new_back(&mut last, *told, now));
+            }
+            acts
+        };
+        assert_eq!(acts(&[false, true]), 1);
+        assert_eq!(acts(&[false, true, false, true]), 2);
+        assert_eq!(acts(&[false, false, true, true]), 2);
+        assert_eq!(acts(&[true, true, true]), 3);
+        assert_eq!(acts(&[false, false]), 2);
+    }
 }
