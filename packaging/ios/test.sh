@@ -15,6 +15,14 @@ mkdir -p "$files"
 cp "$documents/Planting plan.md" "$documents/Evening sail.jpg" "$files/"
 { printf 'English, 日本語, العربية, Ελληνικά, 😀\n\n'; cat "$documents/Planting plan.md"; } >"$files/Notes.txt"
 printf '# Code\n\nSome `inline code`, and a block:\n\n```rust\nfn main() {\n    println!("Hello");\n}\n```\n\n日本語, العربية, Ελληνικά, 😀\n' >"$files/Code.md"
+cat >"$files/Words.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+<rect width="400" height="200" fill="#fff"/>
+<text x="20" y="50" font-size="32" font-family="Arial">Arial</text>
+<text x="20" y="100" font-size="32" font-family="Times New Roman">Times, 日本語</text>
+<text x="20" y="150" font-size="32" font-family="monospace">monospace</text>
+</svg>
+SVG
 sips -s format heic "$files/Evening sail.jpg" --out "$files/Evening sail.heic" >/dev/null
 xcodegen generate
 

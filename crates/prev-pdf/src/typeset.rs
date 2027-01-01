@@ -169,6 +169,10 @@ fn system() -> &'static System {
         if cfg!(target_os = "android") {
             database.load_fonts_dir("/system/fonts");
         }
+        if cfg!(target_os = "ios") {
+            let root = std::env::var_os("SIMULATOR_ROOT").unwrap_or_else(|| "/".into());
+            database.load_fonts_dir(std::path::Path::new(&root).join("System/Library/Fonts"));
+        }
         for folder in ["/run/host/fonts", "/run/host/user-fonts"] {
             if std::path::Path::new(folder).is_dir() {
                 database.load_fonts_dir(folder);

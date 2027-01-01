@@ -108,6 +108,57 @@ pub fn share(path: &Path, media_type: &str) -> Result<(), String> {
     shown.then_some(()).ok_or_else(|| NO_ACTIVITY.to_owned())
 }
 
+/// Puts files in a folder of Downloads' that the person finds; false before Android 10, which has no such way.
+pub fn keep_several(files: &[(PathBuf, &str)]) -> Result<bool, String> {
+    if java::sdk() < 29 {
+        return Ok(false);
+    }
+    for (path, media_type) in files {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let address = java::with_context(|env, context| {
+            let values = env.new_object("android/content/ContentValues", "()V", &[])?;
+            for (column, value) in [
+                ("_display_name", &*name),
+                ("mime_type", media_type),
+                ("relative_path", super::SEVERAL),
+            ] {
+                let [column, value] = [env.new_string(column)?, env.new_string(value)?];
+                env.call_method(
+                    &values,
+                    "put",
+                    "(Ljava/lang/String;Ljava/lang/String;)V",
+                    &[JValue::Object(&column), JValue::Object(&value)],
+                )?;
+            }
+            let to_resolver = "()Landroid/content/ContentResolver;";
+            let resolver = env.call_method(context, "getContentResolver", to_resolver, &[])?;
+            let resolver = resolver.l()?;
+            let downloads = java::uri(env, "content://media/external/downloads")?;
+            let made = env.call_method(
+                &resolver,
+                "insert",
+                "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+                &[JValue::Object(&downloads), JValue::Object(&values)],
+            )?;
+            let made = made.l()?;
+            java::said(env, &made)
+        });
+        let file = File {
+            path: address
+                .flatten()
+                .ok_or("Android made no file in Downloads")?
+                .into(),
+            name: None,
+            size: None,
+            media_type: None,
+        };
+        std::fs::File::open(path)
+            .and_then(|mut from| std::io::copy(&mut from, &mut file.write()?))
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(true)
+}
+
 pub fn print(path: &Path, title: &str) -> Result<(), String> {
     let (path, title) = (path.to_string_lossy().into_owned(), title.to_owned());
     let shown = java::on_main(move |env, activity| {

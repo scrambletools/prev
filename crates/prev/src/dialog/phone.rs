@@ -34,10 +34,11 @@ pub fn local(file: &File) -> io::Result<PathBuf> {
     }
 }
 
-/// Asks where each file goes, or puts them in prev's folder on an iPhone. False if that was cancelled.
+/// Asks where one file goes. Several go to a folder in Android's Downloads, and all of them to prev's folder on an iPhone. False if that was cancelled.
 pub async fn hand_over(written: Vec<PathBuf>) -> Result<bool, String> {
     let several = written.len() > 1;
     let written = match written.first() {
+        _ if several && crate::device::keep_several(&written)? => return Ok(true),
         // Android asks for each file.
         Some(first) if several && cfg!(target_os = "android") => {
             let archive = first.with_extension("zip");

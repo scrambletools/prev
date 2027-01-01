@@ -15,6 +15,21 @@ It hosts the same PDF, image and Markdown windows under a touch interface. What 
 | Edit in place beside a file, such as its folder's images | The system gives prev the one file that was opened |
 | Showing a file in its folder, moving and renaming it | The system's file app does this |
 
+## iPhone and Android
+
+Both versions are the same program with the same features, and should behave the same on phones and
+tablets. What differs comes from the systems:
+
+| | iPhone and iPad | Android |
+| --- | --- | --- |
+| Going back | The arrow or check mark at the top | Also Android's Back, which closes what is open first |
+| Saving an exported file | Goes to prev's folder in Files | Android asks where. Several pictures at once go to `Download/prev`; Android 9 asks where to put one archive |
+| Saving a picture to the photo library | Save Image in the share sheet | Export it to a folder of pictures, as Android's share sheet has nothing to save it with |
+| Recent files | Every file opened from Files or another app | Not those of an app that lets prev read its file only once |
+| Sharing text from another app | Only files reach prev | Only files. prev is not offered for plain text files there, as Android can't tell them from words someone selected |
+| A model server without HTTPS | Works on the home network | Not yet: scramble-ui allows only HTTPS there |
+| Settings on a new phone | Come with an iCloud backup | Start anew |
+
 ## Computers that run Android
 
 Android laptops, such as Googlebooks, are desktop targets for the Android app too, so it has to work

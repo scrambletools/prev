@@ -33,6 +33,18 @@ pub fn share(path: &Path) -> Result<(), String> {
     platform::share(&copy, phone::media_type(path))
 }
 
+/// Where on Android several files go at once.
+pub const SEVERAL: &str = "Download/prev";
+
+/// Puts files where the person finds them; false where the system has no such place without asking.
+pub fn keep_several(files: &[PathBuf]) -> Result<bool, String> {
+    let files: Vec<_> = files
+        .iter()
+        .map(|path| (path.clone(), phone::media_type(path)))
+        .collect();
+    platform::keep_several(&files)
+}
+
 /// Shows the system's print dialog for the PDF at `path`, which may go once this returns.
 pub fn print(path: &Path, title: &str) -> Result<(), String> {
     let failed = |error: String| crate::fl!("print-failed", error = error);

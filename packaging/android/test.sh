@@ -70,6 +70,21 @@ measure() {
     [ "${now:-0}" -le 0 ] || [ "$now" = "$top" ] || { echo "status bar: $now now"; top=$now; }
 }
 stop() { adb shell am force-stop "$app"; sleep 1; }
+# Taps what a screen reader finds under a name.
+press() {
+    local place
+    adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
+    place=$(adb shell cat /sdcard/screen.xml | python3 -c '
+import re, sys
+for node in re.findall("<node[^>]*>", sys.stdin.read()):
+    if any(f"{key}=\"{sys.argv[1]}\"" in node for key in ("text", "content-desc")):
+        x1, y1, x2, y2 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break' "$1")
+    [ -n "$place" ] || { echo "no $1 to tap" >&2; failed=1; return 0; }
+    # shellcheck disable=SC2086
+    tap $place
+}
 sample() { tap $((width / 2)) $((height / 2 + $(px 182))); sleep "$wait"; }
 
 # Hands prev a file as another app would: the system's own list of files holds it.
@@ -92,8 +107,22 @@ adb logcat -c
 adb logcat >"$results/log.txt" &
 log=$!
 trap 'kill $log 2>/dev/null || true' EXIT
-for file in "Planting plan.md" "Evening sail.jpg"; do
-    adb push "$documents/$file" "/sdcard/Download/${file// /-}" >/dev/null
+made=$(mktemp -d)
+cp "$documents/Planting plan.md" "$documents/Evening sail.jpg" "$documents/Annual report.pdf" "$made/"
+cp "$documents/../../../crates/prev-image/tests/data/turned.heic" "$made/Turned.heic"
+{ printf 'English, 日本語, العربية, Ελληνικά, 😀\n\n'; cat "$documents/Planting plan.md"; } >"$made/Notes.txt"
+printf '# Code\n\nSome `inline code`, and a block:\n\n```rust\nfn main() {\n    println!("Hello");\n}\n```\n\n日本語, العربية, Ελληνικά, 😀\n' >"$made/Code.md"
+cat >"$made/Words.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+<rect width="400" height="200" fill="#fff"/>
+<text x="20" y="50" font-size="32" font-family="Arial">Arial</text>
+<text x="20" y="100" font-size="32" font-family="Times New Roman">Times, 日本語</text>
+<text x="20" y="150" font-size="32" font-family="monospace">monospace</text>
+</svg>
+SVG
+for file in "$made"/*; do
+    file=${file##*/}
+    adb push "$made/$file" "/sdcard/Download/${file// /-}" >/dev/null
     adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
         -d "file:///sdcard/Download/${file// /-}" >/dev/null
 done
@@ -210,6 +239,40 @@ shot 17-recent
 changes "opening a recent file" tap $((width / 2)) $((top + $(px 276)))
 shot 18-recent-opened
 alive "opening files"
+
+stop
+launch
+give Annual-report.pdf application/pdf "--grant-write-uri-permission --grant-persistable-uri-permission"
+word=$((top + $(px 56) + (width - $(px 30)) * 306 / 1000))
+changes "selecting text" adb shell input swipe $((width / 3)) "$word" $((width / 3)) "$word" 1200
+shot 19-selected
+changes "highlighting" tap "$(px 82)" $((foot - $(px 28)))
+shot 20-highlighted
+bar 26
+menu 714
+shot 21-export
+press PNG
+press "Export…"
+sleep 10
+shot 22-exported
+pictures=$(adb shell ls /sdcard/Download/prev | grep -c "png" || true)
+if [ "$pictures" = 5 ]; then echo "exporting pages: ok"; else echo "exporting pages: $pictures pictures in Downloads" >&2; failed=1; fi
+
+for file in "Turned.heic image/heic" "Words.svg image/svg+xml" "Notes.txt text/plain" "Code.md text/markdown"; do
+    stop
+    launch
+    # shellcheck disable=SC2086
+    changes "opening ${file% *}" give $file
+    shot "23-${file%%.*}"
+done
+stop
+
+adb shell pm clear "$app" >/dev/null
+launch
+tap $((width / 2)) $((height / 2 + $(px 118)))
+shows "the photos" "photopicker\|photos" press Photos
+shot 24-photos
+alive "choosing a photo"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then

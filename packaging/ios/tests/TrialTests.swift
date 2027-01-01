@@ -171,6 +171,8 @@ final class TrialTests: XCTestCase {
         shot("15-sharing")
         open("Evening sail.heic")
         shot("16-heic")
+        open("Words.svg")
+        shot("16-svg")
     }
 
     func testViewingText() {

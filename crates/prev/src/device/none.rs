@@ -23,3 +23,7 @@ pub fn print(path: &Path, title: &str) -> Result<(), String> {
     println!("prev: prints {} as {title}", path.display());
     Ok(())
 }
+
+pub fn keep_several(_: &[(PathBuf, &str)]) -> Result<bool, String> {
+    Ok(false)
+}

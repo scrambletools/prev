@@ -16,8 +16,51 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
     Arc::clone(FONTS.get_or_init(|| {
         let mut database = usvg::fontdb::Database::new();
         database.load_system_fonts();
+        if cfg!(target_os = "android") {
+            database.load_fonts_dir("/system/fonts");
+            database.set_sans_serif_family("Roboto");
+            database.set_serif_family("Noto Serif");
+            database.set_monospace_family("Droid Sans Mono");
+            database.set_cursive_family("Dancing Script");
+            stand_in(
+                &mut database,
+                "Roboto",
+                &["Arial", "Helvetica", "Helvetica Neue", "Verdana"],
+            );
+            stand_in(
+                &mut database,
+                "Noto Serif",
+                &["Times New Roman", "Times", "Georgia"],
+            );
+            stand_in(
+                &mut database,
+                "Droid Sans Mono",
+                &["Courier New", "Courier", "Menlo"],
+            );
+        }
+        if cfg!(target_os = "ios") {
+            let root = std::env::var_os("SIMULATOR_ROOT").unwrap_or_else(|| "/".into());
+            database.load_fonts_dir(Path::new(&root).join("System/Library/Fonts"));
+        }
         Arc::new(database)
     }))
+}
+
+/// Has `family` also answer to the names of common fonts the system lacks.
+fn stand_in(database: &mut usvg::fontdb::Database, family: &str, names: &[&str]) {
+    let of_family =
+        |face: &&usvg::fontdb::FaceInfo| face.families.iter().any(|(name, _)| name == family);
+    let faces: Vec<_> = database.faces().filter(of_family).cloned().collect();
+    for face in &faces {
+        for name in names {
+            let mut face = face.clone();
+            face.families = vec![(
+                (*name).to_owned(),
+                usvg::fontdb::Language::English_UnitedStates,
+            )];
+            database.push_face_info(face);
+        }
+    }
 }
 
 #[derive(Clone)]

@@ -715,6 +715,10 @@ impl PdfWindow {
                 }
                 Ok(match count {
                     1 => crate::fl!("pages-export-done", name = name.as_str()),
+                    count if cfg!(target_os = "android") => {
+                        let done = crate::fl!("pages-export-done-images", count = count);
+                        format!("{done} ({})", crate::device::SEVERAL)
+                    }
                     count => crate::fl!("pages-export-done-images", count = count),
                 })
             },

@@ -145,3 +145,7 @@ pub fn print(path: &Path, title: &str) -> Result<(), String> {
     });
     Ok(())
 }
+
+pub fn keep_several(_: &[(PathBuf, &str)]) -> Result<bool, String> {
+    Ok(false)
+}
