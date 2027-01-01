@@ -5,7 +5,7 @@ use iced::advanced::renderer::{Headless, Style};
 use iced::advanced::widget::operation::Outcome;
 use iced::futures::{StreamExt, executor::block_on, stream};
 use iced::mouse::{self, Button, Cursor, ScrollDelta};
-use iced::{Element, Event, Pixels, Point, Size, Task, keyboard, window};
+use iced::{Element, Event, Pixels, Point, Size, Task, keyboard, touch, window};
 use iced_runtime::Action;
 use iced_runtime::user_interface::{Cache, UserInterface};
 
@@ -29,6 +29,18 @@ pub fn wheel(x: f32, y: f32) -> Event {
     Event::Mouse(mouse::Event::WheelScrolled {
         delta: ScrollDelta::Pixels { x, y },
     })
+}
+
+pub fn down(id: touch::Finger, position: Point) -> touch::Event {
+    touch::Event::FingerPressed { id, position }
+}
+
+pub fn moved(id: touch::Finger, position: Point) -> touch::Event {
+    touch::Event::FingerMoved { id, position }
+}
+
+pub fn lifted(id: touch::Finger, position: Point) -> touch::Event {
+    touch::Event::FingerLifted { id, position }
 }
 
 impl<P: Play> Stage<P> {
@@ -76,6 +88,18 @@ impl<P: Play> Stage<P> {
         self.send(vec![Event::Mouse(mouse::Event::ButtonReleased(
             Button::Left,
         ))]);
+    }
+
+    /// A finger that goes down there, moves there or leaves.
+    pub fn finger(&mut self, event: impl Fn(touch::Finger, Point) -> touch::Event, x: f32, y: f32) {
+        self.pointer = Point::new(x, y);
+        let event = event(touch::Finger(1), self.pointer);
+        self.send(vec![Event::Touch(event)]);
+    }
+
+    pub fn tap(&mut self, x: f32, y: f32) {
+        self.finger(down, x, y);
+        self.finger(lifted, x, y);
     }
 
     pub fn hold(&mut self, modifiers: keyboard::Modifiers) {

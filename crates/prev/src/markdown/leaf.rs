@@ -25,6 +25,7 @@ use iced::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::inline::{EMPTY, Toggle};
+use crate::ui::mobile;
 
 type Paragraph = <iced::Renderer as core_text::Renderer>::Paragraph;
 
@@ -51,6 +52,11 @@ pub enum Edit {
     Insert(String),
     /// Removes the shown bytes.
     Delete(Range<usize>),
+    /// Backspace, or with `forward` Delete, at the caret or of the selection; a `word` at a time.
+    Erase {
+        forward: bool,
+        word: bool,
+    },
     /// Backspace at the start, or with `forward` Delete at the end.
     Join {
         forward: bool,
@@ -151,6 +157,10 @@ pub struct Leaf<'a, Message> {
     on_escape: Option<Box<dyn Fn() -> Message + 'a>>,
     /// The button beside the link under the pointer, which follows it, as a press in the text edits it.
     go: Option<Element<'a, ()>>,
+    /// Its place among the paragraphs, for fingers to be found in.
+    place: Option<usize>,
+    /// A press on a link follows it, and doesn't edit.
+    follows: bool,
 }
 
 pub fn leaf<'a, Message>(
@@ -173,6 +183,8 @@ pub fn leaf<'a, Message>(
         bar: None,
         on_escape: None,
         go: None,
+        place: None,
+        follows: false,
     }
 }
 
@@ -232,6 +244,20 @@ impl<'a, Message> Leaf<'a, Message> {
         self
     }
 
+    pub fn place(mut self, place: usize) -> Self {
+        self.place = Some(place);
+        self
+    }
+
+    pub fn follows(mut self) -> Self {
+        self.follows = true;
+        self
+    }
+
+    fn links_open(&self, state: &State) -> bool {
+        self.follows || !self.editable() || state.modifiers.command()
+    }
+
     fn editable(&self) -> bool {
         self.on_press.is_some() || self.editing.is_some()
     }
@@ -286,6 +312,9 @@ struct State {
     link_dismissed: bool,
     /// When the pointer left the link whose button shows.
     link_left: Option<Instant>,
+    place: Option<usize>,
+    /// Changes were asked for since the text was laid out.
+    ahead: bool,
 }
 
 impl State {
@@ -322,6 +351,8 @@ impl State {
             over_go: false,
             link_dismissed: false,
             link_left: None,
+            place: None,
+            ahead: false,
         }
     }
 
@@ -692,6 +723,30 @@ impl State {
         rectangles
     }
 
+    /// The edge the selection `range` starts at, or with `first` false ends at, as tall as its line.
+    fn end_line(&self, range: Range<usize>, first: bool) -> Option<Rectangle> {
+        let marks = self.selection(range.start, range.end);
+        let mark = if first { marks.first() } else { marks.last() };
+        let Some(mark) = mark.filter(|_| !range.is_empty()) else {
+            let at = if first { range.start } else { range.end };
+            let (left, top, height, _) = self.caret_at(at)?;
+            return Some(Rectangle::new(
+                Point::new(left, top),
+                Size::new(0.0, height),
+            ));
+        };
+        let rtl = (self.runs().iter()).any(|run| run.4 && (run.2 - mark.y).abs() < 0.5);
+        let x = if rtl == first {
+            mark.x + mark.width
+        } else {
+            mark.x
+        };
+        Some(Rectangle::new(
+            Point::new(x, mark.y),
+            Size::new(0.0, mark.height),
+        ))
+    }
+
     /// The point before the paragraph's first character, or with `end` after its last, in reading order.
     fn corner(&self, end: bool) -> Option<Point> {
         let runs = self.buffer().layout_runs();
@@ -977,7 +1032,7 @@ impl operation::Focusable for State {
     }
 }
 
-fn previous(text: &str, at: usize, word: bool) -> usize {
+pub fn previous(text: &str, at: usize, word: bool) -> usize {
     if word {
         return text[..at]
             .split_word_bound_indices()
@@ -991,7 +1046,7 @@ fn previous(text: &str, at: usize, word: bool) -> usize {
         .map_or(0, |(offset, _)| offset)
 }
 
-fn next(text: &str, at: usize, word: bool) -> usize {
+pub fn next(text: &str, at: usize, word: bool) -> usize {
     if word {
         return text[at..]
             .split_word_bound_indices()
@@ -1005,7 +1060,7 @@ fn next(text: &str, at: usize, word: bool) -> usize {
 }
 
 /// The word at `at`, or the space there if there is no word.
-fn word_at(text: &str, at: usize) -> Range<usize> {
+pub fn word_at(text: &str, at: usize) -> Range<usize> {
     let mut found = at..at;
     for (offset, piece) in text.split_word_bound_indices() {
         let range = offset..offset + piece.len();
@@ -1121,7 +1176,7 @@ impl<Message> Leaf<'_, Message> {
             }
         }
         // An empty paragraph's placeholder is never stepped over or deleted on its own.
-        if state.text == EMPTY && !modifiers.shift() {
+        if state.text == EMPTY && !modifiers.shift() && !state.ahead {
             match named {
                 Some(key::Named::Backspace) => return Some(Edit::Join { forward: false }),
                 Some(key::Named::Delete) => return Some(Edit::Join { forward: true }),
@@ -1144,6 +1199,10 @@ impl<Message> Leaf<'_, Message> {
             }
             Some(key::Named::Backspace) => {
                 return Some(match selected {
+                    _ if state.ahead => Edit::Erase {
+                        forward: false,
+                        word: modifiers.jump(),
+                    },
                     Some(range) => Edit::Delete(range),
                     None if caret == 0 => Edit::Join { forward: false },
                     None => Edit::Delete(previous(&state.text, caret, modifiers.jump())..caret),
@@ -1151,6 +1210,10 @@ impl<Message> Leaf<'_, Message> {
             }
             Some(key::Named::Delete) => {
                 return Some(match selected {
+                    _ if state.ahead => Edit::Erase {
+                        forward: true,
+                        word: modifiers.jump(),
+                    },
                     Some(range) => Edit::Delete(range),
                     None if caret >= state.text.len() => Edit::Join { forward: true },
                     None => Edit::Delete(caret..next(&state.text, caret, modifiers.jump())),
@@ -1173,6 +1236,20 @@ impl<Message> Leaf<'_, Message> {
             .filter(|character| !character.is_control())
             .collect();
         (!typed.is_empty()).then_some(Edit::Insert(typed))
+    }
+
+    /// Gives a phone's keyboard the text around the caret.
+    fn tell_keyboard(&self, state: &State, editing: &Editing<'_, Message>) {
+        let text = if state.text == EMPTY { "" } else { &state.text };
+        let caret = editing.caret.min(text.len());
+        let anchor = editing.anchor.unwrap_or(caret).min(text.len());
+        let (start, end) = (caret.min(anchor), caret.max(anchor));
+        mobile::tell_keyboard(mobile::Edited {
+            before: &text[..start],
+            selected: &text[start..end],
+            after: &text[end..],
+            whole_graphemes: true,
+        });
     }
 
     fn motion(
@@ -1345,6 +1422,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         use iced::advanced::text::Renderer as _;
         let state = tree.state.downcast_mut::<State>();
         state.wide = self.wide;
+        state.place = self.place;
+        state.ahead = false;
         let available = limits.max().width;
         state.width = if available.is_finite() {
             available
@@ -1414,9 +1493,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         _renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
+        let state = tree.state.downcast_mut::<State>();
+        let bounds = text_bounds(layout);
+        if self.place.is_some() {
+            operation.custom(None, bounds, state);
+        }
         if let Some(editing) = &self.editing {
-            let state = tree.state.downcast_mut::<State>();
-            let bounds = text_bounds(layout);
             if let Some((left, top, height, _)) = state.caret_at(editing.caret) {
                 let caret = Rectangle::new(
                     Point::new(bounds.x + left, bounds.y + top),
@@ -1495,7 +1577,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         if was_hovered != state.hovered_link.is_some() {
             shell.request_redraw();
         }
-        let links_open = !self.editable() || state.modifiers.command();
+        let links_open = self.links_open(state);
 
         // The link under the pointer shows its Go button, until a press goes into it.
         let under = pointer.and_then(|position| state.link_at(position));
@@ -1558,6 +1640,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                         state
                             .caret_at(editing.caret)
                             .unwrap_or((0.0, 0.0, self.size.0 * 1.3, 0));
+                    self.tell_keyboard(state, editing);
                     shell.request_input_method(&InputMethod::Enabled {
                         cursor: Rectangle::new(
                             Point::new(bounds.x + left, bounds.y + top),
@@ -1728,6 +1811,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                     state.moved = Instant::now();
                     // Typing replaces an empty paragraph's placeholder, wherever the caret stands in it.
                     if let Edit::Insert(typed) = &edit
+                        && !state.ahead
                         && editing.reach.is_none()
                         && at.1.is_none_or(|anchor| anchor == at.0)
                         && state.text != EMPTY
@@ -1740,6 +1824,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                             }));
                         }
                     }
+                    state.ahead |= !matches!(edit, Edit::Select { .. } | Edit::Style(_));
                     shell.publish((editing.on_edit)(edit));
                     shell.capture_event();
                 }
@@ -1766,7 +1851,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                     input_method::Event::Commit(content) => {
                         state.preedit = None;
                         if !content.is_empty() {
-                            if editing.reach.is_none() && at.1.is_none_or(|anchor| anchor == at.0) {
+                            if !state.ahead
+                                && editing.reach.is_none()
+                                && at.1.is_none_or(|anchor| anchor == at.0)
+                            {
                                 let into = state.typing_at(at.0, content);
                                 if into != at.0 {
                                     shell.publish((editing.on_edit)(Edit::Select {
@@ -1775,6 +1863,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
                                     }));
                                 }
                             }
+                            state.ahead = true;
                             shell.publish((editing.on_edit)(Edit::Insert(content.clone())));
                         }
                     }
@@ -1803,7 +1892,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         let bounds = text_bounds(layout);
         let state = tree.state.downcast_ref::<State>();
         let translation = bounds.position() - Point::ORIGIN;
-        let links_open = !self.editable() || state.modifiers.command();
+        let links_open = self.links_open(state);
 
         // The spans' backgrounds and lines, as iced's rich text draws them.
         for (index, span) in self.spans.iter().enumerate() {
@@ -1949,7 +2038,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Leaf<'_, Message> {
         _renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         let state = tree.state.downcast_ref::<State>();
-        let links_open = !self.editable() || state.modifiers.command();
+        let links_open = self.links_open(state);
         if links_open && state.hovered_link.is_some() {
             mouse::Interaction::Pointer
         } else if self.editable() && cursor.is_over(state.area(layout.bounds())) {
@@ -2385,6 +2474,208 @@ impl Operation<Option<f32>> for ShowCaret {
             return Outcome::Some(None);
         };
         Outcome::Some(Some(offset.max(0.0)))
+    }
+}
+
+/// Where in a paragraph a finger is, and the word there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spot {
+    pub index: usize,
+    pub offset: usize,
+    pub word: Range<usize>,
+}
+
+/// How far what an operation visits is scrolled.
+#[derive(Default)]
+struct Scrolled {
+    by: Vector,
+    next: Vector,
+}
+
+impl Scrolled {
+    fn enter(&mut self) -> Vector {
+        let before = self.by;
+        self.by = before + std::mem::take(&mut self.next);
+        before
+    }
+}
+
+/// Finds the place in the paragraphs nearest to a point of the window, or to the top of the page in view.
+pub struct Find {
+    at: Option<Point>,
+    page: Option<Id>,
+    scrolled: Scrolled,
+    nearest: Option<((f32, f32), Spot)>,
+}
+
+impl Find {
+    pub fn near(at: Point) -> Self {
+        Self {
+            at: Some(at),
+            page: None,
+            scrolled: Scrolled::default(),
+            nearest: None,
+        }
+    }
+
+    pub fn first_shown(page: Id) -> Self {
+        Self {
+            at: None,
+            page: Some(page),
+            scrolled: Scrolled::default(),
+            nearest: None,
+        }
+    }
+
+    pub fn found(self) -> Option<Spot> {
+        self.nearest.map(|(_, spot)| spot)
+    }
+}
+
+impl Operation<Option<Spot>> for Find {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<Option<Spot>>)) {
+        let before = self.scrolled.enter();
+        operate(self);
+        self.scrolled.by = before;
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        _content_bounds: Rectangle,
+        translation: Vector,
+        _state: &mut dyn Scrollable,
+    ) {
+        if self.page.is_some() && id == self.page.as_ref() {
+            self.at = Some(bounds.position());
+        }
+        self.scrolled.next = translation;
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, bounds: Rectangle, state: &mut dyn Any) {
+        let (Some(at), Some(state)) = (self.at, state.downcast_mut::<State>()) else {
+            return;
+        };
+        let Some(index) = state.place else {
+            return;
+        };
+        let bounds = bounds - self.scrolled.by;
+        let past =
+            |at: f32, start: f32, length: f32| (start - at).max(at - start - length).max(0.0);
+        let down = past(at.y, bounds.y, bounds.height);
+        // At the top of the page, only what starts below it or reaches past it counts.
+        if self.page.is_some() && bounds.y + bounds.height <= at.y {
+            return;
+        }
+        let away = (down, past(at.x, bounds.x, bounds.width));
+        if self.nearest.as_ref().is_some_and(|(best, _)| *best <= away) {
+            return;
+        }
+        let offset = state.hit_lean(at - Vector::new(bounds.x, bounds.y));
+        let word = if state.text == EMPTY {
+            offset..offset
+        } else {
+            word_at(&state.text, offset)
+        };
+        self.nearest = Some((
+            away,
+            Spot {
+                index,
+                offset,
+                word,
+            },
+        ));
+    }
+
+    fn finish(&self) -> Outcome<Option<Spot>> {
+        Outcome::Some(self.nearest.as_ref().map(|(_, spot)| spot.clone()))
+    }
+}
+
+/// Finds the lines a selection starts and ends at, in the window.
+pub struct Places {
+    ends: [(usize, usize); 2],
+    scrolled: Scrolled,
+    found: [Option<Rectangle>; 2],
+    #[cfg(test)]
+    tell: Option<std::sync::Arc<std::sync::Mutex<Option<Rectangle>>>>,
+}
+
+impl Places {
+    pub fn new(ends: [(usize, usize); 2]) -> Self {
+        Self {
+            ends,
+            scrolled: Scrolled::default(),
+            found: [None; 2],
+            #[cfg(test)]
+            tell: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn of(
+        end: (usize, usize),
+        tell: std::sync::Arc<std::sync::Mutex<Option<Rectangle>>>,
+    ) -> Self {
+        Self {
+            tell: Some(tell),
+            ..Self::new([end; 2])
+        }
+    }
+
+    pub fn found(self) -> Option<[Rectangle; 2]> {
+        let [first, last] = self.found;
+        Some([first?, last?])
+    }
+}
+
+impl Operation<()> for Places {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        let before = self.scrolled.enter();
+        operate(self);
+        self.scrolled.by = before;
+    }
+
+    fn scrollable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        _content_bounds: Rectangle,
+        translation: Vector,
+        _state: &mut dyn Scrollable,
+    ) {
+        self.scrolled.next = translation;
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, bounds: Rectangle, state: &mut dyn Any) {
+        let Some(state) = state.downcast_ref::<State>() else {
+            return;
+        };
+        let Some(index) = state.place else {
+            return;
+        };
+        let corner = bounds.position() - self.scrolled.by - Point::ORIGIN;
+        let [(first, from), (last, to)] = self.ends;
+        for end in 0..2 {
+            if index != self.ends[end].0 {
+                continue;
+            }
+            let range = if index == first { from } else { 0 }..if index == last {
+                to
+            } else {
+                state.text.len()
+            };
+            self.found[end] = state.end_line(range, end == 0).map(|line| line + corner);
+        }
+        #[cfg(test)]
+        if let Some(tell) = &self.tell {
+            *tell.lock().unwrap() = self.found[0];
+        }
+    }
+
+    fn finish(&self) -> Outcome<()> {
+        Outcome::None
     }
 }
 

@@ -1,7 +1,8 @@
-//! The window on a phone or tablet: the document to read, and its Markdown to edit with a format bar above the keyboard.
+//! The window on a phone or tablet: the document to read and edit, or its Markdown, with a format bar above the keyboard.
 
-use iced::Size;
+use iced::{Point, Size};
 
+use super::ends::{End, Ends, Touched};
 use super::*;
 use crate::ui::dropdown::{self, Entry};
 use crate::ui::phone::{self, Find};
@@ -9,12 +10,24 @@ use crate::ui::touch::{Gesture, Gestures, Through};
 
 /// How much a pinch changes the text's size by at a time.
 const STEP: f32 = 1.15;
+const TOOL: f32 = 44.0;
 
 #[derive(Debug, Clone)]
 pub enum TouchMessage {
     Gesture(Gesture),
     /// On the bars and panels, which scroll by themselves.
     Ignored,
+    Finger(Touched),
+    /// Edits the document, from the top of what shows, or from the place found there.
+    Begin,
+    Begun(Option<leaf::Spot>),
+    /// The place a finger that pressed beside the text was nearest to.
+    Beside(Option<leaf::Spot>),
+    /// The word a finger rests on, and where it then goes.
+    Held(Option<leaf::Spot>),
+    HeldTo(Option<leaf::Spot>),
+    Done,
+    /// Edits the Markdown's source, or goes back to the document.
     Edit(bool),
     Undo(bool),
     Search,
@@ -38,6 +51,12 @@ pub(super) struct Touch {
     more: bool,
     /// The address being typed for a link.
     linking: Option<String>,
+    /// Where a finger last went down, in the window.
+    down: Point,
+    /// Where a finger began to rest, in the page.
+    rested: Option<Point>,
+    /// The end of the selection that stays as a finger drags the other, or the word it began at.
+    fixed: Option<(usize, std::ops::Range<usize>)>,
 }
 
 impl Touch {
@@ -91,9 +110,47 @@ fn word(text: &str, at: usize) -> std::ops::Range<usize> {
     at - before..at + after
 }
 
+/// The link or else the word of `leaf` at its shown byte `at`.
+fn link_around(leaf: &inline::Leaf, markdown: &str, at: usize) -> std::ops::Range<usize> {
+    if leaf.is_empty() {
+        return at..at;
+    }
+    let text = &leaf.text;
+    let word = word(text, at.min(text.len()));
+    let Some(link) = leaf.link_of(markdown, word.clone()) else {
+        return word;
+    };
+    let same = |range: &std::ops::Range<usize>| {
+        leaf.link_of(markdown, range.clone()).as_ref() == Some(&link)
+    };
+    let mut around = word;
+    loop {
+        let before = leaf::previous(text, around.start, false)..around.end;
+        if before == around || !same(&before) {
+            break;
+        }
+        around = before;
+    }
+    loop {
+        let after = around.start..leaf::next(text, around.end, false);
+        if after == around || !same(&after) {
+            break;
+        }
+        around = after;
+    }
+    around
+}
+
+fn find(
+    find: leaf::Find,
+    then: impl Fn(Option<leaf::Spot>) -> Message + Send + 'static,
+) -> Task<Message> {
+    iced::advanced::widget::operate(find).map(then)
+}
+
 impl MarkdownWindow {
     /// Shows the window for fingers, in a screen of `room` with `insets` covered by the system.
-    pub fn set_room(&mut self, room: Size, insets: Padding) {
+    pub fn set_room(&mut self, room: Size, insets: Padding) -> Task<Message> {
         let now = self.touch.get_or_insert(Touch {
             room,
             insets,
@@ -101,8 +158,17 @@ impl MarkdownWindow {
             searching: false,
             more: false,
             linking: None,
+            down: Point::ORIGIN,
+            rested: None,
+            fixed: None,
         });
+        let changed = (now.room, now.insets) != (room, insets);
         (now.room, now.insets) = (room, insets);
+        if changed {
+            self.show_caret()
+        } else {
+            Task::none()
+        }
     }
 
     /// Closes what is open over the text; `None` once nothing is.
@@ -111,7 +177,8 @@ impl MarkdownWindow {
         if std::mem::take(&mut touch.more) {
             return Some(Task::none());
         }
-        if touch.linking.is_some() {
+        let linking = |inline: &Inline| inline.linking.is_some();
+        if touch.linking.is_some() || self.inline.as_ref().is_some_and(linking) {
             return Some(self.touch_update(TouchMessage::LinkEdit(LinkEdit::Cancel)));
         }
         if touch.searching {
@@ -123,11 +190,15 @@ impl MarkdownWindow {
         if self.inspector {
             return Some(self.update(Message::ToggleInspector));
         }
+        if self.inline.is_some() {
+            return Some(self.touch_update(TouchMessage::Done));
+        }
         self.source_shown
             .then(|| self.touch_update(TouchMessage::Edit(false)))
     }
 
     pub(super) fn touch_update(&mut self, message: TouchMessage) -> Task<Message> {
+        let in_place = self.edits_in_place();
         let Some(touch) = &mut self.touch else {
             return Task::none();
         };
@@ -142,20 +213,82 @@ impl MarkdownWindow {
                 touch.pinched = 1.0;
                 return self.zoom_reading(closer);
             }
+            TouchMessage::Gesture(Gesture::HoldStart(at)) if in_place => {
+                touch.rested = Some(at);
+                let held = |spot| self::touch(TouchMessage::Held(spot));
+                return find(leaf::Find::near(touch.down), held);
+            }
+            TouchMessage::Gesture(Gesture::HoldMove(at)) => {
+                let (Some(rested), Some(_)) = (touch.rested, &touch.fixed) else {
+                    return Task::none();
+                };
+                let held = |spot| self::touch(TouchMessage::HeldTo(spot));
+                return find(leaf::Find::near(touch.down + (at - rested)), held);
+            }
             TouchMessage::Gesture(_) => return Task::none(),
+            TouchMessage::Finger(Touched::Down(at)) => {
+                touch.down = at;
+                return Task::none();
+            }
+            TouchMessage::Finger(Touched::Grabbed { first }) => {
+                let fixed = self.selected_ends().map(|[start, end]| {
+                    let (index, at) = if first { end } else { start };
+                    (index, at..at)
+                });
+                if let Some(touch) = &mut self.touch {
+                    touch.fixed = fixed;
+                }
+                return Task::none();
+            }
+            TouchMessage::Finger(Touched::Dragged(spot)) | TouchMessage::HeldTo(Some(spot)) => {
+                return self.drag_to(&spot);
+            }
+            TouchMessage::Finger(Touched::Released(line)) => {
+                (touch.fixed, touch.rested) = (None, None);
+                let at = line.unwrap_or(touch.down);
+                let selects = self.selected_ends().is_some();
+                if self.inline.is_some() {
+                    ui::mobile::show_edit_menu(at, selects);
+                }
+                return Task::none();
+            }
+            TouchMessage::Held(Some(spot)) => return self.hold(spot),
+            TouchMessage::Begin if in_place => {
+                let top = leaf::Find::first_shown(self.scroll_id.clone());
+                return find(top, |spot| self::touch(TouchMessage::Begun(spot)));
+            }
+            TouchMessage::Begun(Some(spot)) => {
+                return self.place_caret(spot.index, spot.offset);
+            }
+            // A document without a paragraph has nowhere for a caret.
+            TouchMessage::Begin | TouchMessage::Begun(None) => {
+                return self.touch_update(TouchMessage::Edit(true));
+            }
+            TouchMessage::Beside(Some(spot)) if self.inline.is_some() => {
+                return self.place_caret(spot.index, spot.offset);
+            }
+            TouchMessage::Beside(_) | TouchMessage::Held(None) | TouchMessage::HeldTo(None) => {
+                return Task::none();
+            }
+            TouchMessage::Done => {
+                let stop = self.stop_inline();
+                return Task::batch([stop, self.save()]);
+            }
             TouchMessage::More(open) => {
                 touch.more = open;
                 return Task::none();
             }
             TouchMessage::Edit(edit) => {
                 (touch.searching, touch.linking) = (false, None);
+                let stop = self.stop_inline();
                 let clear = self.update(Message::SearchChanged(String::new()));
-                return Task::batch([clear, self.edit_reading(edit)]);
+                return Task::batch([stop, clear, self.edit_reading(edit)]);
             }
             TouchMessage::Undo(redo) => self.undo(redo),
             TouchMessage::Search => {
                 touch.searching = true;
-                return operation::focus(self.search_id.clone());
+                let stop = self.stop_inline();
+                return Task::batch([stop, operation::focus(self.search_id.clone())]);
             }
             TouchMessage::Find(find) => {
                 let message = match find {
@@ -168,6 +301,9 @@ impl MarkdownWindow {
                     }
                 };
                 return self.update(message);
+            }
+            edit if self.inline.is_some() => {
+                return Task::batch([self.edit_in_place(edit), self.show_caret()]);
             }
             TouchMessage::Style(toggle) => self.style_source(toggle),
             TouchMessage::Format(format) => self.format_source(format),
@@ -204,6 +340,211 @@ impl MarkdownWindow {
         };
         // Pressing a button took the keyboard from the text.
         Task::batch([edited, operation::focus(self.editor_id.clone())])
+    }
+
+    /// Whether the document's own text can be edited, and not only its source.
+    fn edits_in_place(&self) -> bool {
+        self.kind == Kind::Markdown && !self.source_shown && self.is_readable()
+    }
+
+    /// Does what a button of the bar says to the paragraph being edited.
+    fn edit_in_place(&mut self, message: TouchMessage) -> Task<Message> {
+        match message {
+            TouchMessage::Style(toggle) => self.inline_edit(leaf::Edit::Style(toggle)),
+            TouchMessage::Format(format) => self.reformat(format),
+            TouchMessage::Rule if self.make_room() => self.insert_rule(),
+            TouchMessage::InsertTable if self.make_room() => self.insert_table(),
+            TouchMessage::Table(edit) => self.edit_table(edit),
+            TouchMessage::Link => {
+                let markdown = self.markdown();
+                let Some(inline) = &mut self.inline else {
+                    return Task::none();
+                };
+                if inline.reach.is_none() && inline.selection().is_empty() {
+                    let around = link_around(&inline.leaf, &markdown, inline.caret);
+                    inline.anchor = (!around.is_empty()).then_some(around.start);
+                    inline.caret = around.end;
+                }
+                let link = self.touch_formats().link.flatten();
+                if let Some(inline) = &mut self.inline {
+                    inline.linking = Some(link.unwrap_or_default());
+                }
+                operation::focus(self.link_id.clone())
+            }
+            TouchMessage::LinkEdit(LinkEdit::Apply) => {
+                let Some(inline) = &mut self.inline else {
+                    return Task::none();
+                };
+                let typed = inline.linking.clone().unwrap_or_default();
+                let bare = inline.reach.is_none() && inline.selection().is_empty();
+                if !bare || typed.trim().is_empty() {
+                    return self.link_edit(LinkEdit::Apply);
+                }
+                let shown = typed.trim().to_owned();
+                let length = shown.len();
+                let insert = self.inline_edit(leaf::Edit::Insert(shown));
+                if let Some(inline) = &mut self.inline {
+                    inline.anchor = inline.caret.checked_sub(length);
+                    inline.linking = Some(typed);
+                }
+                let link = self.link_edit(LinkEdit::Apply);
+                if let Some(inline) = &mut self.inline {
+                    inline.anchor = None;
+                }
+                Task::batch([insert, link])
+            }
+            TouchMessage::LinkEdit(edit) => self.link_edit(edit),
+            _ => Task::none(),
+        }
+    }
+
+    /// Makes the paragraph being edited, or a new one after it, empty for something else to take its place.
+    fn make_room(&mut self) -> bool {
+        let Some(inline) = self.inline.as_mut().filter(|inline| inline.reach.is_none()) else {
+            return false;
+        };
+        if !inline.leaf.is_empty() {
+            inline.caret = inline.leaf.text.len();
+            inline.anchor = None;
+            let _ = self.inline_edit(leaf::Edit::Split { hard: false });
+        }
+        let markdown = self.markdown();
+        (self.inline.as_ref()).is_some_and(|inline| inline.leaf.to_rule(&markdown).is_some())
+    }
+
+    fn place_caret(&mut self, index: usize, offset: usize) -> Task<Message> {
+        if self.source.is_none() {
+            self.source = Some(source::Source::new(&self.text, self.editing.vim));
+        }
+        let task = self.enter(index, |leaf| offset.min(leaf.text.len()), None);
+        Task::batch([task, self.show_caret()])
+    }
+
+    /// A finger pressed between the paragraphs or below them.
+    pub(super) fn touch_beside(&mut self) -> Task<Message> {
+        let Some(touch) = &self.touch else {
+            return Task::none();
+        };
+        let beside = |spot| self::touch(TouchMessage::Beside(spot));
+        find(leaf::Find::near(touch.down), beside)
+    }
+
+    /// Selects the word a finger rests on.
+    fn hold(&mut self, spot: leaf::Spot) -> Task<Message> {
+        let task = self.place_caret(spot.index, spot.offset);
+        let Some(inline) = &mut self.inline else {
+            return task;
+        };
+        // An empty paragraph may have gone as this one was come to, and its place with it.
+        if inline.index == spot.index && spot.word.end <= inline.leaf.text.len() {
+            inline.anchor = Some(spot.word.start).filter(|start| *start != spot.word.end);
+            inline.caret = spot.word.end;
+        }
+        let word = match inline.anchor {
+            Some(start) => start..inline.caret,
+            None => inline.caret..inline.caret,
+        };
+        let fixed = Some((inline.index, word));
+        if let Some(touch) = &mut self.touch {
+            touch.fixed = fixed;
+        }
+        task
+    }
+
+    /// Takes the selection from its fixed end to `spot`.
+    fn drag_to(&mut self, spot: &leaf::Spot) -> Task<Message> {
+        let Some((index, fixed)) = self.touch.as_ref().and_then(|touch| touch.fixed.clone()) else {
+            return Task::none();
+        };
+        let to = (spot.index, spot.offset);
+        if to == (index, fixed.start) && fixed.is_empty() {
+            return Task::none();
+        }
+        let after = to >= (index, fixed.start);
+        let from = if after { fixed.start } else { fixed.end };
+        let offset = if spot.index == index && after {
+            spot.offset.max(fixed.end)
+        } else {
+            spot.offset
+        };
+        let enter = match &self.inline {
+            Some(inline) if inline.index == index => Task::none(),
+            _ => self.enter(index, |leaf| from.min(leaf.text.len()), None),
+        };
+        let reach = self.swept(spot.index, offset);
+        let Some(inline) = self.inline.as_mut().filter(|inline| inline.index == index) else {
+            return enter;
+        };
+        let length = inline.leaf.text.len();
+        if spot.index == index {
+            inline.reach = None;
+            inline.caret = offset.min(length);
+        } else if reach.is_some() {
+            inline.reach = reach;
+            inline.caret = if spot.index > index { length } else { 0 };
+        } else {
+            return enter;
+        }
+        inline.anchor = Some(from.min(length)).filter(|from| *from != inline.caret);
+        inline.typing = None;
+        enter
+    }
+
+    /// The selection's ends in the document, the first of them first.
+    fn selected_ends(&self) -> Option<[End; 2]> {
+        let inline = self.inline.as_ref()?;
+        if inline.leaf.place.whole {
+            return None;
+        }
+        if let Some((first, last)) = inline.ends() {
+            return Some([first, last]);
+        }
+        let selection = inline.selection();
+        (!selection.is_empty()).then_some([
+            (inline.index, selection.start),
+            (inline.index, selection.end),
+        ])
+    }
+
+    /// What the bar says of the selection, or of the caret's place.
+    fn touch_formats(&self) -> Formats {
+        let none = Formats {
+            styles: None,
+            link: None,
+            kinds: Vec::new(),
+            linking: None,
+            rule: false,
+        };
+        let Some(inline) = &self.inline else {
+            return none;
+        };
+        let markdown = self.markdown();
+        if self.selected_ends().is_some() {
+            return self.selected_formats(&markdown).unwrap_or(none);
+        }
+        let kinds: Vec<_> = (block::kinds(&self.items).get(inline.index).copied())
+            .into_iter()
+            .collect();
+        let bare =
+            |kind: &block::Kind| kind.list.is_none() && !(kind.table || kind.code || kind.whole);
+        let rule = kinds.iter().all(bare);
+        if inline.leaf.place.code || inline.leaf.place.whole {
+            return Formats {
+                kinds,
+                rule,
+                ..none
+            };
+        }
+        let typing = inline.typing.clone();
+        let style = typing.unwrap_or_else(|| inline.leaf.style_at(inline.caret));
+        let around = link_around(&inline.leaf, &markdown, inline.caret);
+        Formats {
+            styles: Some(inline::Toggle::ALL.map(|toggle| toggle.get(&style))),
+            link: Some(inline.leaf.link_of(&markdown, around)),
+            kinds,
+            linking: None,
+            rule,
+        }
     }
 
     /// Where the editor's selection starts and ends, in bytes of its text. The editor tells only where the caret is, so
@@ -447,13 +788,19 @@ impl MarkdownWindow {
                 bottom: 20.0 + insets.bottom,
                 left: 20.0 + insets.left,
             };
-            Gestures::new(self.reading_view(theme, room), |gesture| {
+            let page = Gestures::new(self.reading_view(theme, room), |gesture| {
                 self::touch(TouchMessage::Gesture(gesture))
             })
-            .through(Through::Everything)
+            .through(Through::Everything);
+            Ends::new(page, ui::Scheme::of(theme).primary, |touched| {
+                self::touch(TouchMessage::Finger(touched))
+            })
+            .selection(self.selected_ends())
+            .holding(touch.rested.is_some())
             .into()
         };
-        let bottom = if self.source_shown && !self.inspector {
+        let edits = self.source_shown || self.inline.is_some();
+        let bottom = if edits && !self.inspector {
             self.format_tools(touch)
         } else {
             phone::nothing()
@@ -510,7 +857,12 @@ impl MarkdownWindow {
             crate::fl!("markdown-search"),
             touch(TouchMessage::Search),
         );
-        if self.source_shown {
+        if self.source_shown || self.inline.is_some() {
+            let done = if self.source_shown {
+                TouchMessage::Edit(false)
+            } else {
+                TouchMessage::Done
+            };
             let undo = |glyph, label, redo| {
                 let works = self.can_undo(redo);
                 phone::tool(
@@ -520,11 +872,7 @@ impl MarkdownWindow {
                 )
             };
             return vec![
-                phone::tool(
-                    Icon::Check,
-                    crate::fl!("markup-note-done"),
-                    touch(TouchMessage::Edit(false)),
-                ),
+                phone::tool(Icon::Check, crate::fl!("markup-note-done"), touch(done)),
                 phone::title(name),
                 undo(Icon::Undo, crate::fl!("pdf-undo"), false),
                 undo(Icon::Redo, crate::fl!("pdf-redo"), true),
@@ -534,16 +882,26 @@ impl MarkdownWindow {
         let edit = phone::tool(
             Icon::Edit,
             crate::fl!("menu-edit"),
-            self.is_readable()
-                .then_some(touch(TouchMessage::Edit(true))),
+            self.is_readable().then_some(touch(TouchMessage::Begin)),
         );
         let mut entries = vec![
+            Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
+                .icon(Icon::SmartToy),
+            Entry::divider(),
             Entry::item(crate::fl!("markdown-larger-text"), Message::ZoomIn).icon(Icon::ZoomIn),
             Entry::item(crate::fl!("markdown-smaller-text"), Message::ZoomOut).icon(Icon::ZoomOut),
             Entry::divider(),
+        ];
+        if self.edits_in_place() {
+            let source = touch(TouchMessage::Edit(true));
+            entries.push(
+                Entry::item(crate::fl!("markdown-edit-source"), source).icon(Icon::EditDocument),
+            );
+        }
+        entries.push(
             Entry::item(crate::fl!("markdown-inspector"), Message::ToggleInspector)
                 .icon(Icon::Info),
-        ];
+        );
         if self.kind == Kind::Markdown && !self.items.is_empty() {
             entries.push(
                 Entry::item(crate::fl!("markdown-export"), Message::Export).icon(Icon::FileExport),
@@ -574,28 +932,67 @@ impl MarkdownWindow {
     /// The bar above the keyboard: formats, or the table the caret is in.
     fn format_tools<'a>(&'a self, now: &'a Touch) -> Element<'a, Message> {
         let _fixed = ui::dir::fixed();
-        if let Some(address) = &now.linking {
+        let linking = self
+            .inline
+            .as_ref()
+            .and_then(|inline| inline.linking.as_ref());
+        if let Some(address) = now.linking.as_ref().or(linking) {
             return self.link_tools(address, now.insets);
         }
         if self.kind == Kind::Text {
             return space_below(now.insets);
         }
-        if let Some(here) = self.source_table() {
+        if let Some(here) = self.picture_bar() {
+            return picture_tools(here, now.insets);
+        }
+        let here = match &self.inline {
+            Some(_) if self.selected_ends().is_some() => None,
+            Some(_) => self.table_bar(),
+            None => self.source_table(),
+        };
+        if let Some(here) = here {
             let tools = table_tools(here, |edit| touch(TouchMessage::Table(edit)));
             return phone::bottom(tools, None, now.insets, ignored);
         }
-        let tool = |glyph, label, message| phone::tool(glyph, label, touch(message));
-        let style = |glyph, label, toggle| tool(glyph, label, TouchMessage::Style(toggle));
+        let here = self.inline.as_ref().map(|_| self.touch_formats());
+        let tool = |glyph, label: String, message, works: bool, on: bool| -> Element<'a, Message> {
+            button::icon_button(glyph)
+                .named(label)
+                .width(TOOL)
+                .height(TOOL)
+                .selected(on)
+                .on_press_maybe(works.then_some(touch(message)))
+                .into()
+        };
+        let styles = here.as_ref().map(|here| here.styles);
+        let style = |glyph, label, toggle: inline::Toggle| {
+            let on = styles.flatten().is_some_and(|on| {
+                on[inline::Toggle::ALL
+                    .iter()
+                    .position(|it| *it == toggle)
+                    .unwrap_or(0)]
+            });
+            let works = styles.is_none_or(|styles| styles.is_some());
+            tool(glyph, label, TouchMessage::Style(toggle), works, on)
+        };
+        let allowed =
+            |format| (here.as_ref()).is_none_or(|here| block::allowed(&here.kinds, format));
+        let all = |format| (here.as_ref()).is_some_and(|here| block::all(&here.kinds, format));
         let levels = [None, Some(1), Some(2), Some(3)].map(|level| {
             let name = match level {
                 Some(level) => crate::fl!("markdown-format-heading", level = level),
                 None => crate::fl!("markdown-format-body"),
             };
             let format = block::Format::Heading(level);
-            Entry::item(name, touch(TouchMessage::Format(format)))
+            Entry::item(name, touch(TouchMessage::Format(format))).checked(all(format))
         });
-        let mut tools = vec![
-            dropdown::menu(crate::fl!("markup-text-style"), levels.into()).into(),
+        let headings = allowed(block::Format::Heading(None));
+        let mut tools = Vec::new();
+        if headings {
+            let levels = dropdown::menu(crate::fl!("markup-text-style"), levels.into());
+            tools.push(levels.into());
+        }
+        tools.extend([
             style(
                 Icon::FormatBold,
                 crate::fl!("markup-text-bold"),
@@ -620,22 +1017,36 @@ impl MarkdownWindow {
                 Icon::Link,
                 crate::fl!("markdown-format-link"),
                 TouchMessage::Link,
+                here.as_ref().is_none_or(|here| here.link.is_some()),
+                (here.as_ref()).is_some_and(|here| matches!(here.link, Some(Some(_)))),
             ),
             component::toolbar_divider(),
-        ];
+        ]);
         for (format, glyph, label) in BLOCKS {
-            tools.push(tool(glyph, label(), TouchMessage::Format(format)));
+            let format_it = TouchMessage::Format(format);
+            tools.push(tool(
+                glyph,
+                label(),
+                format_it,
+                allowed(format),
+                all(format),
+            ));
         }
         tools.push(component::toolbar_divider());
+        let inserts = here.as_ref().is_none_or(|here| here.rule);
         tools.push(tool(
             Icon::GridOn,
             crate::fl!("markdown-table-insert"),
             TouchMessage::InsertTable,
+            inserts,
+            false,
         ));
         tools.push(tool(
             Icon::HorizontalRule,
             crate::fl!("markdown-format-rule"),
             TouchMessage::Rule,
+            inserts,
+            false,
         ));
         let row = iced::widget::row(tools).spacing(4).align_y(Center);
         phone::bottom(row, None, now.insets, ignored)
@@ -652,7 +1063,15 @@ impl MarkdownWindow {
             .padding([12, 12])
             .size(Type::BodyLarge.size())
             .font(Type::BodyLarge.font(false));
+        let follow = (!address.trim().is_empty() && self.inline.is_some()).then(|| {
+            phone::tool(
+                Icon::OpenInNew,
+                crate::fl!("markdown-link-go"),
+                Message::LinkClicked(address.trim().to_owned()),
+            )
+        });
         let tools = iced::widget::row![
+            follow,
             phone::tool(
                 Icon::Check,
                 crate::fl!("markup-apply"),
@@ -673,6 +1092,32 @@ impl MarkdownWindow {
     }
 }
 
+/// The bar of the selected picture: its description, and a button that takes it out.
+fn picture_tools<'a>(here: PictureBar, insets: Padding) -> Element<'a, Message> {
+    let session = here.session;
+    let field = text_input(&crate::fl!("markdown-image-description"), &here.description)
+        .align_x(ui::dir::input_align(&here.description))
+        .on_input(move |typed| Message::Picture(session, PictureEdit::Describe(typed)))
+        .on_submit(Message::Picture(session, PictureEdit::Described))
+        .style(style::bare_field)
+        .padding([12, 12])
+        .size(Type::BodyLarge.size())
+        .font(Type::BodyLarge.font(false));
+    let apply = here.typing.then(|| {
+        phone::tool(
+            Icon::Check,
+            crate::fl!("markup-apply"),
+            Message::Picture(session, PictureEdit::Described),
+        )
+    });
+    let delete = phone::tool(
+        Icon::Delete,
+        crate::fl!("markdown-image-delete"),
+        Message::Inline(session, leaf::Edit::Delete(0..0)),
+    );
+    phone::field_bar(field, iced::widget::row![apply, delete], insets)
+}
+
 /// Keeps the text clear of the keyboard where no bar does.
 fn space_below<'a>(insets: Padding) -> Element<'a, Message> {
     iced::widget::space().height(insets.bottom).into()
@@ -689,7 +1134,7 @@ mod tests {
         window.text = markdown.to_owned();
         window.source = Some(source::Source::new(markdown, false));
         window.source_shown = true;
-        window.set_room(Size::new(390.0, 844.0), Padding::ZERO);
+        let _ = window.set_room(Size::new(390.0, 844.0), Padding::ZERO);
         let _ = window.show(markdown, false);
         window
     }
@@ -772,5 +1217,317 @@ mod tests {
             press("One «»two\n\nThree\n", TouchMessage::Rule),
             "One two\n\n---\n«»\nThree\n",
         );
+    }
+
+    use crate::stage::{Play, Stage, down, lifted, moved};
+    use iced::Event;
+    use iced::keyboard::{self, Key, key};
+
+    impl Play for MarkdownWindow {
+        type Message = Message;
+
+        fn view(&self) -> Element<'_, Message> {
+            let theme = ui::scheme::theme("test".into(), iced::color!(0x0000ff), false);
+            self.touch_view(&theme).unwrap()
+        }
+
+        fn update(&mut self, message: Message) -> Task<Message> {
+            MarkdownWindow::update(self, message)
+        }
+    }
+
+    fn stage(markdown: &str, size: Size) -> (Stage<MarkdownWindow>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notes.md");
+        std::fs::write(&path, markdown).unwrap();
+        let (mut window, _) =
+            MarkdownWindow::open_to_read(path, Kind::Markdown, Editing::default());
+        let _ = window.set_room(size, Padding::ZERO);
+        let mut stage = Stage::new(window, size);
+        let loaded = stage.play.update(Message::Loaded(Ok(markdown.to_owned())));
+        stage.run(vec![loaded]);
+        stage.send(Vec::new());
+        (stage, dir)
+    }
+
+    fn phone(markdown: &str) -> (Stage<MarkdownWindow>, tempfile::TempDir) {
+        stage(markdown, Size::new(390.0, 844.0))
+    }
+
+    fn typed(text: &str) -> Event {
+        Event::InputMethod(iced::advanced::input_method::Event::Commit(text.to_owned()))
+    }
+
+    fn pressed(named: key::Named) -> Event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: Key::Named(named),
+            modified_key: Key::Named(named),
+            physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::empty(),
+            text: None,
+            repeat: false,
+        })
+    }
+
+    /// The middle of the caret's line of a paragraph, at a byte of it.
+    fn place(stage: &mut Stage<MarkdownWindow>, index: usize, at: usize) -> Point {
+        let places = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let found = places.clone();
+        stage.run(vec![
+            iced::advanced::widget::operate(leaf::Places::of((index, at), found)).discard(),
+        ]);
+        let line: iced::Rectangle = places.lock().unwrap().unwrap();
+        line.center()
+    }
+
+    fn caret(stage: &Stage<MarkdownWindow>) -> (usize, usize, Option<usize>) {
+        let inline = stage.play.inline.as_ref().expect("a caret");
+        (inline.index, inline.caret, inline.anchor)
+    }
+
+    fn rest(stage: &mut Stage<MarkdownWindow>, at: Point) {
+        stage.finger(down, at.x, at.y);
+        std::thread::sleep(std::time::Duration::from_millis(470));
+        stage.send(Vec::new());
+        stage.send(Vec::new());
+    }
+
+    const ODD: &str = "Title\n=====\n\nOne   *two*  \nthree\\\nfour &amp; five\n\n\n+ a\n+ b\n\n<div>\n raw\n</div>\n\n| a|b |\n|--|:-:|\n|1 | 2|\n\n[^1]: note\n\nLast one";
+
+    #[test]
+    fn a_tap_edits_there_and_leaves_the_rest() {
+        let (mut stage, dir) = phone(ODD);
+        let at = place(&mut stage, 0, 5);
+        stage.tap(at.x, at.y);
+        assert_eq!(caret(&stage), (0, 5, None));
+        stage.send(vec![typed("s")]);
+        let wanted = ODD.replacen("Title", "Titles", 1);
+        assert_eq!(stage.play.markdown(), wanted);
+        let done = stage.play.touch_update(TouchMessage::Done);
+        stage.run(vec![done]);
+        assert!(stage.play.inline.is_none());
+        let saved = std::fs::read_to_string(dir.path().join("notes.md")).unwrap();
+        assert_eq!(saved, wanted);
+    }
+
+    #[test]
+    fn opening_and_closing_changes_nothing() {
+        let (mut stage, dir) = phone(ODD);
+        let begin = stage.play.touch_update(TouchMessage::Begin);
+        stage.run(vec![begin]);
+        assert_eq!(caret(&stage), (0, 0, None));
+        let done = stage.play.touch_update(TouchMessage::Done);
+        stage.run(vec![done]);
+        let saved = std::fs::read_to_string(dir.path().join("notes.md")).unwrap();
+        assert_eq!(saved, ODD);
+    }
+
+    #[test]
+    fn keys_that_come_together_each_count() {
+        let (mut stage, _dir) = phone("One two three\n\nFour\n");
+        let at = place(&mut stage, 0, 13);
+        stage.tap(at.x, at.y);
+        stage.send(vec![pressed(key::Named::Backspace); 3]);
+        assert_eq!(stage.play.markdown(), "One two th\n\nFour\n");
+        stage.send(vec![
+            pressed(key::Named::Backspace),
+            typed("is"),
+            typed("!"),
+        ]);
+        assert_eq!(stage.play.markdown(), "One two tis!\n\nFour\n");
+    }
+
+    #[test]
+    fn a_resting_finger_selects_words_across_paragraphs() {
+        let (mut stage, _dir) = phone("One two three\n\nFour five\n");
+        let at = place(&mut stage, 0, 5);
+        rest(&mut stage, at);
+        assert_eq!(caret(&stage), (0, 7, Some(4)));
+        let to = place(&mut stage, 0, 1);
+        stage.finger(moved, to.x, to.y);
+        assert_eq!(caret(&stage), (0, 1, Some(7)));
+        let to = place(&mut stage, 1, 4);
+        stage.finger(moved, to.x, to.y);
+        stage.finger(lifted, to.x, to.y);
+        assert_eq!(stage.play.selected_ends(), Some([(0, 4), (1, 4)]));
+        let bold = TouchMessage::Style(inline::Toggle::Strong);
+        let bold = stage.play.touch_update(bold);
+        stage.run(vec![bold]);
+        assert_eq!(
+            stage.play.markdown(),
+            "One **two three**\n\n**Four** five\n"
+        );
+        // The knob at the end takes the selection back into its first paragraph.
+        stage.send(Vec::new());
+        let end = place(&mut stage, 1, 4);
+        stage.finger(down, end.x, end.y + 17.0);
+        let to = place(&mut stage, 0, 7);
+        stage.finger(moved, to.x, to.y + 17.0);
+        stage.finger(lifted, to.x, to.y + 17.0);
+        assert_eq!(stage.play.selected_ends(), Some([(0, 4), (0, 7)]));
+    }
+
+    #[test]
+    fn typing_starts_at_the_top_of_what_shows() {
+        let (mut stage, dir) = phone("# Edited\n\nMore\n");
+        let begin = stage.play.touch_update(TouchMessage::Begin);
+        stage.run(vec![begin]);
+        stage.send(vec![typed("Typed")]);
+        stage.send(vec![pressed(key::Named::Enter)]);
+        stage.send(vec![typed("here ")]);
+        // It saves as it is typed.
+        let saved = std::fs::read_to_string(dir.path().join("notes.md")).unwrap();
+        assert_eq!(saved, "# Typed\n\nhere Edited\n\nMore\n");
+    }
+
+    #[test]
+    fn a_link_opens_while_reading_and_is_edited_after() {
+        let (mut stage, _dir) = phone("See [here](#here) now\n");
+        let link = place(&mut stage, 0, 6);
+        stage.tap(link.x, link.y);
+        assert!(stage.play.inline.is_none());
+        let at = place(&mut stage, 0, 1);
+        stage.tap(at.x, at.y);
+        stage.tap(link.x, link.y);
+        assert_eq!(caret(&stage), (0, 6, None));
+    }
+
+    #[test]
+    fn the_page_moves_to_keep_the_caret_above_the_keyboard() {
+        let (mut stage, _dir) = phone(&"Line\n\n".repeat(40));
+        let at = place(&mut stage, 18, 2);
+        assert!(at.y > 600.0 && at.y < 800.0, "{at:?}");
+        stage.tap(at.x, at.y);
+        let keyboard = Padding::ZERO.bottom(340.0);
+        let shown = (stage.play).set_room(Size::new(390.0, 844.0), keyboard);
+        stage.run(vec![shown]);
+        stage.send(Vec::new());
+        let at = place(&mut stage, 18, 2);
+        assert!(at.y > 60.0 && at.y < 844.0 - 340.0 - 56.0, "{at:?}");
+    }
+
+    #[test]
+    fn going_back_leaves_the_link_and_then_the_text() {
+        let (mut stage, _dir) = phone("One two\n");
+        let at = place(&mut stage, 0, 1);
+        stage.tap(at.x, at.y);
+        let link = stage.play.touch_update(TouchMessage::Link);
+        stage.run(vec![link]);
+        let back = stage.play.back().unwrap();
+        stage.run(vec![back]);
+        assert!(stage.play.inline.as_ref().unwrap().linking.is_none());
+        let back = stage.play.back().unwrap();
+        stage.run(vec![back]);
+        assert!(stage.play.inline.is_none() && stage.play.back().is_none());
+    }
+
+    #[test]
+    fn a_tap_beside_the_text_goes_to_the_nearest() {
+        let (mut stage, _dir) = phone("One\n\nTwo\n");
+        let at = place(&mut stage, 0, 1);
+        stage.tap(at.x, at.y);
+        stage.tap(200.0, 700.0);
+        assert_eq!(caret(&stage), (1, 3, None));
+        stage.send(vec![typed("!")]);
+        assert_eq!(stage.play.markdown(), "One\n\nTwo!\n");
+    }
+
+    #[test]
+    fn enter_in_an_empty_item_ends_the_list() {
+        let (mut stage, _dir) = phone("- one\n- two\n\nEnd\n");
+        let at = place(&mut stage, 1, 3);
+        stage.tap(at.x, at.y);
+        stage.send(vec![pressed(key::Named::Enter)]);
+        stage.send(vec![pressed(key::Named::Enter)]);
+        stage.send(vec![typed("After")]);
+        assert_eq!(stage.play.markdown(), "- one\n- two\n\nAfter\n\nEnd\n");
+    }
+
+    #[test]
+    fn the_bar_changes_the_paragraph_at_the_caret() {
+        let edit = |markdown: &str, index, offset, messages: Vec<TouchMessage>| {
+            let (mut stage, _dir) = phone(markdown);
+            let begin = stage.play.touch_update(TouchMessage::Begin);
+            stage.run(vec![begin]);
+            stage.send(Vec::new());
+            let at = place(&mut stage, index, offset);
+            stage.tap(at.x, at.y);
+            for message in messages {
+                let task = stage.play.touch_update(message);
+                stage.run(vec![task]);
+            }
+            let done = stage.play.touch_update(TouchMessage::Done);
+            stage.run(vec![done]);
+            stage.play.markdown()
+        };
+        let heading = TouchMessage::Format(block::Format::Heading(Some(2)));
+        assert_eq!(edit("One\n\nTwo\n", 1, 1, vec![heading]), "One\n\n## Two\n");
+        let task = TouchMessage::Format(block::Format::List(block::List::Task));
+        assert_eq!(edit("One\n\nTwo\n", 1, 1, vec![task]), "One\n\n- [ ] Two\n");
+        let rule = edit("One\n\nTwo\n", 0, 1, vec![TouchMessage::Rule]);
+        assert_eq!(rule, "One\n\n---\n\nTwo\n");
+        let table = edit("One\n\nTwo\n", 0, 1, vec![TouchMessage::InsertTable]);
+        assert!(
+            table.starts_with("One\n\n|") && table.ends_with("|\n\nTwo\n"),
+            "{table}"
+        );
+        let link = |typed: &str| {
+            vec![
+                TouchMessage::Link,
+                TouchMessage::LinkEdit(LinkEdit::Typed(typed.to_owned())),
+                TouchMessage::LinkEdit(LinkEdit::Apply),
+            ]
+        };
+        assert_eq!(
+            edit("See one here\n", 0, 5, link("https://prev.run")),
+            "See [one](https://prev.run) here\n"
+        );
+        assert_eq!(
+            edit(
+                "See [one two](https://a.b) here\n",
+                0,
+                5,
+                link("https://prev.run")
+            ),
+            "See [one two](https://prev.run) here\n"
+        );
+    }
+
+    #[test]
+    fn the_document_looks_right() {
+        let Some(folder) = std::env::var_os("PREV_PICTURES") else {
+            return;
+        };
+        let text = "# A trip to the coast\n\nWe leave on **Friday** and come back on Sunday. See [the map](https://prev.run) for the way.\n\n- [x] Book the train\n- [ ] Pack the bags\n\n| Day | Plan |\n| --- | --- |\n| Friday | Travel |\n| Saturday | Walk |\n\n> Bring a raincoat.\n\n```\nlet x = 1;\n```\n";
+        for (name, size) in [
+            ("phone", Size::new(390.0, 844.0)),
+            ("tablet", Size::new(1024.0, 768.0)),
+        ] {
+            let (mut stage, _dir) = stage(text, size);
+            let theme = ui::scheme::theme("test".into(), iced::color!(0x3366cc), false);
+            let save = |stage: &mut Stage<MarkdownWindow>, step: &str| {
+                let path = Path::new(&folder).join(format!("{name}-{step}.png"));
+                stage.picture(&theme, 2.0).save(path).unwrap();
+            };
+            save(&mut stage, "reading");
+            let at = place(&mut stage, 1, 15);
+            stage.tap(at.x, at.y);
+            save(&mut stage, "caret");
+            rest(&mut stage, at);
+            let to = place(&mut stage, 2, 4);
+            stage.finger(moved, to.x, to.y);
+            stage.finger(lifted, to.x, to.y);
+            save(&mut stage, "selection");
+            let at = place(&mut stage, 6, 2);
+            stage.tap(at.x, at.y);
+            save(&mut stage, "table");
+            let at = place(&mut stage, 1, 52);
+            stage.tap(at.x, at.y);
+            let link = stage.play.touch_update(TouchMessage::Link);
+            stage.run(vec![link]);
+            stage.send(Vec::new());
+            save(&mut stage, "link");
+        }
     }
 }

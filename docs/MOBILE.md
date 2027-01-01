@@ -9,6 +9,7 @@ It hosts the same PDF, image and Markdown windows under a touch interface. What 
 | Split View | A phone has no room for two documents |
 | Control by agents (`prev --mcp`) | Apps on these systems can't start or reach one another that way |
 | The assistant's tools for windows, panels, printing, exporting and files by path | There is one window, and a model knows no path here. The same things are in the menus |
+| Adding pictures to a Markdown document | prev gets a copy of the one file, so a picture beside it can't be found from it |
 | Default app settings, update checks, shortcuts | The system and the stores take care of these, and a phone has no keyboard |
 | Edit in place beside a file, such as its folder's images | The system gives prev the one file that was opened |
 | Showing a file in its folder, moving and renaming it | The system's file app does this |

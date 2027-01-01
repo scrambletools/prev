@@ -198,7 +198,7 @@ final class TrialTests: XCTestCase {
         sleep(4)
         shot("24-typed")
         let saved = try String(contentsOfFile: "/tmp/prev-trial/Edited.md", encoding: .utf8)
-        XCTAssertTrue(saved.hasPrefix("Typed\nhere # Edited"), saved)
+        XCTAssertTrue(saved.hasPrefix("# Typed\n\nhere Edited"), saved)
         bar(fromLeft: 30).tap()
         sleep(3)
         shot("25-read-again")

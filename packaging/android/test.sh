@@ -200,8 +200,8 @@ shot 14-editing
 changes "typing in the editor" adb shell input text Typed
 sleep 4
 shot 15-typed
-start=$(adb shell head -c 5 /sdcard/Download/Planting-plan.md)
-if [ "$start" = Typed ]; then echo "saving: ok"; else echo "saving: the file starts with $start" >&2; failed=1; fi
+start=$(adb shell head -c 7 /sdcard/Download/Planting-plan.md)
+if [ "$start" = "# Typed" ]; then echo "saving: ok"; else echo "saving: the file starts with $start" >&2; failed=1; fi
 changes "reading again" left 30
 shot 16-read-again
 stop

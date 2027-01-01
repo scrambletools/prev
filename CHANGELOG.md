@@ -32,6 +32,7 @@ All notable changes to prev. Versions follow
 
 ### Changed
 
+- Enter in an empty list item of a Markdown document ends the list.
 - prev is licensed under the GNU General Public License, version 3 or
   later. It was the GNU Affero General Public License, version 3 or later,
   which 2.6.0 and earlier stay under. A commercial license is available for

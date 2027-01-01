@@ -2,6 +2,7 @@
 
 mod block;
 mod code;
+mod ends;
 mod find;
 mod framed;
 mod inline;
@@ -931,7 +932,7 @@ impl MarkdownWindow {
             Message::Press(index, offset) => {
                 let task = self.press(index, offset);
                 if let Some(inline) = &mut self.inline {
-                    inline.dragging = true;
+                    inline.dragging = self.touch.is_none();
                 }
                 task
             }
@@ -1001,6 +1002,7 @@ impl MarkdownWindow {
                 self.scrolled = part;
                 Task::none()
             }
+            Message::PressOutside if self.touch.is_some() => self.touch_beside(),
             Message::PressOutside => self.stop_inline(),
             Message::Inline(session, edit) => {
                 if self.in_session(session) {
@@ -1559,7 +1561,10 @@ impl MarkdownWindow {
         if self.inline.is_none() {
             return Task::none();
         }
-        let covered = component::floating_room(true);
+        let covered = match self.touch {
+            Some(_) => 0.0,
+            None => component::floating_room(true),
+        };
         iced::advanced::widget::operate(leaf::ShowCaret::new(self.scroll_id.clone(), covered))
             .map(Message::Reveal)
     }
@@ -2365,7 +2370,9 @@ impl MarkdownWindow {
         if inline.reach.is_some() {
             match edit {
                 Edit::Insert(typed) => return self.replace_across(&typed),
-                Edit::Delete(_) | Edit::Join { .. } => return self.replace_across(""),
+                Edit::Delete(_) | Edit::Erase { .. } | Edit::Join { .. } => {
+                    return self.replace_across("");
+                }
                 Edit::Split { hard } => {
                     // The selection goes, then the paragraph breaks where it was.
                     let session = inline.session;
@@ -2444,8 +2451,31 @@ impl MarkdownWindow {
                 let change = inline.leaf.edit(&markdown, range, "", None);
                 self.apply(change, None)
             }
+            Edit::Erase { forward, word } => {
+                let text = &inline.leaf.text;
+                let (selected, caret) = (inline.selection(), inline.caret);
+                let edge = if forward { text.len() } else { 0 };
+                let edit = if !selected.is_empty() {
+                    Edit::Delete(selected)
+                } else if text == inline::EMPTY || caret == edge {
+                    Edit::Join { forward }
+                } else if forward {
+                    Edit::Delete(caret..leaf::next(text, caret, word))
+                } else {
+                    Edit::Delete(leaf::previous(text, caret, word)..caret)
+                };
+                self.inline_edit(edit)
+            }
             Edit::Split { .. } if inline.leaf.place.table => self.table_enter(),
             Edit::Split { hard } => {
+                if inline.leaf.is_empty()
+                    && let Some(list) = self.list_here()
+                {
+                    return self.reformat(block::Format::List(list));
+                }
+                let Some(inline) = &self.inline else {
+                    return Task::none();
+                };
                 let change = inline.leaf.split(&markdown, inline.caret, hard);
                 self.apply(change, None)
             }
@@ -2532,6 +2562,12 @@ impl MarkdownWindow {
                 self.stop_inline()
             }
         }
+    }
+
+    /// The list the caret is in.
+    fn list_here(&self) -> Option<block::List> {
+        let index = self.inline.as_ref()?.index;
+        block::kinds(&self.items).get(index)?.list
     }
 
     /// Replaces a selection that reaches into other paragraphs with `inserted`, joining what is left of its first and last.
@@ -2695,24 +2731,29 @@ impl MarkdownWindow {
         if inline.dragging || (inline.reach.is_none() && inline.selection().is_empty()) {
             return None;
         }
-        let parts = self.style_parts(&markdown);
+        self.selected_formats(&markdown)
+    }
+
+    fn selected_formats(&self, markdown: &str) -> Option<Formats> {
+        let inline = self.inline.as_ref()?;
+        let parts = self.style_parts(markdown);
         let restylable = !parts.is_empty()
             && parts.iter().all(|(leaf, range)| {
-                leaf.styled(&markdown, range.clone(), inline::Toggle::Strong)
+                leaf.styled(markdown, range.clone(), inline::Toggle::Strong)
                     .is_some()
             });
         let styles = restylable.then(|| {
             inline::Toggle::ALL.map(|toggle| {
-                parts.iter().all(|(leaf, range)| {
-                    leaf.styled(&markdown, range.clone(), toggle) == Some(true)
-                })
+                parts
+                    .iter()
+                    .all(|(leaf, range)| leaf.styled(markdown, range.clone(), toggle) == Some(true))
             })
         });
         // One address for all of it, or none yet.
         let link = restylable.then(|| {
             let mut links = parts
                 .iter()
-                .map(|(leaf, range)| leaf.link_of(&markdown, range.clone()));
+                .map(|(leaf, range)| leaf.link_of(markdown, range.clone()));
             let first = links.next().flatten();
             first.filter(|first| links.all(|link| link.as_ref() == Some(first)))
         });
@@ -3473,6 +3514,7 @@ impl MarkdownWindow {
         // A finger ticks a task off while reading.
         let tickable = self.touch.is_some() && std::ptr::eq(found, &self.found);
         let editable = editable && self.kind == Kind::Markdown;
+        let bars = editable && self.touch.is_none();
         let leaves = if editable {
             inline::leaves(&self.items)
         } else {
@@ -3524,18 +3566,19 @@ impl MarkdownWindow {
             highlights: &self.highlights,
             dark: scheme.dark,
             zoom: self.zoom(),
-            formats: if editable { self.formats() } else { None },
+            formats: if bars { self.formats() } else { None },
             link_id: self.link_id.clone(),
             rules,
             ruled: Cell::new(0),
             tasks: (editable || tickable).then(|| task_count(&self.items)),
             tasked: Cell::new(0),
             editable,
-            table: if editable { self.table_bar() } else { None },
+            table: if bars { self.table_bar() } else { None },
             lonely: RefCell::new(HashSet::new()),
             font: self.editing.document,
             pictures,
-            picture: if editable { self.picture_bar() } else { None },
+            picture: if bars { self.picture_bar() } else { None },
+            fingers: self.touch.is_some(),
         };
         if self.kind == Kind::Text {
             return viewer.plain(&self.text, self.editing.font, SIZES[self.size]);
@@ -3556,10 +3599,16 @@ impl MarkdownWindow {
                 error.as_str(),
             );
         }
-        let page = container(self.rendered(theme, &self.query, &self.found, false))
+        let editable = self.touch.is_some();
+        let page = container(self.rendered(theme, &self.query, &self.found, editable))
             .width(Fill)
             .max_width(MAX_WIDTH * self.zoom());
-        self.scrolling(container(page).center_x(Fill).padding(room))
+        let page = self.scrolling(container(page).center_x(Fill).padding(room));
+        let mut page = iced::widget::mouse_area(page);
+        if self.inline.is_some() {
+            page = page.on_press(Message::PressOutside);
+        }
+        page.into()
     }
 
     /// The text alone, to edit, with `room` around it.
@@ -4351,6 +4400,8 @@ struct Viewer<'a> {
     pictures: HashMap<usize, usize>,
     /// The bar of the selected picture.
     picture: Option<PictureBar>,
+    /// On a phone or tablet, where links are followed until the text is edited.
+    fingers: bool,
 }
 
 /// `text` in runs of whole lines, short enough that only those in view are drawn; a line that is too long is cut.
@@ -4428,6 +4479,11 @@ impl<'a> Viewer<'a> {
 }
 
 impl Viewer<'_> {
+    /// Whether a press selects a horizontal rule or a picture.
+    fn picks(&self) -> bool {
+        !self.fingers || self.inline.is_some()
+    }
+
     /// Notes the cells of the table's columns that have no text, which would have no width to click.
     fn find_lonely(
         &self,
@@ -4508,8 +4564,16 @@ impl Viewer<'_> {
         let linked = spans.iter().any(|span| span.link.is_some());
         let mut text = leaf::leaf(spans, size, Message::LinkClicked);
         // A press in a paragraph edits it, so its links are followed with a button.
-        if linked && (index.is_some() || editing.is_some()) {
+        if linked && !self.fingers && (index.is_some() || editing.is_some()) {
             text = text.go(go_button());
+        }
+        if self.fingers
+            && let Some(index) = index
+        {
+            text = text.place(index);
+            if self.inline.is_none() {
+                text = text.follows();
+            }
         }
         match code {
             Some(font) => text = text.font(font).wide(),
@@ -4752,8 +4816,10 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         let Some(&index) = self.rules.get(nth) else {
             return markdown::rule();
         };
-        let mut line = rule::Rule::new(markdown::rule(), settings.spacing.0 / 2.0)
-            .on_pick(move || Message::PickWhole(index));
+        let mut line = rule::Rule::new(markdown::rule(), settings.spacing.0 / 2.0);
+        if self.picks() {
+            line = line.on_pick(move || Message::PickWhole(index));
+        }
         if let Some(inline) = self.inline {
             let session = inline.session;
             if inline.part(index, 0).is_some() {
@@ -4969,9 +5035,10 @@ impl<'a> markdown::Viewer<'a, Message> for Viewer<'a> {
         let Some(&index) = self.pictures.get(&std::ptr::from_ref(url).addr()) else {
             return drawn;
         };
-        let mut whole = rule::Rule::new(drawn, 0.0)
-            .over()
-            .on_pick(move || Message::PickWhole(index));
+        let mut whole = rule::Rule::new(drawn, 0.0).over();
+        if self.picks() {
+            whole = whole.on_pick(move || Message::PickWhole(index));
+        }
         let mut bar = None;
         if let Some(inline) = self.inline {
             let session = inline.session;

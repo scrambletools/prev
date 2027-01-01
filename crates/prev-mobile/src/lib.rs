@@ -738,10 +738,7 @@ impl Mobile {
         Task::batch([
             self.view_pdf(|window| window.set_room(room, insets)),
             self.view_image(|window| window.set_room(room, insets)),
-            self.view_text(|window| {
-                window.set_room(room, insets);
-                Task::none()
-            }),
+            self.view_text(|window| window.set_room(room, insets)),
         ])
     }
 
