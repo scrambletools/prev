@@ -7,6 +7,10 @@ on:
         description: Sign it with the upload key
         type: boolean
         default: true
+      despite_tests:
+        description: Sign it even if the emulator's test fails, for an internal test only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,7 +100,9 @@ jobs:
             emulator.log
 
   sign:
-    if: inputs.sign
+    if: >-
+      !cancelled() && inputs.sign && needs.build.result == 'success' &&
+      (needs.emulator.result == 'success' || inputs.despite_tests)
     needs: [build, emulator]
     environment: release
     runs-on: ubuntu-24.04
@@ -123,4 +129,11 @@ jobs:
         with:
           name: google-play-package
           path: dist/*.aab
+          retention-days: 1
+      - name: The bundle by itself, for uploading by hand
+        run: cp dist/*.aab "prev-build-${{ github.run_number }}.aab"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: prev-build-*.aab
+          archive: false
           retention-days: 1
