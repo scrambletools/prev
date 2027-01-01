@@ -1,30 +1,14 @@
 #!/bin/bash
-# Signs APP for the Mac App Store with Xcode's account or the profile PROFILE, for internal testers only with INTERNAL=true, and uploads it only with --upload (docs/APP-STORE.md).
-#   packaging/app-store/export.sh [--upload] APP ENTITLEMENTS OUT
+# Signs APP for the Mac App Store with Xcode's account or the profile PROFILE, for internal testers only with INTERNAL=true (docs/APP-STORE.md).
+#   packaging/app-store/export.sh APP ENTITLEMENTS OUT
 set -euo pipefail
 
-upload=false
-if [ "$1" = --upload ]; then
-    upload=true
-    shift
-fi
 app=$1
 entitlements=$2
 out=$3
 . "$(dirname "$0")/app.env"
 team=$TEAM
 work=$(mktemp -d)
-account=()
-if [ -n "${API_KEY:-}" ]; then
-    key="$work/key.p8"
-    trap 'rm -f "$key"' EXIT
-    case $API_KEY in
-        *'PRIVATE KEY'*) printf '%s\n' "$API_KEY" >"$key" ;;
-        *) printf '%s' "$API_KEY" | base64 --decode >"$key" ;;
-    esac
-    account=(-authenticationKeyPath "$key" -authenticationKeyID "$API_KEY_ID"
-        -authenticationKeyIssuerID "$API_ISSUER")
-fi
 name=$(basename "$app" .app)
 
 # An archive as Xcode makes it, around the app.
@@ -83,7 +67,7 @@ cat >"$work/options.plist" <<EOF
 </plist>
 EOF
 
-account+=(-allowProvisioningUpdates)
+account=(-allowProvisioningUpdates)
 if [ -n "${PROFILE:-}" ]; then
     account=()
     security cms -D -i "$PROFILE" >"$work/profile.plist"
@@ -139,10 +123,3 @@ if [ "${INTERNAL:-}" = true ] && [ "$(plutil -extract TFInternalTestingOnly raw 
 fi
 cp "$package" "$out/"
 echo "$out/$(basename "$package")"
-
-if $upload; then
-    cp "$work/options.plist" "$work/upload.plist"
-    /usr/libexec/PlistBuddy -c 'Set :destination upload' "$work/upload.plist"
-    export_archive "$work/upload.plist" "$work/upload"
-    echo "uploaded $name $(of CFBundleShortVersionString) ($(of CFBundleVersion))"
-fi

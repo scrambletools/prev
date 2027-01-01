@@ -93,22 +93,22 @@ other people's GPL or LGPL code, so none may be in this build, which
 `scripts/check-store-licenses.sh` checks. Versions up to 2.6.0 contain MuPDF,
 under the AGPL, and stay out of the store.
 
-1. Run the workflow App Store by hand. With "build" it builds prev for
-   both kinds of Mac in one app, the artifact `app-store-app`, to be signed
-   on the Mac:
+1. Have the publishing repository upload the package of the version's tag,
+   as for an update. The build can then be tried with TestFlight.
+2. In App Store Connect fill in the listing, answer what is asked and choose
+   **Manually release this version**. Submitting it for review takes the
+   owner's approval, in the publishing repository.
 
-   ```sh
-   ditto -x -k prev.app.zip dist
-   packaging/app-store/export.sh --upload dist/prev.app packaging/macos/app-store.entitlements dist
-   ```
+To sign a build on a Mac instead, for a look at it, run the workflow with
+"build" and take its artifact `app-store-app`:
 
-   This needs the Mac's unlocked desktop, in Terminal rather than over ssh.
-   It signs the app, checks the package and sends it to App Store Connect;
-   without `--upload` nothing is sent. After an upload the build can be tried
-   with TestFlight. This does not submit it.
-2. In App Store Connect choose the build for the version, answer what is
-   asked, choose **Manually release this version**, and submit it for
-   review.
+```sh
+ditto -x -k prev.app.zip dist
+packaging/app-store/export.sh dist/prev.app packaging/macos/app-store.entitlements dist
+```
+
+This needs the Mac's unlocked desktop, in Terminal rather than over ssh. It
+signs the app and checks the package, and sends nothing.
 
 ## Updates
 
@@ -125,33 +125,21 @@ build only to internal testers and never in the store, so it cannot become
 the release. It is marked as needing no encryption documents, as the iPhone
 and iPad trial is. Nothing is uploaded here.
 
-The plan is that Scramble Tools' publishing repository uploads that package,
-and no App Store key is stored here. That repository is not ready yet. Until
-it is, send an update as the first version, from the Mac.
-
-The workflow's jobs `upload`, `prepare`, `approve` and `submit` stay here,
-switched off, until the publishing repository has its own. Leave the
-repository variable `APP_STORE_UPDATES` unset, which keeps them off.
+Scramble Tools' publishing repository uploads that package, and no App Store
+key is stored here.
 
 Two things are left to prev's owner, for every version:
 
-1. **Approve it for Apple's review.** The switched-off job `approve` waits for a review of
-   the environment `store-approval` on GitHub
-   ([Approving a store release](RELEASING.md#approving-a-store-release)).
-   The prepared version can be looked at in App Store Connect first. Once
-   approved, that very build is submitted; if the version has another build
-   by then, or the environment has no reviewer, nothing is.
+1. **Approve it for Apple's review**, in the publishing repository. The
+   prepared version can be looked at in App Store Connect first.
 2. **Release it.** Apple holds a version that passed as "Pending Developer
    Release", and says so by mail, until the owner presses **Release This
-   Version** on its page in App Store Connect. Nothing here presses it, and
-   `submit.py` refuses to submit a version that Apple would release by
-   itself.
+   Version** on its page in App Store Connect.
 
 - What's New is the release's summary in `data/run.prev.metainfo.xml`,
   without the sentences that name other systems. See it with
-  `packaging/app-store/submit.py --notes X.Y.Z`.
-- The encryption answer is the one the released version has. The rest of
-  the listing stays as it is, and is changed in App Store Connect.
+  `packaging/app-store/notes.py X.Y.Z`.
+- The rest of the listing stays as it is, and is changed in App Store Connect.
 - When Apple rejects a version, or a job fails, the direct download is not
   touched. Send the version again as a new build, with a higher number.
 

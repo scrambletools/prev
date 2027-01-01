@@ -52,14 +52,9 @@ def token():
     return (message + b"." + part(numbers)).decode()
 
 
-def call(method, path, body=None):
+def get(path):
     """Asks for path, such as "apps", and returns what Apple answers."""
-    request = urllib.request.Request(
-        f"{SERVER}/v1/{path}",
-        method=method,
-        data=json.dumps(body).encode() if body else None,
-        headers={"Authorization": f"Bearer {token()}", "Content-Type": "application/json"},
-    )
+    request = urllib.request.Request(f"{SERVER}/v1/{path}", headers={"Authorization": f"Bearer {token()}"})
     try:
         with urllib.request.urlopen(request, timeout=60) as answer:
             text = answer.read()
@@ -72,7 +67,3 @@ def call(method, path, body=None):
         raise Refused(f"{error.code} {reasons}".strip()) from None
     except OSError as error:
         raise Refused(str(error)) from None
-
-
-def get(path):
-    return call("GET", path)

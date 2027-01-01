@@ -74,8 +74,8 @@ Planned or considered, but not in prev today:
 - **Omarchy's package repository**: `prev-bin` is in review; after that it
   follows prev's releases by itself. See
   [RELEASING.md](RELEASING.md#winget-and-omarchy).
-- **The Microsoft Store**: each release builds its MSIX package, which is
-  sent once prev has a listing there. See
+- **The Microsoft Store**: each release builds its MSIX package, which goes
+  there once prev has a listing. See
   [RELEASING.md](RELEASING.md#microsoft-store).
 - **A Homebrew cask**, now that macOS releases are signed and
   notarized. See [RELEASING.md](RELEASING.md#macos-signing).

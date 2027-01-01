@@ -22,9 +22,6 @@ Everything a release ships is built from this repository:
 | `scripts/fetch-raw-samples.sh` | Photos from several makes of camera, which CI opens on Linux and macOS |
 | `scripts/fetch-pdfium.sh`, `scripts/unpack-pdfium.sh` | The pinned PDFium every package carries. To update it, change the release and checksums there, in both PKGBUILDs and in the Flatpak manifest, and take RISC-V's from the pypdfium2 release on PyPI with the closest PDFium (`pypdfium2_raw/version.json` in its wheel has the number), then run the tests and the render regression |
 | `.github/workflows/release.yml` | Builds all of them for a tag and drafts the GitHub release |
-| `.github/workflows/approve.yml` | Holds a store's workflow until prev's owner approves the version |
-| `.github/workflows/winget.yml` | Sends a published release to winget |
-| `.github/workflows/store.yml`, `packaging/windows/store.py` | Sends a published release to the Microsoft Store |
 | `.github/workflows/install-test.yml`, `scripts/install-test.sh` | Installs each package on a clean system and starts prev: the MSI and zip in a Windows Server container without the Visual C++ Redistributable, on Windows 11 on ARM on GitHub's runner itself, the .deb, .rpm, Arch package, AppImage, tarball and Flatpak in containers of the distributions they are for (RISC-V emulated), the disk images on macOS, the Intel one under Rosetta, checking that they link nothing outside the app and the system |
 
 A release covers these systems and processors:
@@ -99,45 +96,34 @@ Builds without it are development builds.
    row for each kind of package it has, and a row with none left out.
    The pages and the README need a change only for what the files' names
    don't say, such as a new macOS minimum or a new kind of package.
-6. Every release also goes to prev.run's downloads and Omarchy, which
-   publishing is enough for, and to winget, the Microsoft Store and the Mac
-   App Store, each of which waits for prev's owner to
-   [approve the version](#approving-a-store-release). Check that each has it
-   (see [winget and Omarchy](#winget-and-omarchy),
-   [Microsoft Store](#microsoft-store) and
-   [Mac App Store](#mac-app-store)).
+6. Every release also goes to the stores. Publishing is enough for prev.run's
+   downloads, Homebrew and Omarchy. winget, the Microsoft Store and the Mac
+   App Store are sent through the publishing repository (see
+   [Sending to the stores](#sending-to-the-stores)). Check that each has it.
 7. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
 
-## Approving a store release
+## Sending to the stores
 
-No version is submitted to a store until prev's owner approves that version
-for that store. Everything before that runs by itself.
+Nothing in this repository uploads or submits to a store, not even for
+internal testing. The workflows here build, sign and test, and keep what the
+stores take as artifacts. Scramble Tools' publishing repository,
+`scrambletools/publishing`, takes them from the run on the version's tag,
+uploads them, and submits them once prev's owner approves that version
+there. Its README has the steps.
 
-- **winget** publishes what it is sent once its own checks pass, so the
-  stop is before sending it, and the same for the **Microsoft Store**,
-  which after its checks also waits for Publish now in Partner Center. GitHub asks for a
-  review of the environment `store-approval`, by email and on the run's
-  page: Review deployments, `store-approval`, Approve and deploy. The run
-  goes no further when it is rejected or left for 30 days.
-- **The Mac App Store**'s version is submitted for Apple's review only once
-  the owner approves it, for now by submitting it in App Store Connect. Apple then holds a version that has passed until the owner
-  presses Release This Version (see [Mac App Store](#mac-app-store)).
-- **Omarchy** follows the releases here, so approving a release's
-  publishing, in step 5, approves it for Omarchy too.
+| Store | What it takes from here |
+|---|---|
+| Mac App Store | `app-store-package`, of the workflow App Store |
+| iPhone and iPad | `app-store-package-ios`, of the workflow iOS trial, for internal testers only so far |
+| Google Play | `google-play-package`, of the workflow Google Play package |
+| Microsoft Store | `microsoft-store-package`, of the workflow Release |
+| winget | The release's two MSIs, once it is published |
 
-`.github/workflows/approve.yml` is the stop on GitHub, for any store's
-workflow to call between preparing and submitting. It checks that
-`scrambletoolsdev` approved the very run, so nothing is sent while the
-environment is not set up. To set it up, once: in
-[Settings, Environments](https://github.com/scrambletools/prev/settings/environments),
-add `store-approval`, tick Required reviewers, add `scrambletoolsdev`, leave
-Prevent self-review unticked, as the owner starts most runs, and save. Try
-it with `gh workflow run approve.yml`, which sends nothing.
-
-Only the owner in person presses Approve. A script or an assistant signed
-in as the owner must not.
+Most are kept for only a day. Omarchy's bot and the Homebrew tap follow the
+releases here, so approving a release's publishing, in step 5, approves it
+for them too.
 
 ## Pull requests from others
 
@@ -157,22 +143,12 @@ you know the commit is ours and everyone else has accepted.
 
 ## winget and Omarchy
 
-**winget**: publishing a release runs `.github/workflows/winget.yml`,
-which has Microsoft's `wingetcreate` write the manifests of
-`ScrambleTools.prev` for the release's MSIs and, once the version is
-[approved](#approving-a-store-release), open a pull request with them in `microsoft/winget-pkgs`, where winget's own checks and reviewers
-take over. The description, file types and other details are carried over
-from the version winget has, so when they change, such as with a new file
-type, edit the manifests in that pull request. It fails when winget already
-has the version.
-
-It submits with `WINGET_TOKEN`, a secret of the environment `release`: a
-classic GitHub token with only the scope `public_repo`, as winget-pkgs
-takes no pull requests from fine-grained ones. The pull requests come from
-the token's account and its fork of winget-pkgs. When the token expires
-the workflow fails; set a new one and submit the release again with
-`gh workflow run winget.yml -f tag=vX.Y.Z -f submit=true`. Without
-`submit`, it only writes the manifests, as an artifact to look at.
+**winget**: the publishing repository has Microsoft's `wingetcreate` write
+the manifests of `ScrambleTools.prev` for the release's MSIs, and opens a
+pull request with them in `microsoft/winget-pkgs`, where winget's own checks
+and reviewers take over. The description, file types and other details are
+carried over from the version winget has, so when they change, such as with
+a new file type, edit the manifests in that pull request.
 
 Once, when 3.0.0 is submitted: winget still has the license of 2.6.0. Change
 `License` to `GPL-3.0-or-later` in that pull request, and `LicenseUrl` if
@@ -205,7 +181,9 @@ beside the installer and winget, which stay as they are.
 installer. Each run of the release workflow builds
 `prev-X.Y.Z-x64.msix` and `prev-X.Y.Z-arm64.msix`, installs and starts
 them on Windows (`packaging/windows/msix-test.ps1`), and keeps them as the
-run's artifacts `msix-x64` and `msix-arm64`. They are not among the
+run's artifacts `msix-x64` and `msix-arm64`. Once they pass, and only if prev
+has its name in the Store, the run keeps both for a week as
+`microsoft-store-package`, for the publishing repository. They are not among the
 release's files: they are unsigned, as the Store signs them, and Windows
 installs no unsigned package. The Store checks no signatures inside a
 package either, so the DLLs in it stay as their projects ship them.
@@ -223,30 +201,15 @@ prev:
 `packaging/windows/msix/identity.env` alone says who prev is to the
 Store. Its values are placeholders until the name is reserved. Copy them
 from **Product identity** in Partner Center, and set `PLACEHOLDER=no`:
-nothing is sent to the Store with placeholders.
+with placeholders, the run warns and keeps no `microsoft-store-package`.
 
 ### Sending it
 
-Publishing a release runs `.github/workflows/store.yml`, which takes the
-packages the release workflow built for the tag and, once the version is
-[approved](#approving-a-store-release), submits them, through the shared
-step `microsoft-store-msix` in scramble-ui. Microsoft certifies each
-update, which can take some days, and then holds it until **Publish now**
-is chosen in [Partner Center](https://partner.microsoft.com/dashboard).
-The next release cannot be sent before that. The description, screenshots
-and everything else stay as they are there, where they are changed by hand.
-
-The workflow does nothing on a release until `MSSTORE_PRODUCT_ID` is set.
-It stops before anyone is asked to approve if `identity.env` has
-placeholders, if a package has another identity or version, or if
-`MSSTORE_PRICE` is no price tier: an update sent without one would make
-prev free. The shared step also stops if the listing is free or has
-another tier. So far it has run only against a stand-in for the Store.
-
-Submit a release again with
-`gh workflow run store.yml -f tag=vX.Y.Z -f submit=true`, within the 90
-days GitHub keeps its packages; without `submit`, it checks them and shows
-what it would send.
+The publishing repository submits the packages. Microsoft certifies each
+update, which can take some days, and then holds it until **Publish now** is
+chosen in [Partner Center](https://partner.microsoft.com/dashboard). The
+next release cannot be sent before that. The description, screenshots and
+everything else stay as they are there, where they are changed by hand.
 
 To set the listing up, once:
 
@@ -262,32 +225,22 @@ To set the listing up, once:
    ratings questionnaire, a privacy policy address, a description, a
    screenshot, and the reason for the `runFullTrust` capability, which is
    that prev is a desktop program.
-4. In Partner Center's account settings, associate the Microsoft Entra
-   tenant that signs prev (`AZURE_TENANT_ID`), then under User management,
-   Microsoft Entra applications, add the app that signs it
-   (`AZURE_CLIENT_ID`) with the role Manager. GitHub signs in as that app
-   without a secret, as it does for signing.
-5. Set the repository variables `MSSTORE_PRODUCT_ID`, the Store ID under
-   Product identity, and `MSSTORE_PRICE`, the tier for $4.99, such as
-   `Tier1012`. That is the form, not the tier: which one is $4.99 is still
-   to be found out, from the price tiers Partner Center lists. Then run the
-   workflow without `submit` to try it.
+4. Let the publishing repository sign in to the Store, and give it prev's
+   Store ID and the price tier for $4.99, as its README says. An update sent
+   without a tier would make prev free.
 
 ## Mac App Store
 
-The store's prev is built from the release's tag by the workflow App Store,
-then signed and uploaded from a Mac ([APP-STORE.md](APP-STORE.md)). The
-release needs its `<release>` in the metainfo, whose summary is the store's
-What's New. The version is submitted for Apple's review only once the owner
-has approved it, and goes public when the owner presses **Release This
-Version** in App Store Connect after that review.
+The store's prev is built from the release's tag by the workflow App Store
+([APP-STORE.md](APP-STORE.md)), which signs it with the certificates the apps
+share and keeps `app-store-package` for a day, for the publishing repository.
+The release needs its `<release>` in the metainfo, whose summary is the
+store's What's New. Once the owner has approved the version it is submitted
+for Apple's review, and it goes public when the owner presses **Release This
+Version** in App Store Connect after that.
 
-The run on the version's tag signs with the certificates the apps share and
-keeps `app-store-package` for a day. The plan is that the publishing
-repository uploads it, and no App Store key is stored here. If one of
-the certificates' secrets is missing, that run fails and names it, which
-holds up nothing else. Publishing a release sends nothing to Apple, and the
-repository variable `APP_STORE_UPDATES` stays unset.
+If one of the certificates' secrets is missing, that run fails and names it,
+which holds up nothing else.
 
 ## Google Play
 

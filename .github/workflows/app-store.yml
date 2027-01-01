@@ -12,14 +12,12 @@ on:
       - scripts/fetch-tessdata.sh
       - crates/prev-store/src/sandbox.rs
       - Cargo.lock
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       package:
         description: What to do for the store
         type: choice
-        options: [none, check the setup, build, sign, upload, prepare, submit]
+        options: [none, check the setup, build, sign]
         default: none
       keep:
         description: Keep the package signed from main for a day, for TestFlight
@@ -94,14 +92,9 @@ jobs:
     if: >-
       startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
       || contains(fromJSON('["build", "sign"]'), inputs.package)
-      || vars.APP_STORE_UPDATES == 'true' && (github.event_name == 'release' && !github.event.release.prerelease
-      || contains(fromJSON('["upload", "prepare", "submit"]'), inputs.package))
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - if: github.event_name == 'release' || inputs.package == 'prepare' || inputs.package == 'submit'
-        name: What's New
-        run: packaging/app-store/submit.py --notes "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -151,7 +144,7 @@ jobs:
         run: |
           mkdir -p dist
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          notes=$(packaging/app-store/submit.py --notes "$version")
+          notes=$(packaging/app-store/notes.py "$version")
           printf '%s\n%s\n' "$version" "$notes" >dist/whats-new.txt
       - name: Sign
         run: |
@@ -174,65 +167,3 @@ jobs:
             dist/whats-new.txt
           if-no-files-found: error
           retention-days: 1
-
-  # From here on switched off by APP_STORE_UPDATES until the publishing repository does it.
-  upload:
-    if: >-
-      vars.APP_STORE_UPDATES == 'true'
-      && (github.event_name == 'release' || contains(fromJSON('["upload", "prepare", "submit"]'), inputs.package))
-    needs: package
-    environment: release
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: app-store-app
-      - run: |
-          ditto -x -k prev.app.zip dist
-          packaging/app-store/export.sh --upload dist/prev.app packaging/macos/app-store.entitlements dist
-        env:
-          API_KEY: ${{ secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-
-  prepare:
-    if: ${{ github.event_name == 'release' || inputs.package == 'prepare' || inputs.package == 'submit' }}
-    needs: upload
-    environment: release
-    runs-on: ubuntu-24.04
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: version
-        run: sed -n 's/^version = "\(.*\)"/version=\1/p' Cargo.toml | head -1 >>"$GITHUB_OUTPUT"
-      - run: packaging/app-store/submit.py --prepare "$VERSION" "$GITHUB_RUN_NUMBER"
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          API_KEY: ${{ secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
-
-  approve:
-    if: ${{ github.event_name == 'release' || inputs.package == 'submit' }}
-    needs: prepare
-    permissions:
-      actions: read
-    uses: ./.github/workflows/approve.yml
-    with:
-      version: ${{ needs.prepare.outputs.version }} (build ${{ github.run_number }})
-      store: Apple's review for the Mac App Store
-
-  submit:
-    needs: [prepare, approve]
-    environment: release
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: packaging/app-store/submit.py --submit "$VERSION" "$GITHUB_RUN_NUMBER"
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          API_KEY: ${{ secrets.APPLE_API_KEY }}
-          API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ vars.APPLE_API_ISSUER }}

@@ -441,6 +441,35 @@ jobs:
     with:
       only: ${{ inputs.only || 'all' }}
 
+  microsoft-store:
+    needs: [windows, install-test]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.install-test.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: msix-*
+          path: store
+          merge-multiple: true
+      - id: check
+        name: Check the packages
+        run: |
+          if ! python3 packaging/windows/msix.py --check; then
+            echo "::warning::No package for the Microsoft Store, as prev has no name there yet"
+            exit 0
+          fi
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          python3 packaging/windows/msix.py --check "$version" store/*.msix
+          echo "ready=true" >>"$GITHUB_OUTPUT"
+      - if: steps.check.outputs.ready
+        uses: actions/upload-artifact@v4
+        with:
+          name: microsoft-store-package
+          path: store/*.msix
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     if: github.ref_type == 'tag'
     needs: [packages, flatpak, aur, windows, macos, install-test]
