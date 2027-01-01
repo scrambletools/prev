@@ -13,7 +13,8 @@ mod lines;
 mod measure;
 mod object;
 
-pub use appearance::dash;
+pub use appearance::{dash, text_size};
+pub use fonts::standard as page_fonts;
 pub use pdf_pages::{
     PictureDocument, count_pages, draw_annotations_to_print, image_document, image_page_document,
     select_pages,

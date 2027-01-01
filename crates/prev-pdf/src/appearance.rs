@@ -1,10 +1,12 @@
 //! How annotations look on the page: the drawing each has with it, so that
 //! every viewer shows the same.
 
+use std::borrow::Cow;
 use std::fmt::Write;
 
 use crate::annotation::{
-    Align, Annotation, Font, Kind, LineEnd, REDACTION_SHADE, Rgb, StampContent, TextMarkup, TextRun,
+    Align, Annotation, Font, Kind, LineEnd, REDACTION_SHADE, Rgb, StampContent, Style, TextMarkup,
+    TextRun,
 };
 use crate::engine::Bitmap;
 use crate::geometry::{Point, Quad, Rect};
@@ -410,6 +412,34 @@ fn line_end(
     points
 }
 
+fn text_runs(annotation: &Annotation) -> Cow<'_, [TextRun]> {
+    match annotation.runs.is_empty() {
+        true => Cow::Owned(vec![TextRun {
+            text: annotation.contents.clone(),
+            ..TextRun::default()
+        }]),
+        false => Cow::Borrowed(&annotation.runs),
+    }
+}
+
+fn text_setting(style: &Style, wrap: Option<f32>) -> Setting {
+    Setting {
+        font: style.font,
+        own: None,
+        size: style.font_size,
+        color: style.text_color,
+        align: style.align,
+        line_height: LINE_HEIGHT,
+        wrap,
+    }
+}
+
+/// How wide and high a text box's text is, in lines no wider than `wrap`.
+pub fn text_size(annotation: &Annotation, wrap: Option<f32>) -> (f32, f32) {
+    let setting = text_setting(&annotation.style, wrap);
+    typeset::measured(&text_runs(annotation), &setting)
+}
+
 fn text_box(pen: &mut Pen, pdf: &Pdf, resources: &Object, annotation: &Annotation) {
     let (style, rect) = (&annotation.style, annotation.rect);
     if let Some(color) = style.color {
@@ -427,26 +457,10 @@ fn text_box(pen: &mut Pen, pdf: &Pdf, resources: &Object, annotation: &Annotatio
         pen.rect(expanded(rect, -border / 2.0));
         pen.paint(false, true);
     }
-    let whole = [TextRun {
-        text: annotation.contents.clone(),
-        ..TextRun::default()
-    }];
-    let runs = match annotation.runs.is_empty() {
-        true => &whole[..],
-        false => &annotation.runs[..],
-    };
     let inner = expanded(rect, -2.0 * border);
     let width = inner.width().max(1.0);
-    let setting = Setting {
-        font: style.font,
-        own: None,
-        size: style.font_size,
-        color: style.text_color,
-        align: style.align,
-        line_height: LINE_HEIGHT,
-        wrap: Some(width),
-    };
-    let set = typeset::set(pdf, runs, &setting, width);
+    let setting = text_setting(style, Some(width));
+    let set = typeset::set(pdf, &text_runs(annotation), &setting, width);
     if set.content.is_empty() {
         return;
     }

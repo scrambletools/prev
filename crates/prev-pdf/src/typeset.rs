@@ -39,7 +39,7 @@ fn win_ansi(character: char) -> Option<u8> {
 }
 
 /// The standard font of a family and style.
-fn standard_name(font: Font, bold: bool, italic: bool) -> &'static str {
+pub(crate) fn standard_name(font: Font, bold: bool, italic: bool) -> &'static str {
     let names = match font {
         Font::Helvetica => [
             "Helvetica",
@@ -63,12 +63,12 @@ fn standard_name(font: Font, bold: bool, italic: bool) -> &'static str {
     names[usize::from(bold) + 2 * usize::from(italic)]
 }
 
-fn standard_font(name: &str) -> String {
+pub(crate) fn standard_font(name: &str) -> String {
     format!("<</Type/Font/Subtype/Type1/BaseFont/{name}/Encoding/WinAnsiEncoding>>")
 }
 
 /// Widths of a standard font's codes, in sizes.
-fn standard_widths(name: &'static str) -> Arc<Vec<f32>> {
+pub(crate) fn standard_widths(name: &'static str) -> Arc<Vec<f32>> {
     static KNOWN: Mutex<BTreeMap<&str, Arc<Vec<f32>>>> = Mutex::new(BTreeMap::new());
     let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     Arc::clone(known.entry(name).or_insert_with(|| {
@@ -495,9 +495,7 @@ pub(crate) fn number(value: f32) -> String {
     }
 }
 
-/// Sets `runs` with the first line's top at 0, going down, in lines from 0
-/// to `width`.
-pub(crate) fn set(pdf: &Pdf, runs: &[TextRun], setting: &Setting, width: f32) -> Set {
+fn paragraphs(runs: &[TextRun]) -> Vec<Vec<(char, usize)>> {
     let mut paragraphs: Vec<Vec<(char, usize)>> = vec![Vec::new()];
     for (index, run) in runs.iter().enumerate() {
         let mut before = ' ';
@@ -520,6 +518,34 @@ pub(crate) fn set(pdf: &Pdf, runs: &[TextRun], setting: &Setting, width: f32) ->
             before = character;
         }
     }
+    paragraphs
+}
+
+/// How wide the widest line of `runs` is and how high all are, without setting them.
+pub(crate) fn measured(runs: &[TextRun], setting: &Setting) -> (f32, f32) {
+    let mut widest = 0.0_f32;
+    let mut count = 0;
+    for characters in paragraphs(runs) {
+        let paragraph = Paragraph::new(characters, runs, setting);
+        let bidi = BidiInfo::new(&paragraph.text, None);
+        for (from, to) in paragraph.lines(setting) {
+            count += 1;
+            let long: f32 = paragraph
+                .parts(from, to, &bidi)
+                .into_iter()
+                .flat_map(|(from, to, leftward)| paragraph.shape(from, to, leftward, setting))
+                .map(|glyph| glyph.advance * setting.size)
+                .sum();
+            widest = widest.max(long);
+        }
+    }
+    (widest, count as f32 * setting.line_height * setting.size)
+}
+
+/// Sets `runs` with the first line's top at 0, going down, in lines from 0
+/// to `width`.
+pub(crate) fn set(pdf: &Pdf, runs: &[TextRun], setting: &Setting, width: f32) -> Set {
+    let paragraphs = paragraphs(runs);
     let mut content = String::new();
     let mut lines_drawn = String::new();
     let mut used = Used::default();

@@ -7,6 +7,7 @@ use prev_pdf::annotation::{Annotation, Kind, LineEnd, REDACTION_SHADE, Rgb, Text
 use prev_pdf::geometry::{Point, Rect};
 
 use super::markup::{self, handle_positions};
+use super::viewer::editing::text_border;
 
 /// Maps page points to frame coordinates.
 pub struct Mapping {
@@ -238,8 +239,8 @@ pub fn paint(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, devi
 
 pub fn text_box_border(frame: &mut Frame, text_box: &Annotation, mapping: &Mapping) {
     let style = &text_box.style;
-    let width = style.line_width;
-    if style.color.is_none() || width <= 0.0 {
+    let width = text_border(style);
+    if width <= 0.0 {
         return;
     }
     let rect = text_box.rect;
@@ -358,6 +359,17 @@ pub fn selection(frame: &mut Frame, annotation: &Annotation, mapping: &Mapping, 
         line,
         &pixels,
     );
+}
+
+/// The selection of a text box being typed in, without the handles.
+pub fn selection_around(
+    frame: &mut Frame,
+    annotation: &Annotation,
+    mapping: &Mapping,
+    device_scale: f32,
+) {
+    let (origin, size) = mapping.rect(annotation.rect);
+    selection_rect(frame, origin, size, false, device_scale);
 }
 
 /// The selection's box over `origin` and `size`, drawn in `line`, with

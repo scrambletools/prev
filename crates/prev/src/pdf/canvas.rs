@@ -21,7 +21,7 @@ use super::markup::{self, Handle, Tool};
 use super::overlay::{self, Mapping};
 use super::viewer::{PdfMessage, PdfViewer, Zoom};
 use crate::ui::pinch;
-use prev_pdf::annotation::{FieldKind, Kind};
+use prev_pdf::annotation::{Annotation, FieldKind, Kind};
 
 const LINE_SCROLL_ZOOM: f32 = 1.1;
 
@@ -516,26 +516,59 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             }
             // An annotation being moved: the page without it where it was,
             // then the annotation where it is going.
+            let on_page = |rect: prev_pdf::geometry::Rect| {
+                Rectangle::new(
+                    iced::Point::new(
+                        page_rect.x + rect.x0 * points_to_pixels,
+                        page_rect.y + rect.y0 * points_to_pixels,
+                    ),
+                    Size::new(
+                        rect.width() * points_to_pixels,
+                        rect.height() * points_to_pixels,
+                    ),
+                )
+            };
+            let draw = |renderer: &mut iced::Renderer, handle: &ImageHandle, rect| {
+                renderer.draw_image(
+                    Image::new(handle.clone()).filter_method(FilterMethod::Linear),
+                    on_page(rect),
+                    page_rect,
+                );
+            };
+            let fill = |renderer: &mut iced::Renderer, parts: Vec<Rectangle>, color: Color| {
+                let Some(clip) = page_rect.intersection(viewport) else {
+                    return;
+                };
+                renderer.with_layer(clip, |renderer| {
+                    for bounds in parts {
+                        renderer.fill_quad(
+                            Quad {
+                                bounds,
+                                ..Quad::default()
+                            },
+                            Background::Color(color),
+                        );
+                    }
+                });
+            };
+            let filling = |text_box: &Annotation| {
+                let style = colors::annotation(viewer.colors, text_box).style;
+                let color = style.color?;
+                Some(overlay::color(color, style.opacity.clamp(0.0, 1.0)))
+            };
+            if let Some(typed) = viewer.typed_box(page) {
+                match (typed.without, typed.before) {
+                    (Some((without, area)), _) => draw(renderer, without, area),
+                    (None, Some(before)) => {
+                        fill(renderer, vec![on_page(before)], colors::page(viewer.colors));
+                    }
+                    (None, None) => {}
+                }
+                if let Some(color) = filling(typed.shown) {
+                    fill(renderer, vec![on_page(typed.shown.rect)], color);
+                }
+            }
             if let Some(lift) = viewer.lift_images(page) {
-                let on_page = |rect: prev_pdf::geometry::Rect| {
-                    Rectangle::new(
-                        iced::Point::new(
-                            page_rect.x + rect.x0 * points_to_pixels,
-                            page_rect.y + rect.y0 * points_to_pixels,
-                        ),
-                        Size::new(
-                            rect.width() * points_to_pixels,
-                            rect.height() * points_to_pixels,
-                        ),
-                    )
-                };
-                let draw = |renderer: &mut iced::Renderer, handle: &ImageHandle, rect| {
-                    renderer.draw_image(
-                        Image::new(handle.clone()).filter_method(FilterMethod::Linear),
-                        on_page(rect),
-                        page_rect,
-                    );
-                };
                 draw(renderer, lift.without, lift.from);
                 let Some((text_box, covered)) = &lift.text_box else {
                     draw(renderer, lift.alone, lift.to);
@@ -546,20 +579,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                     continue;
                 };
                 let inner = whole_pixels(on_page(*covered), viewport, pixel);
-                let style = colors::annotation(viewer.colors, text_box).style;
-                if let Some(fill) = style.color {
-                    let color = overlay::color(fill, style.opacity.clamp(0.0, 1.0));
-                    renderer.with_layer(clip, |renderer| {
-                        for bounds in around(on_page(text_box.rect), inner) {
-                            renderer.fill_quad(
-                                Quad {
-                                    bounds,
-                                    ..Quad::default()
-                                },
-                                Background::Color(color),
-                            );
-                        }
-                    });
+                if let Some(color) = filling(text_box) {
+                    fill(renderer, around(on_page(text_box.rect), inner), color);
                 }
                 if let Some(clip) = inner.intersection(&clip) {
                     renderer.with_layer(clip, |renderer| draw(renderer, lift.alone, lift.to));
@@ -751,6 +772,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
             overlay::paint(&mut frame, &shown, &mapping, viewer.device_scale);
         }
         for (page, _) in &pages {
+            if let Some(typed) = viewer.typed_box(*page)
+                && let Some(mapping) = mapping_for(*page)
+            {
+                let shown = colors::annotation(viewer.colors, typed.shown);
+                overlay::text_box_border(&mut frame, &shown, &mapping);
+                overlay::selection_around(&mut frame, &shown, &mapping, viewer.device_scale);
+            }
             if let Some(lift) = viewer.lift_images(*page)
                 && let Some((text_box, _)) = &lift.text_box
                 && let Some(mapping) = mapping_for(*page)
@@ -1090,7 +1118,7 @@ mod tests {
 
     #[test]
     fn text_keeps_its_size_while_its_box_is_resized() {
-        use prev_pdf::annotation::{Align, Annotation, Rgb};
+        use prev_pdf::annotation::{Align, Rgb};
         use prev_pdf::geometry::Rect;
 
         for (align, fill) in [

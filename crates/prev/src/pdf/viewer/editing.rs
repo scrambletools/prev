@@ -43,13 +43,30 @@ const CLICK_DISTANCE: f32 = 3.0;
 /// A FreeText box or note whose text is being typed.
 pub struct TextEdit {
     pub page: usize,
+    /// The box as the document has it.
+    before: Annotation,
+    /// The box as it is to become, as large as its text needs by now.
     pub annotation: Annotation,
+    /// The least room the box takes.
+    room: Rect,
     pub content: text_editor::Content,
     /// The text's styled runs, kept in step with the editor's text; empty
     /// while the box is in its own style throughout.
     pub runs: Vec<TextRun>,
     /// Created just now, so an empty result removes it.
     pub fresh: bool,
+    /// The page without the box, and the next such image on its way.
+    lift: Option<Lift>,
+    lifting: Option<Lift>,
+    unliftable: bool,
+}
+
+/// A text box being typed in, for the page to draw all of but its text.
+pub struct TypedBox<'a> {
+    pub shown: &'a Annotation,
+    /// Where the page still has it, if it shows anything there.
+    pub before: Option<Rect>,
+    pub without: Option<(&'a ImageHandle, Rect)>,
 }
 
 impl TextEdit {
@@ -68,8 +85,24 @@ impl TextEdit {
         })
     }
 
+    fn fit(&mut self) {
+        if self.annotation.kind == Kind::FreeText {
+            self.annotation.rect = self.room;
+            self.annotation.rect = with_room(&self.typed());
+        }
+    }
+
+    fn typed(&self) -> Annotation {
+        Annotation {
+            contents: self.content.text(),
+            runs: self.runs.clone(),
+            ..self.annotation.clone()
+        }
+    }
+
     fn restyle(&mut self, range: std::ops::Range<usize>, change: RunChange) {
         self.runs = prev_pdf::rich::restyle(&self.runs, &self.content.text(), range, change);
+        self.fit();
     }
 }
 
@@ -280,16 +313,21 @@ fn carried(align: Align, from: Rect, to: Rect, scale: f32) -> (f32, f32) {
 }
 
 fn inside_border(rect: Rect, style: &Style) -> Rect {
-    let border = match style.color {
-        Some(_) => style.line_width.max(0.0),
-        None => 0.0,
-    };
+    let border = text_border(style);
     Rect::new(
         rect.x0 + border,
         rect.y0 + border,
         (rect.x1 - border).max(rect.x0 + border),
         (rect.y1 - border).max(rect.y0 + border),
     )
+}
+
+/// How wide a text box's border is: it has one only with a color.
+pub fn text_border(style: &Style) -> f32 {
+    match style.color {
+        Some(_) => style.line_width.max(0.0),
+        None => 0.0,
+    }
 }
 
 fn is_loupe(annotation: &Annotation) -> bool {
@@ -926,6 +964,12 @@ impl PdfViewer {
             self.edit.lift = Some(kept);
             return Task::none();
         }
+        let (lift, task) = self.render_lift(page, annotation);
+        self.edit.lift = Some(lift);
+        task
+    }
+
+    fn render_lift(&self, page: usize, annotation: &Annotation) -> (Lift, Task<PdfMessage>) {
         let margin = lift_margin(annotation);
         let rect = annotation.rect;
         let area = Rect::new(
@@ -934,7 +978,7 @@ impl PdfViewer {
             rect.x1 + margin,
             rect.y1 + margin,
         );
-        self.edit.lift = Some(Lift {
+        let mut lift = Lift {
             page,
             id: annotation.id.clone(),
             generation: self.generation(page),
@@ -949,7 +993,7 @@ impl PdfViewer {
             drafted: false,
             reshaped: None,
             source: None,
-        });
+        };
         let scale = self.render_scale();
         let pixels = PixelRect {
             x: (area.x0 * scale).floor() as i32,
@@ -965,14 +1009,12 @@ impl PdfViewer {
             (pixels.x + pixels.width as i32) as f32 / scale,
             (pixels.y + pixels.height as i32) as f32 / scale,
         );
-        if let Some(lift) = self.edit.lift.as_mut() {
-            lift.area = area;
-        }
+        lift.area = area;
         let receiver = self.handle.lift(page, annotation.id.clone());
         let pool = std::sync::Arc::clone(&self.pool);
         let id = annotation.id.clone();
         let colors = self.colors;
-        self.current(
+        let task = self.current(
             async move {
                 let lifted = receiver.await.ok()?.ok()?;
                 let render =
@@ -986,7 +1028,44 @@ impl PdfViewer {
                 Some((handle(without), handle(alone), Source(lifted.without)))
             },
             move |images| PdfMessage::Editing(EditMessage::Lifted(id, images)),
-        )
+        );
+        (lift, task)
+    }
+
+    /// Renders the page without the text box being typed in, when what there is no longer fits.
+    pub(super) fn lift_typed(&mut self) -> Option<Task<PdfMessage>> {
+        let scale = self.render_scale();
+        let edit = self.edit.text.as_ref()?;
+        let generation = self.generation(edit.page);
+        let fits = |lift: &Lift| lift.scale == scale && lift.generation == generation;
+        if edit.before.kind != Kind::FreeText
+            || edit.unliftable
+            || edit.lifting.is_some()
+            || edit.lift.as_ref().is_some_and(fits)
+        {
+            return None;
+        }
+        let (lift, task) = self.render_lift(edit.page, &edit.before);
+        self.edit.text.as_mut()?.lifting = Some(lift);
+        Some(task)
+    }
+
+    pub fn typed_box(&self, page: usize) -> Option<TypedBox<'_>> {
+        let edit = self.edit.text.as_ref().filter(|edit| edit.page == page)?;
+        if edit.annotation.kind != Kind::FreeText {
+            return None;
+        }
+        let before = &edit.before;
+        let shows = before.style.color.is_some() || !before.contents.is_empty();
+        let without = edit.lift.as_ref().and_then(|lift| {
+            let (without, _) = lift.images.as_ref()?;
+            Some((without, lift.area))
+        });
+        Some(TypedBox {
+            shown: &edit.annotation,
+            before: shows.then_some(before.rect),
+            without,
+        })
     }
 
     /// The lift's images and where to draw them on `page`: the page without
@@ -1685,7 +1764,12 @@ impl PdfViewer {
         self.edit.selected = Some((page, annotation.id.clone()));
         self.edit.text = Some(TextEdit {
             page,
+            before: annotation.clone(),
             annotation: annotation.clone(),
+            room: annotation.rect,
+            lift: None,
+            lifting: None,
+            unliftable: false,
             content: text_editor::Content::with_text(&annotation.contents),
             runs: annotation.runs.clone(),
             fresh: false,
@@ -1693,37 +1777,29 @@ impl PdfViewer {
         true
     }
 
-    /// Changes the style of the box being typed in, on the page as well as
-    /// in the editor, which would otherwise put the old one back when the
-    /// typing ends.
-    fn style_typed(&mut self, change: StyleChange) -> Task<PdfMessage> {
+    /// Changes the style of the box being typed in; the page has it once the typing ends.
+    fn style_typed(&mut self, change: StyleChange) {
         let Some(edit) = self.edit.text.as_mut() else {
-            return Task::none();
+            return;
         };
-        let page = edit.page;
-        let before = edit.annotation.clone();
-        let mut after = before.clone();
-        change.apply(&mut after.style);
+        let limit = self.info.page_sizes[edit.page].width;
+        let before = edit.typed();
+        change.apply(&mut edit.annotation.style);
         if matches!(change, StyleChange::TextColor(_)) {
-            after.runs = without_colors(after.runs);
             edit.runs = without_colors(std::mem::take(&mut edit.runs));
         }
-        // Room for the text as typed so far, which the page has not got yet.
-        let typed = Annotation {
-            contents: edit.content.text(),
-            ..after.clone()
-        };
-        after.rect = fit_text(&typed);
-        edit.annotation = after.clone();
-        self.change(page, before, after, None, None)
+        let mut after = edit.typed();
+        after.rect = restyled(&before, &after, limit);
+        edit.room = after.rect;
+        edit.fit();
     }
 
     fn commit_text(&mut self) -> Task<PdfMessage> {
-        let Some(edit) = self.edit.text.take() else {
+        let Some(mut edit) = self.edit.text.take() else {
             return Task::none();
         };
         let text = edit.content.text().trim_end_matches('\n').to_owned();
-        let before = edit.annotation;
+        let before = edit.before.clone();
         if text.trim().is_empty() && (edit.fresh || before.kind == Kind::FreeText) {
             // Empty text boxes and new empty notes go away, as in Preview.
             self.edit.selected = None;
@@ -1732,19 +1808,23 @@ impl PdfViewer {
         // The editor kept the runs in step; the trimmed end goes from
         // them as from the text.
         let runs = prev_pdf::rich::retext(&edit.runs, &text);
-        let runs = if prev_pdf::rich::is_styled(&runs) {
+        edit.runs = if prev_pdf::rich::is_styled(&runs) {
             runs
         } else {
             Vec::new()
         };
-        if text == before.contents && runs == before.runs {
+        let mut after = edit.annotation.clone();
+        after.contents = text;
+        after.runs = edit.runs;
+        if after.contents == before.contents
+            && after.runs == before.runs
+            && after.style == before.style
+        {
             return Task::none();
         }
-        let mut after = before.clone();
-        after.runs = runs;
-        after.contents = text;
         if after.kind == Kind::FreeText {
-            after.rect = fit_text(&after);
+            after.rect = edit.room;
+            after.rect = with_room(&after);
         }
         self.change(edit.page, before, after, None, None)
     }
@@ -2196,7 +2276,8 @@ impl PdfViewer {
                         edit.restyle(range, RunChange::Color(Some(color)));
                         return Task::none();
                     }
-                    return self.style_typed(change);
+                    self.style_typed(change);
+                    return Task::none();
                 }
                 let Some((page, before)) = self
                     .selected_annotation()
@@ -2213,7 +2294,7 @@ impl PdfViewer {
                     after.runs = without_colors(after.runs);
                 }
                 if after.kind == Kind::FreeText {
-                    after.rect = fit_text(&after);
+                    after.rect = restyled(&before, &after, self.info.page_sizes[page].width);
                 }
                 self.change(page, before, after, None, None)
             }
@@ -2278,6 +2359,7 @@ impl PdfViewer {
                     edit.content.perform(action);
                     if edits {
                         edit.runs = prev_pdf::rich::retext(&edit.runs, &edit.content.text());
+                        edit.fit();
                     }
                 }
                 Task::none()
@@ -2359,14 +2441,11 @@ impl PdfViewer {
                 annotation.style = self.edit.text_style;
                 annotation.subject = Some("Text Box".into());
                 annotation.contents = text.trim_end().to_owned();
-                let fitted = fit_text(&annotation);
                 let size = self.info.page_sizes[page];
-                annotation.rect = self.placed(
-                    page,
-                    fitted.width().min(size.width * 0.9),
-                    fitted.height().min(size.height * 0.9),
-                    at,
-                );
+                let width = fit_text(&annotation).width().min(size.width * 0.9);
+                annotation.rect = Rect::new(0.0, 0.0, width, 0.0);
+                let height = with_room(&annotation).height().min(size.height * 0.9);
+                annotation.rect = self.placed(page, width, height, at);
                 self.edit.tool = Tool::Select;
                 self.add(page, annotation, None, false)
             }
@@ -2417,6 +2496,19 @@ impl PdfViewer {
                 })
             }
             EditMessage::LiftUploaded(id, uploaded) => {
+                if let Some(edit) = self.edit.text.as_mut()
+                    && let Some(mut lift) = edit.lifting.take_if(|lift| lift.id == id)
+                {
+                    match uploaded {
+                        Some((without, alone)) => {
+                            lift.images = Some((without.handle().clone(), alone.handle().clone()));
+                            lift.uploaded = Some((without, alone));
+                            edit.lift = Some(lift);
+                        }
+                        None => edit.unliftable = true,
+                    }
+                    return Task::none();
+                }
                 // They may arrive after the click that asked for them.
                 for slot in [&mut self.edit.lift, &mut self.edit.lift_kept] {
                     match slot.as_mut() {
@@ -2504,25 +2596,49 @@ fn copy_png(bitmap: &Bitmap) -> Result<(), String> {
     crate::paste::copy_image(bitmap)
 }
 
+/// The room `annotation`'s text takes, with lines no wider than `width` if given.
+fn text_room(annotation: &Annotation, width: Option<f32>) -> (f32, f32) {
+    let around = 4.0 * text_border(&annotation.style);
+    let wrap = width.map(|width| (width - around).max(1.0));
+    let (wide, high) = prev_pdf::text_size(annotation, wrap);
+    (wide + around, high + around)
+}
+
+/// The box of `annotation`, longer where its text needs it.
+fn with_room(annotation: &Annotation) -> Rect {
+    let rect = annotation.rect;
+    let (_, height) = text_room(annotation, Some(rect.width()));
+    Rect {
+        y1: rect.y1.max(rect.y0 + height),
+        ..rect
+    }
+}
+
+/// The box after its style changed: text on one line stays on one, up to the edge at `limit`.
+fn restyled(before: &Annotation, after: &Annotation, limit: f32) -> Rect {
+    let rect = before.rect;
+    let mut width = rect.width();
+    if text_room(before, None).0 <= width {
+        let most = (limit - rect.x0).max(width);
+        width = width.max((text_room(after, None).0 + 1.0).min(most));
+    }
+    let spare = rect.height() - text_room(before, Some(rect.width())).1;
+    let needed = text_room(after, Some(width)).1;
+    let snug = spare <= before.style.font_size * 0.4 + 9.0;
+    let height = match snug {
+        true => needed + spare.max(0.0),
+        false => needed.max(rect.height()),
+    };
+    Rect::new(rect.x0, rect.y0, rect.x0 + width, rect.y0 + height)
+}
+
 /// A text box rect that fits its text, growing to the right and down.
 pub fn fit_text(annotation: &Annotation) -> Rect {
-    let size = annotation.style.font_size;
-    let lines: Vec<&str> = annotation.contents.lines().collect();
-    let count = lines.len().max(1) as f32;
-    // Helvetica averages a little over half an em per character.
-    let widest = lines
-        .iter()
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap_or(0) as f32;
-    let width = (widest * size * 0.56 + 10.0).max(annotation.rect.width());
-    let height = (count * size * 1.2 + 8.0).max(size * 1.4 + 8.0);
-    Rect::new(
-        annotation.rect.x0,
-        annotation.rect.y0,
-        annotation.rect.x0 + width,
-        annotation.rect.y0 + height,
-    )
+    let rect = annotation.rect;
+    let (width, _) = text_room(annotation, None);
+    let width = (width + 1.0).max(rect.width());
+    let (_, height) = text_room(annotation, Some(width));
+    Rect::new(rect.x0, rect.y0, rect.x0 + width, rect.y0 + height)
 }
 
 #[cfg(test)]

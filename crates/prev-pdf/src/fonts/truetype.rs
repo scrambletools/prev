@@ -313,7 +313,7 @@ fn read_map(table: &[u8]) -> Option<BTreeMap<u32, u16>> {
     Some(glyphs)
 }
 
-fn write_maps(maps: &[Map], kept: &HashSet<u16>) -> Vec<u8> {
+pub(super) fn write_maps(maps: &[Map], kept: &HashSet<u16>) -> Vec<u8> {
     let mut table = Vec::from([0, 0]);
     table.extend((maps.len() as u16).to_be_bytes());
     let mut bodies = Vec::new();
@@ -376,7 +376,7 @@ fn write_maps(maps: &[Map], kept: &HashSet<u16>) -> Vec<u8> {
     table
 }
 
-fn assemble(kind: u32, tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
+pub(super) fn assemble(kind: u32, tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     let sum = |data: &[u8]| {
         data.chunks(4).fold(0_u32, |sum, part| {
             let mut word = [0; 4];

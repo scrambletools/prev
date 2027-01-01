@@ -56,6 +56,12 @@ pub(crate) fn widths(font: &Object) -> Result<Vec<f32>> {
         .collect())
 }
 
+/// The file of the font `font` is drawn with.
+pub(crate) fn font_file(font: &Object) -> Result<Vec<u8>> {
+    let content = "BT /F 10 Tf <41> Tj ET".into();
+    open(Size::new(100.0, 100.0), "Font", "F", font, content)?.font_data()
+}
+
 /// An image's own pixels, without its mask.
 pub(crate) fn pixels(image: &Object) -> Result<Bitmap> {
     let side = |key: &str| {

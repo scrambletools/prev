@@ -125,6 +125,7 @@ api! {
     FPDFTextObj_GetFont(Handle) -> Handle;
     FPDFFont_GetAscent(Handle, f32, *mut f32) -> c_int;
     FPDFFont_GetDescent(Handle, f32, *mut f32) -> c_int;
+    FPDFFont_GetFontData(Handle, *mut u8, usize, *mut usize) -> c_int;
     FPDFPage_Flatten(Handle, c_int) -> c_int;
     FPDFPageObj_SetIsActive(Handle, c_int) -> c_int;
     FPDFPageObj_SetBlendMode(Handle, *const c_char);
@@ -724,6 +725,31 @@ impl Page {
             }
         }
         Ok(starts)
+    }
+
+    /// The file of the font the page's first text is drawn with, which for a standard font is PDFium's own or the system's.
+    pub fn font_data(&self) -> Result<Vec<u8>> {
+        const TEXT: c_int = 1;
+        let _turn = Turn::wait();
+        let api = api()?;
+        let none = || Error::Engine("the font has no data".into());
+        // SAFETY: the page is open, and the buffer has the room it is said to.
+        unsafe {
+            let object = (0..(api.FPDFPage_CountObjects)(self.raw))
+                .map(|index| (api.FPDFPage_GetObject)(self.raw, index))
+                .find(|object| (api.FPDFPageObj_GetType)(*object) == TEXT)
+                .ok_or_else(none)?;
+            let font = (api.FPDFTextObj_GetFont)(object);
+            let mut length = 0;
+            if (api.FPDFFont_GetFontData)(font, std::ptr::null_mut(), 0, &mut length) == 0 {
+                return Err(none());
+            }
+            let mut data = vec![0; length];
+            if (api.FPDFFont_GetFontData)(font, data.as_mut_ptr(), length, &mut length) == 0 {
+                return Err(none());
+            }
+            Ok(data)
+        }
     }
 }
 

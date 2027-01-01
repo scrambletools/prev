@@ -566,6 +566,14 @@ impl PdfViewer {
     }
 
     pub fn update(&mut self, message: PdfMessage) -> Task<PdfMessage> {
+        let task = self.answer(message);
+        match self.lift_typed() {
+            Some(lift) => Task::batch([task, lift]),
+            None => task,
+        }
+    }
+
+    fn answer(&mut self, message: PdfMessage) -> Task<PdfMessage> {
         match message {
             PdfMessage::ViewChanged(view) => {
                 let resized = (view.width, view.height) != (self.view.width, self.view.height);

@@ -9,6 +9,7 @@
 
 mod cff;
 mod names;
+pub mod standard;
 mod truetype;
 mod type1;
 

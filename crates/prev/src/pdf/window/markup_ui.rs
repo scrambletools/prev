@@ -1,7 +1,7 @@
 //! The markup toolbar and its menus, text and form editors over the page,
 //! the notes sidebar, and the signature library and its dialog.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, PoisonError};
 
 use crate::ui::dir::{column, row};
 use crate::{column, row};
@@ -27,7 +27,7 @@ use crate::pdf::signature;
 use crate::pdf::signature_pad::signature_pad;
 use crate::pdf::viewer::PdfMessage;
 use crate::pdf::viewer::PdfViewer;
-use crate::pdf::viewer::editing::{EditMessage, StyleChange};
+use crate::pdf::viewer::editing::{EditMessage, StyleChange, text_border};
 use crate::ui::button::{self, Kind as ButtonKind};
 use crate::ui::component::{self, Backdrop};
 use crate::ui::dropdown::{self, Entry, Segment, Swatch};
@@ -189,56 +189,26 @@ const EDITOR_PAD: f32 = 3.0;
 /// The spacing of a text box's lines, in sizes, as the page has them.
 const LINE_HEIGHT: f32 = 1.2;
 
-/// Where the page has a text box's first baseline, in sizes below the top
-/// of its text.
-const BASELINE: f32 = 0.8;
-
-/// The system font a text box is typed in, matching the one the page is
-/// drawn in, and its ascent in sizes: the editor puts its first baseline
-/// that far below the top, with the rest of the line below it.
-struct Face {
-    font: iced::Font,
-    ascent: f32,
-}
-
-/// The page fonts' look-alikes each system has: URW's on Linux; Arial and its kin on Windows; the originals on macOS.
-fn page_face(font: Font) -> Face {
-    let (name, ascent) = if cfg!(windows) {
-        // Measured on Windows 11 against the page's drawing: the editor's
-        // first baseline falls 0.145 sizes above the fonts' ascents there.
-        match font {
-            Font::Helvetica => ("Arial", 0.76),
-            Font::Times => ("Times New Roman", 0.746),
-            Font::Courier => ("Courier New", 0.688),
-        }
-    } else if cfg!(any(target_os = "android", target_os = "ios")) {
-        let font = match font {
-            Font::Courier => iced::Font::MONOSPACE,
-            _ => ui::font::TEXT,
+/// The font the page draws a text box in, or its like in the system where PDFium has none of its own.
+fn page_face(font: Font) -> iced::Font {
+    static OWN: OnceLock<bool> = OnceLock::new();
+    let own = *OWN.get_or_init(|| {
+        let Some(faces) = prev_pdf::page_fonts::faces() else {
+            return false;
         };
-        return Face {
-            font,
-            ascent: 0.729,
-        };
-    } else if cfg!(target_os = "macos") {
-        // Measured on macOS 26 against the page's drawing: the editor's first
-        // baseline falls 0.11 sizes above the fonts' ascents there.
-        match font {
-            Font::Helvetica => ("Helvetica", 0.66),
-            Font::Times => ("Times", 0.64),
-            Font::Courier => ("Courier", 0.644),
+        let fonts = iced::advanced::graphics::text::font_system();
+        let mut fonts = fonts.write().unwrap_or_else(PoisonError::into_inner);
+        for face in faces {
+            fonts.load_font(face.into());
         }
-    } else {
-        match font {
-            Font::Helvetica => ("Nimbus Sans", 0.729),
-            Font::Times => ("Nimbus Roman", 0.683),
-            Font::Courier => ("Nimbus Mono PS", 0.603),
-        }
-    };
-    Face {
-        font: iced::Font::with_name(name),
-        ascent,
-    }
+        true
+    });
+    iced::Font::with_name(match font {
+        _ if own => prev_pdf::page_fonts::family(font),
+        Font::Helvetica => "Arial",
+        Font::Times => "Times New Roman",
+        Font::Courier => "Courier New",
+    })
 }
 
 /// The swatch that takes text's own color away, dimmed without a message.
@@ -721,6 +691,10 @@ impl PdfWindow {
         let text_style = selected
             .filter(|annotation| annotation.kind == Kind::FreeText)
             .map_or(viewer.edit.text_style, |annotation| annotation.style);
+        let text_style = match &viewer.edit.text {
+            Some(edit) if edit.annotation.kind == Kind::FreeText => edit.annotation.style,
+            _ => text_style,
+        };
         // Styles stay open to try a few.
         let mut line_style: Vec<Entry<Message>> = LINE_WIDTHS
             .iter()
@@ -1118,14 +1092,13 @@ impl PdfWindow {
             let editor = text_editor(&edit.content)
                 .id(self.text_editor_id.clone())
                 .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
-            let mut editor_shift = (0.0, 0.0);
-            let element: Element<'a, Message> = if annotation.kind == Kind::FreeText {
+            if annotation.kind == Kind::FreeText {
                 let shown = colors::annotation(viewer.colors, annotation);
                 let runs = colors::runs(viewer.colors, &edit.runs);
                 let paper = colors::page(viewer.colors);
-                let face = page_face(annotation.style.font);
-                let font = face.font;
-                let text_color = to_color(shown.style.text_color);
+                let font = page_face(annotation.style.font);
+                let opacity = shown.style.opacity.clamp(0.0, 1.0);
+                let text_color = ui::faded(to_color(shown.style.text_color), opacity);
                 let lines = crate::pdf::rich_editor::Lines::new(&runs, font);
                 let editor = editor
                     .key_binding(|press| {
@@ -1151,67 +1124,47 @@ impl PdfWindow {
                         lines,
                         crate::pdf::rich_editor::format,
                     );
-                // The editor's text sits where the page draws it: inside
-                // twice the border, with its lines 1.2 sizes apart and its
-                // first baseline where the page's falls.
-                let size = annotation.style.font_size * scale;
-                let border = if annotation.style.color.is_some() {
-                    annotation.style.line_width
-                } else {
-                    0.0
-                };
-                let inset = 2.0 * border * scale;
-                let drop = (BASELINE - face.ascent) * size;
-                let field = container(drag_select(
+                // The editor's text sits where the page draws it: inside twice the border.
+                let inset = 2.0 * text_border(&annotation.style) * scale;
+                let width = annotation.rect.width() * scale - 2.0 * inset;
+                let height = annotation.rect.height() * scale - 2.0 * inset;
+                let field = drag_select(
                     editor
                         .font(font)
-                        .size(size)
+                        .size(annotation.style.font_size * scale)
                         .line_height(iced::widget::text::LineHeight::Relative(LINE_HEIGHT))
+                        .wrapping(iced::widget::text::Wrapping::WordOrGlyph)
                         .padding(EDITOR_PAD)
                         .height(Length::Shrink)
-                        // As tall as the box, so a press anywhere in it
-                        // is in the text.
-                        .min_height(
-                            (annotation.rect.height() * scale - 2.0 * inset - drop).max(0.0)
-                                + EDITOR_PAD,
-                        )
-                        .style(move |theme: &Theme, _status| {
-                            let scheme = Scheme::of(theme);
-                            iced::widget::text_editor::Style {
-                                background: paper.into(),
-                                border: iced::Border {
-                                    color: colors::accent_on(theme, paper),
-                                    width: 2.0,
-                                    radius: 2.0.into(),
-                                },
-                                placeholder: scheme.outline,
+                        // As tall as the box, so a press anywhere in it is in the text.
+                        .min_height(height.max(0.0) + EDITOR_PAD)
+                        .style(
+                            move |theme: &Theme, _status| iced::widget::text_editor::Style {
+                                background: Color::TRANSPARENT.into(),
+                                border: iced::Border::default(),
+                                placeholder: Scheme::of(theme).outline,
                                 value: text_color,
                                 selection: colors::selection_on(theme, paper),
-                            }
-                        }),
-                ))
-                .width((annotation.rect.width() * scale - 2.0 * inset).max(0.0) + 2.0 * EDITOR_PAD);
-                editor_shift = (inset - EDITOR_PAD, inset - EDITOR_PAD + drop);
-                match &self.touch {
+                            },
+                        ),
+                )
+                .exactly(width.max(1.0) + 2.0 * EDITOR_PAD);
+                let at = (origin.0 + inset - EDITOR_PAD, origin.1 + inset - EDITOR_PAD);
+                let field = container(pin(field).x(at.0).y(at.1).width(Fill).height(Fill))
+                    .width(Fill)
+                    .height(Fill)
+                    .clip(true);
+                return Some(match &self.touch {
                     Some(_) => field.into(),
-                    None => column![text_run_bar(edit.has_own_color()), field]
-                        .spacing(4)
-                        .into(),
-                }
-            } else {
-                note_card(editor, edit.page, annotation)
-            };
-            let position = if annotation.kind == Kind::Note {
-                (origin.0 + annotation.rect.width() * scale + 8.0, origin.1)
-            } else {
-                // The style bar sits above the box, which stays in place.
-                let bar = match &self.touch {
-                    Some(_) => 0.0,
-                    None => TEXT_RUN_BAR_HEIGHT + 4.0,
-                };
-                (origin.0 + editor_shift.0, origin.1 + editor_shift.1 - bar)
-            };
-            return Some(placed(element, position));
+                    None => {
+                        let above = origin.1 - TEXT_RUN_BAR_HEIGHT - 4.0;
+                        let bar = placed(text_run_bar(edit.has_own_color()), (origin.0, above));
+                        iced::widget::stack![field, bar].into()
+                    }
+                });
+            }
+            let position = (origin.0 + annotation.rect.width() * scale + 8.0, origin.1);
+            return Some(placed(note_card(editor, edit.page, annotation), position));
         }
         if let Some(edit) = &viewer.edit.field {
             let field = &edit.field;
@@ -1712,5 +1665,178 @@ fn draw_hint() -> String {
         crate::fl!("signature-finger-hint")
     } else {
         crate::fl!("signature-draw-hint")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::Size;
+    use prev_pdf::annotation::new_id;
+    use prev_pdf::geometry::Rect;
+
+    use super::*;
+    use crate::pdf::viewer::editing::AgentEdit;
+    use crate::pdf::viewer::{Zoom, test_support};
+    use crate::stage::{Play, Stage};
+
+    impl Play for PdfWindow {
+        type Message = Message;
+
+        fn view(&self) -> Element<'_, Message> {
+            PdfWindow::view(self)
+        }
+
+        fn update(&mut self, message: Message) -> Task<Message> {
+            PdfWindow::update(self, message)
+        }
+    }
+
+    fn edited(stage: &mut Stage<PdfWindow>, message: EditMessage) {
+        let task = stage.play.update(edit(message));
+        stage.run(vec![task]);
+    }
+
+    fn viewer(stage: &Stage<PdfWindow>) -> &PdfViewer {
+        match &stage.play.state {
+            State::Ready(viewer) => viewer,
+            _ => panic!("not open"),
+        }
+    }
+
+    /// Shows a box while it is typed in and once it is finished.
+    fn typed_and_finished(name: &str, text: &str, zoom: f32, annotation: Annotation) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pages.pdf");
+        std::fs::write(&path, test_support::blank_pdf()).unwrap();
+        let (window, task) = PdfWindow::open(path);
+        let mut stage = Stage::new(window, Size::new(900.0, 700.0));
+        stage.run(vec![task]);
+        let task = stage
+            .play
+            .update(Message::Viewer(PdfMessage::Zoom(Zoom::To(zoom))));
+        stage.run(vec![task]);
+        let (x, y) = (viewer(&stage).view.x, viewer(&stage).view.y);
+        let back = PdfMessage::ScrollBy { dx: -x, dy: -y };
+        let task = stage.play.update(Message::Viewer(back));
+        stage.run(vec![task]);
+        let (rect, id) = (annotation.rect, annotation.id.clone());
+        let add = AgentEdit::Add {
+            page: 0,
+            annotation,
+        };
+        edited(&mut stage, EditMessage::Agent(Box::new(add)));
+        stage.point_at(1.0, 1.0);
+        let place = viewer(&stage).layout.to_document(0, rect.center()).unwrap();
+        for clicks in [1, 2] {
+            for message in [
+                PdfMessage::Press {
+                    x: place.0,
+                    y: place.1,
+                    clicks,
+                },
+                PdfMessage::Release {
+                    x: place.0,
+                    y: place.1,
+                },
+            ] {
+                let task = stage.play.update(Message::Viewer(message));
+                stage.run(vec![task]);
+            }
+        }
+        let paste = text_editor::Edit::Paste(Arc::new(text.into()));
+        edited(
+            &mut stage,
+            EditMessage::TextAction(text_editor::Action::SelectAll),
+        );
+        edited(
+            &mut stage,
+            EditMessage::TextAction(text_editor::Action::Edit(paste)),
+        );
+        let typed = viewer(&stage)
+            .edit
+            .text
+            .as_ref()
+            .expect("typing")
+            .annotation
+            .rect;
+        let mut shots = Vec::new();
+        for step in ["typed", "finished"] {
+            let picture = stage.picture(&Theme::Light, 1.0);
+            if let Some(folder) = std::env::var_os("PREV_PICTURES") {
+                let file = format!("{name}-{step}.png");
+                picture
+                    .save(std::path::Path::new(&folder).join(file))
+                    .unwrap();
+            }
+            shots.push(picture);
+            edited(&mut stage, EditMessage::Deselect);
+        }
+        let finished = viewer(&stage).markup[&0].annotations[0].clone();
+        assert_eq!(finished.id, id);
+        assert!((finished.rect.y1 - typed.y1).abs() < 0.01, "{name}");
+        assert!((finished.rect.x1 - rect.x1).abs() < 0.01, "{name}");
+        let window = viewer(&stage);
+        let origin = stage.play.canvas_bounds.get();
+        let on_screen = |x: f32, y: f32| {
+            let point = prev_pdf::geometry::Point::new(x, y);
+            let (x, y) = window.layout.to_document(0, point).unwrap();
+            (x - window.view.x + origin.x, y - window.view.y + origin.y)
+        };
+        let border = 2.0 * text_border(&finished.style);
+        let (left, top) = on_screen(typed.x0 + border, typed.y0 + border);
+        let (right, bottom) = on_screen(typed.x1 - border, typed.y1 - border);
+        // The rows of each line of text with ink, and how far right it goes.
+        let size = finished.style.font_size * 1.2;
+        let count = ((typed.y1 - typed.y0 - 2.0 * border) / size).round() as usize;
+        let lines = |picture: &::image::RgbaImage| {
+            let height = (bottom - top) / count as f32;
+            let red = |x: &u32, y: u32| {
+                let pixel = picture.get_pixel(*x, y);
+                pixel[0] > 180 && pixel[1] < 110
+            };
+            // The caret stands at the end of the last line.
+            (0..count - 1)
+                .map(|line| {
+                    let from = top + line as f32 * height;
+                    let rows = from as u32..(from + height) as u32;
+                    let across = left as u32..right as u32;
+                    let inked = |y: &u32| across.clone().any(|x| red(&x, *y));
+                    let first = rows.clone().find(inked).expect("a line of text");
+                    let edge = rows
+                        .filter_map(|y| across.clone().rfind(|x| red(x, y)))
+                        .max();
+                    (first, edge.unwrap())
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(count > 2, "{name} has {count} lines");
+        let (typed, finished) = (lines(&shots[0]), lines(&shots[1]));
+        for (typed, finished) in typed.iter().zip(&finished) {
+            let off = (typed.0.abs_diff(finished.0), typed.1.abs_diff(finished.1));
+            assert!(off.0 <= 2 && off.1 <= 2, "{name}: {typed:?}, {finished:?}");
+        }
+    }
+
+    #[test]
+    fn a_text_box_looks_the_same_typed_and_finished() {
+        let text =
+            "The quick brown fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
+        let boxes = [
+            (Font::Helvetica, 1.7, true),
+            (Font::Times, 1.0, false),
+            (Font::Courier, 1.0, true),
+        ];
+        for (font, zoom, filled) in boxes {
+            let rect = Rect::new(60.0, 60.0, 230.0, 90.0);
+            let mut annotation = Annotation::new(new_id(), Kind::FreeText, rect);
+            annotation.contents = "Before".into();
+            annotation.style.font = font;
+            annotation.style.font_size = 14.0;
+            annotation.style.text_color = Rgb::new(1.0, 0.0, 0.0);
+            annotation.style.color = filled.then_some(Rgb::new(1.0, 1.0, 0.7));
+            annotation.style.line_width = 2.0;
+            let name = format!("box-{font:?}-{zoom}");
+            typed_and_finished(&name, text, zoom, annotation);
+        }
     }
 }

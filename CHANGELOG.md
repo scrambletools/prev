@@ -57,6 +57,10 @@ All notable changes to prev. Versions follow
 
 - Text in a PDF's text box keeps its size while the box is resized. It
   stretched with the box for a moment at every step.
+- Text typed in a PDF's text box looks as it will when finished: in the same
+  font, at the same place, over the same fill and border, with lines that
+  break where they stay. On phones it was typed in another font, and boxes
+  grew as wide as their longest line once the typing ended.
 - A settings file prev can't write, such as one kept read-only, is still
   read. After an update that added a setting, prev could start with its
   defaults instead.

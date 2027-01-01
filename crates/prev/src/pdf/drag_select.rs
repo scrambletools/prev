@@ -15,8 +15,19 @@ use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector};
 /// How far outside the editor a press still reaches it.
 const REACH: f32 = 8.0;
 
+const TALLEST: f32 = 1_000_000.0;
+
 pub struct DragSelect<'a, Message> {
     editor: Element<'a, Message>,
+    width: Option<f32>,
+}
+
+impl<Message> DragSelect<'_, Message> {
+    /// Exactly this wide, however little room there is, and as tall as it needs.
+    pub fn exactly(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
 }
 
 /// `editor`, with room around it to select its text from.
@@ -25,6 +36,7 @@ pub fn drag_select<'a, Message>(
 ) -> DragSelect<'a, Message> {
     DragSelect {
         editor: editor.into(),
+        width: None,
     }
 }
 
@@ -83,10 +95,14 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DragSelect<'_, Message>
         renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let editor = self
-            .editor
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+        let exact = self
+            .width
+            .map(|width| layout::Limits::new(Size::new(width, 0.0), Size::new(width, TALLEST)));
+        let editor = self.editor.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            exact.as_ref().unwrap_or(limits),
+        );
         layout::Node::with_children(editor.size(), vec![editor])
     }
 
