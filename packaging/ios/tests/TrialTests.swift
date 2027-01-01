@@ -97,10 +97,14 @@ final class TrialTests: XCTestCase {
         bar(fromRight: 26).tap()
         sleep(2)
         shot("9-menu")
-        menu(754).tap()
+        open("Evening sail.jpg")
+        bar(fromRight: 26).tap()
+        sleep(2)
+        menu(240).tap()
         let shown = app.navigationBars.firstMatch.waitForExistence(timeout: 30)
         shot("9-printing")
         XCTAssertTrue(shown)
+        XCTAssertFalse(app.otherElements["ActivityListView"].exists)
     }
 
     func testSettings() {
@@ -161,7 +165,7 @@ final class TrialTests: XCTestCase {
         shot("15-image-moved")
         bar(fromRight: 26).tap()
         sleep(2)
-        menu(160).tap()
+        menu(200).tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 30))
         sleep(3)
         shot("15-sharing")
