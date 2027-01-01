@@ -134,7 +134,7 @@ adb shell input keyevent BACK
 sleep "$wait"
 changes "the menu" bar 26
 shot 06-menu
-shows "printing" printspooler menu 754
+shows "printing" printspooler menu 794
 shot 06-printing
 adb shell input keyevent BACK
 sleep "$wait"
@@ -176,7 +176,7 @@ changes "opening an image" give Evening-sail.jpg image/jpeg
 shot 12-image
 bar 26
 shot 12-image-menu
-shows "sharing" "chooser\|resolver" menu 160
+shows "sharing" "chooser\|resolver" menu 200
 shot 12-sharing
 adb shell input keyevent BACK
 sleep "$wait"

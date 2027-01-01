@@ -558,9 +558,7 @@ impl Mobile {
                 self.go_to_next()
             }
             Message::BackKey(told) => {
-                let acts = is_new_back(&mut self.back, told, Instant::now());
-                eprintln!("prev: back, told {told}, acts {acts}");
-                if acts {
+                if is_new_back(&mut self.back, told, Instant::now()) {
                     self.act(Message::Back)
                 } else {
                     Task::none()
