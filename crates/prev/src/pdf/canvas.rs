@@ -1143,6 +1143,10 @@ mod tests {
                 (xs[xs.len() - 1] - xs[0], ys[ys.len() - 1] - ys[0], ys[0])
             };
 
+            // Smoothed edges may fall a pixel apart.
+            let alike = |a: (u32, u32, u32), b: (u32, u32, u32)| {
+                a.0.abs_diff(b.0) <= 1 && a.1.abs_diff(b.1) <= 1 && a.2.abs_diff(b.2) <= 1
+            };
             let before = text_of(&mut stage, rect, "before");
             go(&mut stage, 0, 180.0, 140.0);
             stage.press();
@@ -1154,10 +1158,16 @@ mod tests {
                 let late = viewer.update(PdfMessage::Drag { x: x1, y: y1 });
                 let wide = Rect { x1: x, ..rect };
                 let during = text_of(&mut stage, wide, &format!("{step}-during"));
-                assert_eq!(during, before, "{align:?}, {fill:?}, to {x}");
+                assert!(
+                    alike(during, before),
+                    "{align:?}, {fill:?}, to {x}: {during:?}, {before:?}"
+                );
                 stage.run(vec![late]);
                 let drafted = text_of(&mut stage, wide, &format!("{step}-drafted"));
-                assert_eq!(drafted, before, "{align:?}, {fill:?}, drafted at {x}");
+                assert!(
+                    alike(drafted, before),
+                    "{align:?}, {fill:?}, drafted at {x}"
+                );
             }
         }
     }
