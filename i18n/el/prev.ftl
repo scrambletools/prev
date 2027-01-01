@@ -17,6 +17,7 @@ language-name = Ελληνικά
 ## Common
 
 common-cancel = Ακύρωση
+common-share = Κοινή χρήση
 common-close = Κλείσιμο
 common-save = Αποθήκευση
 
@@ -130,6 +131,7 @@ signature-tab-draw = Σχεδίαση
 signature-tab-type = Πληκτρολόγηση
 signature-tab-image = Εικόνα
 signature-draw-hint = Υπογράψτε πάνω στη γραμμή με το ποντίκι, τη γραφίδα ή την επιφάνεια αφής.
+signature-finger-hint = Υπογράψτε πάνω στη γραμμή με το δάχτυλο ή μια γραφίδα.
 signature-your-name = Το όνομά σας
 signature-image-hint = Επιλέξτε μια φωτογραφία ή σάρωση της υπογραφής σας σε λευκό χαρτί.
 signature-choose-image = Επιλογή εικόνας…
@@ -269,6 +271,7 @@ pages-paste = { $count ->
 }
 pages-crop = Περικοπή στην επιλογή
 pages-select-all = Επιλογή όλων των σελίδων
+pages-select-several = Επιλογή πολλών σελίδων
 pages-delete = { $count ->
     [one] Διαγραφή σελίδας
    *[other] Διαγραφή σελίδων
@@ -338,6 +341,16 @@ pages-export-stopped = η εξαγωγή διακόπηκε
 
 app-start-hint = Ανοίξτε ή αφήστε εδώ ένα αρχείο PDF, εικόνας, SVG ή Markdown.
 app-start-open = Άνοιγμα…
+phone-start-hint = Ανοίξτε ένα PDF, μια εικόνα, Markdown ή κείμενο.
+phone-open-document = Άνοιγμα PDF, Markdown ή κειμένου
+phone-open-image = Άνοιγμα εικόνας
+phone-open-sample = Δοκιμή δείγματος
+phone-recent-gone = Το prev δεν μπορεί πλέον να ανοίξει το { $name }. Ίσως μετακινήθηκε ή διαγράφηκε.
+phone-save-copy = Αποθήκευση αντιγράφου
+phone-save-copy-files = Αποθήκευση αντιγράφου στα Αρχεία
+phone-discard = Απόρριψη αλλαγών
+phone-changed-elsewhere = Μια άλλη εφαρμογή άλλαξε αυτό το αρχείο ενώ το επεξεργαζόσασταν.
+phone-save-refused = Το prev δεν μπορεί να αποθηκεύσει σε αυτό το αρχείο. { $reason }
 tab-new = Νέα καρτέλα
 tab-close = Κλείσιμο καρτέλας
 tab-next = Επόμενη καρτέλα
@@ -423,6 +436,8 @@ dialog-choose-signatures = Επιλέξτε τον φάκελο υπογραφώ
 dialog-choose-versions = Επιλέξτε τον φάκελο ιστορικού εκδόσεων
 dialog-choose-bookmarks = Επιλέξτε το αρχείο σελιδοδεικτών
 dialog-choose-picture = Επιλέξτε εικόνα
+dialog-photos = Φωτογραφίες
+dialog-files = Αρχεία
 
 ## Command line
 
@@ -634,6 +649,8 @@ image-close-body = { $count ->
     [one] Η σήμανση σε μια εικόνα διαρκεί μόνο όσο είναι ανοιχτό το παράθυρό της. Εξαγάγετε την εικόνα για να την κρατήσετε: η σήμανση σχεδιάζεται στο αντίγραφο που αποθηκεύετε.
    *[other] Η σήμανση στις εικόνες διαρκεί μόνο όσο είναι ανοιχτό το παράθυρό τους. Εξαγάγετε κάθε εικόνα για να την κρατήσετε: η σήμανση σχεδιάζεται στο αντίγραφο που αποθηκεύετε.
 }
+image-close-edits-title = Κλείσιμο χωρίς εξαγωγή των αλλαγών σας;
+image-close-edits-body = Το prev δεν μπορεί να αποθηκεύσει αλλαγές στο ίδιο το αρχείο αυτής της εικόνας. Εξαγάγετε την εικόνα για να τις κρατήσετε σε ένα αντίγραφο.
 image-close-anyway = Κλείσιμο παρ’ όλα αυτά
 
 ## Markdown

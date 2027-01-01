@@ -312,13 +312,18 @@ impl ImageWindow {
         let marked = self.marked_frame(index, frame, crate::fl!("export-stopped"))?;
         let edits = self.items[index].markup.as_ref()?.window.edits();
         let original = self.items[index].path.clone();
-        let PendingExport { path, format, .. } = pending;
+        let PendingExport {
+            path,
+            format,
+            share,
+            ..
+        } = pending;
         Some(Task::perform(
             async move {
                 let burned = marked.await?;
                 let written =
                     spawn(move || editor::export(&original, &burned, &path, format).map(|()| path));
-                crate::dialog::handed_over(written).await
+                crate::dialog::given(share, written).await
             },
             move |result| Message::MarkupExported(index, edits, result),
         ))

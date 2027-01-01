@@ -549,6 +549,14 @@ impl MarkdownWindow {
                 Entry::item(crate::fl!("markdown-export"), Message::Export).icon(Icon::FileExport),
             );
         }
+        if self.is_readable() {
+            entries
+                .push(Entry::item(crate::fl!("common-share"), Message::Share).icon(Icon::Upload));
+        }
+        if !self.items.is_empty() {
+            entries.push(Entry::item(crate::fl!("menu-print"), Message::Print).icon(Icon::Print));
+        }
+        entries.push(Entry::divider());
         entries.push(Entry::item(crate::fl!("action-open"), Message::Open).icon(Icon::FolderOpen));
         let more = dropdown::icon_menu(Icon::MoreVert, entries)
             .size(button::Size::Small)

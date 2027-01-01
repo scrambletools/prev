@@ -1,6 +1,7 @@
 //! Shared pieces of the prev application.
 
 pub mod default_app;
+pub mod device;
 pub mod dialog;
 pub mod dnd;
 #[cfg(target_os = "macos")]
@@ -15,6 +16,7 @@ pub mod i18n;
 pub mod icons;
 pub mod image;
 pub mod info;
+pub mod look;
 pub mod markdown;
 #[cfg(target_os = "macos")]
 pub mod menu_macos;

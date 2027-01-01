@@ -26,6 +26,7 @@ language-name = हिन्दी
 ## Common
 
 common-cancel = रद्द करें
+common-share = शेयर करें
 common-close = बंद करें
 common-save = सहेजें
 
@@ -155,6 +156,7 @@ signature-tab-draw = ड्रॉ करें
 signature-tab-type = टाइप करें
 signature-tab-image = छवि
 signature-draw-hint = रेखा पर अपने माउस, पेन या टचपैड से हस्ताक्षर करें।
+signature-finger-hint = रेखा पर अपनी उँगली या पेन से हस्ताक्षर करें।
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = आपका नाम
 signature-image-hint = सफ़ेद काग़ज़ पर किए गए अपने हस्ताक्षर की फ़ोटो या स्कैन चुनें।
@@ -332,6 +334,7 @@ pages-paste = { $count ->
 }
 pages-crop = चयन के अनुसार क्रॉप करें
 pages-select-all = सभी पृष्ठ चुनें
+pages-select-several = कई पृष्ठ चुनें
 pages-delete = { $count ->
     [one] पृष्ठ हटाएँ
    *[other] पृष्ठ हटाएँ
@@ -413,6 +416,16 @@ pages-export-stopped = एक्सपोर्ट करना रुक गय
 # Under the app name in a window with no file open.
 app-start-hint = कोई PDF, छवि, SVG या Markdown फ़ाइल खोलें या यहाँ छोड़ें।
 app-start-open = खोलें…
+phone-start-hint = कोई PDF, छवि, Markdown या टेक्स्ट खोलें।
+phone-open-document = PDF, Markdown या टेक्स्ट खोलें
+phone-open-image = छवि खोलें
+phone-open-sample = एक नमूना आज़माएँ
+phone-recent-gone = prev अब { $name } नहीं खोल सकता। हो सकता है कि फ़ाइल हटाई या कहीं और ले जाई गई हो।
+phone-save-copy = एक कॉपी सहेजें
+phone-save-copy-files = Files में एक कॉपी सहेजें
+phone-discard = बदलाव छोड़ें
+phone-changed-elsewhere = आपके संपादन के दौरान किसी दूसरे ऐप ने यह फ़ाइल बदल दी।
+phone-save-refused = prev इस फ़ाइल में सहेज नहीं सकता। { $reason }
 tab-new = नया टैब
 tab-close = टैब बंद करें
 tab-next = अगला टैब
@@ -514,6 +527,8 @@ dialog-choose-signatures = हस्ताक्षर फ़ोल्डर च
 dialog-choose-versions = संस्करण इतिहास फ़ोल्डर चुनें
 dialog-choose-bookmarks = बुकमार्क फ़ाइल चुनें
 dialog-choose-picture = एक छवि चुनें
+dialog-photos = फ़ोटो
+dialog-files = फ़ाइलें
 
 ## Command line
 
@@ -770,6 +785,8 @@ image-close-body = { $count ->
     [one] किसी छवि पर मार्कअप तभी तक रहता है जब तक उसकी विंडो खुली रहती है। इसे रखने के लिए छवि एक्सपोर्ट करें: मार्कअप आपकी सहेजी गई कॉपी में बना दिया जाता है।
    *[other] छवियों पर मार्कअप तभी तक रहता है जब तक उनकी विंडो खुली रहती है। इसे रखने के लिए हर छवि एक्सपोर्ट करें: मार्कअप आपकी सहेजी गई कॉपी में बना दिया जाता है।
 }
+image-close-edits-title = बदलाव एक्सपोर्ट किए बिना बंद करें?
+image-close-edits-body = prev इस छवि की अपनी फ़ाइल में बदलाव नहीं सहेज सकता। उन्हें एक कॉपी में रखने के लिए छवि को एक्सपोर्ट करें।
 image-close-anyway = फिर भी बंद करें
 
 ## Markdown

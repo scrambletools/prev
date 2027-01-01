@@ -27,6 +27,7 @@ language-name = 한국어
 ## Common
 
 common-cancel = 취소
+common-share = 공유
 common-close = 닫기
 common-save = 저장
 
@@ -156,6 +157,7 @@ signature-tab-draw = 그리기
 signature-tab-type = 입력
 signature-tab-image = 이미지
 signature-draw-hint = 마우스, 펜 또는 터치패드로 선 위에 서명하세요.
+signature-finger-hint = 손가락이나 펜으로 선 위에 서명하세요.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = 이름
 signature-image-hint = 흰 종이에 쓴 서명을 찍은 사진이나 스캔 이미지를 선택하세요.
@@ -323,6 +325,7 @@ pages-paste = { $count ->
 }
 pages-crop = 선택 영역으로 자르기
 pages-select-all = 모든 페이지 선택
+pages-select-several = 여러 페이지 선택
 pages-delete = 페이지 삭제
 pages-apply-redactions = 가림 표시 적용…
 pages-no-copied = 붙여넣을 복사된 페이지가 없습니다.
@@ -397,6 +400,16 @@ pages-export-stopped = 내보내기가 중단됨
 # Under the app name in a window with no file open.
 app-start-hint = PDF, 이미지, SVG 또는 Markdown 파일을 열거나 여기에 놓으세요.
 app-start-open = 열기…
+phone-start-hint = PDF, 이미지, Markdown 또는 텍스트를 여세요.
+phone-open-document = PDF, Markdown 또는 텍스트 열기
+phone-open-image = 이미지 열기
+phone-open-sample = 샘플 사용해 보기
+phone-recent-gone = prev에서 더 이상 { $name }을(를) 열 수 없습니다. 이동되었거나 삭제되었을 수 있습니다.
+phone-save-copy = 사본 저장
+phone-save-copy-files = 파일 앱에 사본 저장
+phone-discard = 변경 내용 버리기
+phone-changed-elsewhere = 편집하는 동안 다른 앱이 이 파일을 변경했습니다.
+phone-save-refused = prev에서 이 파일에 저장할 수 없습니다. { $reason }
 tab-new = 새 탭
 tab-close = 탭 닫기
 tab-next = 다음 탭
@@ -498,6 +511,8 @@ dialog-choose-signatures = 서명 폴더 선택
 dialog-choose-versions = 버전 기록 폴더 선택
 dialog-choose-bookmarks = 책갈피 파일 선택
 dialog-choose-picture = 이미지 선택
+dialog-photos = 사진
+dialog-files = 파일
 
 ## Command line
 
@@ -753,6 +768,8 @@ image-close-title = 마크업을 내보내지 않고 닫겠습니까?
 image-close-body = { $count ->
    *[other] 이미지의 마크업은 창이 열려 있는 동안에만 유지됩니다. 마크업을 보존하려면 이미지를 내보내세요. 저장하는 사본에 마크업이 그려집니다.
 }
+image-close-edits-title = 변경 내용을 내보내지 않고 닫겠습니까?
+image-close-edits-body = prev에서 이 이미지의 파일에 변경 내용을 저장할 수 없습니다. 사본에 남기려면 이미지를 내보내세요.
 image-close-anyway = 그래도 닫기
 
 ## Markdown

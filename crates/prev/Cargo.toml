@@ -78,6 +78,15 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSBitmapImageRep", "NSDocumentController", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSPasteboard", "NSPasteboardItem", "NSPrintInfo", "NSPrintOperation", "NSPrintPanel", "NSPrinter", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSData", "NSURL", "NSDictionary", "NSGeometry", "NSObjCRuntime", "NSRange", "NSString", "NSUserDefaults"] }
 
+# Sharing and printing on an iPhone and iPad.
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIActivity", "UIActivityViewController", "UIApplication", "UIInterface", "UIPopoverPresentationController", "UIPopoverSupport", "UIPresentationController", "UIPrintInfo", "UIPrintInteractionController", "UIResponder", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation"] }
+
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
 windows-core = "0.62"

@@ -15,6 +15,7 @@ language-name = עברית
 ## Common
 
 common-cancel = ביטול
+common-share = שיתוף
 common-close = סגירה
 common-save = שמירה
 
@@ -128,6 +129,7 @@ signature-tab-draw = ציור
 signature-tab-type = הקלדה
 signature-tab-image = תמונה
 signature-draw-hint = אפשר לחתום על הקו בעכבר, בעט או במשטח המגע.
+signature-finger-hint = אפשר לחתום על הקו באצבע או בעט.
 signature-your-name = השם שלך
 signature-image-hint = יש לבחור תמונה או סריקה של החתימה על דף לבן.
 signature-choose-image = בחירת תמונה…
@@ -270,6 +272,7 @@ pages-paste = { $count ->
 }
 pages-crop = חיתוך לפי הבחירה
 pages-select-all = בחירת כל העמודים
+pages-select-several = בחירת כמה עמודים
 pages-delete = { $count ->
     [one] מחיקת העמוד
    *[other] מחיקת העמודים
@@ -342,6 +345,16 @@ pages-export-stopped = הייצוא הופסק
 
 app-start-hint = אפשר לפתוח או לשחרר כאן קובץ PDF, תמונה, SVG או Markdown.
 app-start-open = פתיחה…
+phone-start-hint = אפשר לפתוח PDF, תמונה, Markdown או טקסט.
+phone-open-document = פתיחת PDF,‏ Markdown או טקסט
+phone-open-image = פתיחת תמונה
+phone-open-sample = ניסיון עם קובץ לדוגמה
+phone-recent-gone = prev כבר לא יכול לפתוח את { $name }. ייתכן שהקובץ הועבר או נמחק.
+phone-save-copy = שמירת עותק
+phone-save-copy-files = שמירת עותק ב"קבצים"
+phone-discard = ביטול השינויים
+phone-changed-elsewhere = אפליקציה אחרת שינתה את הקובץ הזה בזמן העריכה.
+phone-save-refused = prev לא יכול לשמור בקובץ הזה. { $reason }
 tab-new = לשונית חדשה
 tab-close = סגירת הלשונית
 tab-next = הלשונית הבאה
@@ -427,6 +440,8 @@ dialog-choose-signatures = בחירת תיקיית החתימות
 dialog-choose-versions = בחירת תיקיית היסטוריית הגרסאות
 dialog-choose-bookmarks = בחירת קובץ הסימניות
 dialog-choose-picture = בחירת תמונה
+dialog-photos = תמונות
+dialog-files = קבצים
 
 ## Command line
 
@@ -638,6 +653,8 @@ image-close-body = { $count ->
     [one] סימונים על תמונה נשמרים רק כל עוד החלון שלה פתוח. כדי לשמור אותם יש לייצא את התמונה: הסימונים יצוירו בעותק שנשמר.
    *[other] סימונים על תמונות נשמרים רק כל עוד החלון שלהן פתוח. כדי לשמור אותם יש לייצא כל תמונה: הסימונים יצוירו בעותק שנשמר.
 }
+image-close-edits-title = לסגור בלי לייצא את השינויים?
+image-close-edits-body = prev לא יכול לשמור שינויים בקובץ של התמונה הזאת עצמה. כדי לשמור אותם בעותק צריך לייצא את התמונה.
 image-close-anyway = סגירה בכל זאת
 
 ## Markdown

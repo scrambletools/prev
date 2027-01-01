@@ -906,6 +906,9 @@ impl PdfWindow {
                 Message::PageAction(PageAction::Export),
             )
             .icon(Icon::FileExport),
+            Entry::item(crate::fl!("common-share"), Message::Share).icon(Icon::Upload),
+            Entry::item(crate::fl!("menu-print"), Message::Print).icon(Icon::Print),
+            Entry::divider(),
             Entry::item(crate::fl!("action-open"), Message::Open).icon(Icon::FolderOpen),
         ]);
         dropdown::icon_menu(Icon::MoreVert, entries)

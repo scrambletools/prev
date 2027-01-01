@@ -125,6 +125,8 @@ pub enum Message {
     ExportMenu(bool),
     /// Opens or closes the menu of toolbar buttons that do not fit.
     Overflow(bool),
+    /// Gives the file to another app; on a phone, whose app does it.
+    Share,
     /// Prints the document, and the result.
     Print,
     PrintFinished(Result<(), String>),
@@ -1186,6 +1188,7 @@ impl MarkdownWindow {
             }
             Message::ToggleFloatingBars
             | Message::OpenSettings
+            | Message::Share
             | Message::Open
             | Message::ToggleFullscreen
             | Message::CloseWindow

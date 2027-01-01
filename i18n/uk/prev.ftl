@@ -18,6 +18,7 @@ language-name = Українська
 ## Common
 
 common-cancel = Скасувати
+common-share = Поділитися
 common-close = Закрити
 common-save = Зберегти
 
@@ -147,6 +148,7 @@ signature-tab-draw = Намалювати
 signature-tab-type = Ввести
 signature-tab-image = Зображення
 signature-draw-hint = Розпишіться на лінії мишею, пером або трекпадом.
+signature-finger-hint = Розпишіться на лінії пальцем або пером.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Ваше ім’я
 signature-image-hint = Виберіть фото або скан свого підпису на білому папері.
@@ -334,6 +336,7 @@ pages-paste = { $count ->
 }
 pages-crop = Обтяти за виділенням
 pages-select-all = Вибрати всі сторінки
+pages-select-several = Вибрати кілька сторінок
 pages-delete = { $count ->
     [1] Видалити сторінку
     [one] Видалити сторінки
@@ -428,6 +431,16 @@ pages-export-stopped = експорт перервано
 # Under the app name in a window with no file open.
 app-start-hint = Відкрийте або перетягніть сюди документ PDF, зображення, малюнок SVG чи файл Markdown.
 app-start-open = Відкрити…
+phone-start-hint = Відкрийте PDF, зображення, Markdown або текст.
+phone-open-document = Відкрити PDF, Markdown або текст
+phone-open-image = Відкрити зображення
+phone-open-sample = Спробувати зразок
+phone-recent-gone = prev більше не може відкрити { $name }. Можливо, файл переміщено або видалено.
+phone-save-copy = Зберегти копію
+phone-save-copy-files = Зберегти копію у «Файлах»
+phone-discard = Відкинути зміни
+phone-changed-elsewhere = Поки ви редагували цей файл, його змінила інша програма.
+phone-save-refused = prev не може зберегти в цей файл. { $reason }
 tab-new = Нова вкладка
 tab-close = Закрити вкладку
 tab-next = Наступна вкладка
@@ -534,6 +547,8 @@ dialog-choose-signatures = Виберіть папку для підписів
 dialog-choose-versions = Виберіть папку для історії версій
 dialog-choose-bookmarks = Виберіть файл закладок
 dialog-choose-picture = Виберіть зображення
+dialog-photos = Фото
+dialog-files = Файли
 
 ## Command line
 
@@ -793,6 +808,8 @@ image-close-body = { $count ->
     [many] Розмітка на зображеннях існує, лише поки відкриті їхні вікна. Щоб зберегти її, експортуйте кожне зображення: розмітку буде намальовано на збереженій копії.
    *[other] Розмітка на зображеннях існує, лише поки відкриті їхні вікна. Щоб зберегти її, експортуйте кожне зображення: розмітку буде намальовано на збереженій копії.
 }
+image-close-edits-title = Закрити, не експортувавши зміни?
+image-close-edits-body = prev не може зберегти зміни в самому файлі цього зображення. Експортуйте зображення, щоб зберегти їх у копії.
 image-close-anyway = Усе одно закрити
 
 ## Markdown

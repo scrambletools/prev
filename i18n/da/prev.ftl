@@ -18,6 +18,7 @@ language-name = Dansk
 ## Common
 
 common-cancel = Annuller
+common-share = Del
 common-close = Luk
 common-save = Gem
 
@@ -147,6 +148,7 @@ signature-tab-draw = Tegn
 signature-tab-type = Skriv
 signature-tab-image = Billede
 signature-draw-hint = Skriv under på linjen med mus, pen eller pegefelt.
+signature-finger-hint = Skriv under på linjen med fingeren eller en pen.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Dit navn
 signature-image-hint = Vælg et foto eller en scanning af din underskrift på hvidt papir.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Beskær til markering
 pages-select-all = Vælg alle sider
+pages-select-several = Vælg flere sider
 pages-delete = { $count ->
     [one] Slet side
    *[other] Slet sider
@@ -405,6 +408,16 @@ pages-export-stopped = eksporten stoppede
 # Under the app name in a window with no file open.
 app-start-hint = Åbn eller slip en PDF-, billed-, SVG- eller Markdown-fil.
 app-start-open = Åbn…
+phone-start-hint = Åbn en PDF, et billede, Markdown eller tekst.
+phone-open-document = Åbn PDF, Markdown eller tekst
+phone-open-image = Åbn et billede
+phone-open-sample = Prøv et eksempel
+phone-recent-gone = prev kan ikke længere åbne { $name }. Den er måske flyttet eller slettet.
+phone-save-copy = Gem en kopi
+phone-save-copy-files = Gem en kopi i Arkiver
+phone-discard = Kassér ændringer
+phone-changed-elsewhere = En anden app ændrede denne fil, mens du redigerede den.
+phone-save-refused = prev kan ikke gemme i denne fil. { $reason }
 tab-new = Ny fane
 tab-close = Luk fane
 tab-next = Næste fane
@@ -506,6 +519,8 @@ dialog-choose-signatures = Vælg mappen til underskrifter
 dialog-choose-versions = Vælg mappen til versionshistorik
 dialog-choose-bookmarks = Vælg filen til bogmærker
 dialog-choose-picture = Vælg et billede
+dialog-photos = Billeder
+dialog-files = Filer
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] Markeringer på et billede findes kun, mens dets vindue er åbent. Eksporter billedet for at beholde dem: Markeringerne tegnes ind i den kopi, du gemmer.
    *[other] Markeringer på billeder findes kun, mens deres vindue er åbent. Eksporter hvert billede for at beholde dem: Markeringerne tegnes ind i den kopi, du gemmer.
 }
+image-close-edits-title = Luk uden at eksportere dine ændringer?
+image-close-edits-body = prev kan ikke gemme ændringer i billedets egen fil. Eksportér billedet for at beholde dem i en kopi.
 image-close-anyway = Luk alligevel
 
 ## Markdown

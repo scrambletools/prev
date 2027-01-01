@@ -4,26 +4,31 @@
 #[allow(unsafe_code)]
 mod android;
 mod original;
+mod settings;
+mod start;
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use iced::futures::channel::oneshot;
 use iced::keyboard::{self, Key, key::Named};
-use iced::widget::{column, container, row, space};
-use iced::{
-    Center, Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window,
-};
+use iced::widget::{column, container, row};
+use iced::{Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
+use prev::device;
 use prev::dialog::{self, phone as files_here};
 use prev::filetype::{self, FileKind};
+use prev::fl;
 use prev::image::window::{self as image_window, ImageWindow, Source};
+use prev::look;
 use prev::markdown::{self, Editing, MarkdownWindow};
 use prev::pdf::colors;
 use prev::pdf::window::{self as pdf_window, PdfWindow};
+use prev::recents::{self, PhoneRecent};
 use prev::ui::button::Kind;
+use prev::ui::following;
 use prev::ui::font::Type;
-use prev::ui::icon::{self, Icon};
-use prev::ui::{self, dropdown, scheme, style};
-use prev_store::paths::{self, Locations};
+use prev::ui::{self, Scheme, dropdown, style};
+use prev_store::versions::{self, VersionStore};
 use scramble_ui::desktop;
 use scramble_ui::mobile::{self, File, Screen};
 use scramble_ui::system::files::{Dialog, Saved};
@@ -31,17 +36,8 @@ use scramble_ui::system::files::{Dialog, Saved};
 use original::{Failure, Original};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
-const DEVICES: &str = if cfg!(target_os = "android") {
-    "Android"
-} else {
-    "iPhone and iPad"
-};
-/// An iPhone asks nothing: the copy goes to prev's folder in Files.
-const SAVE_COPY: &str = if cfg!(target_os = "ios") {
-    "Save a copy in Files"
-} else {
-    "Save a copy"
-};
+const VERSIONS_KEPT: Duration = Duration::from_secs(90 * 24 * 3600);
+const VERSIONS_SIZE: u64 = 500 * 1024 * 1024;
 const LINKS: [&str; 4] = ["http", "https", "mailto", "tel"];
 /// Markdown often comes as `application/octet-stream`.
 const MEDIA_TYPES: [&str; 9] = [
@@ -61,7 +57,9 @@ enum Message {
     Window(window::Id, window::Event),
     Scale(f32),
     System(mobile::Event),
-    Dark(bool),
+    Look(following::Change),
+    Settings(settings::Message),
+    Nothing,
     Pick,
     PickImage,
     Picked(Result<Option<File>, String>),
@@ -69,6 +67,10 @@ enum Message {
     Followed(Result<(), String>),
     Sample,
     Open(PathBuf),
+    OpenRecent(usize),
+    /// Where the system has a recent file now, if it still does.
+    Regained(PhoneRecent, Option<File>),
+    ClearRecent,
     Pdf(u32, pdf_window::Message),
     /// The finger that held pages left.
     Released,
@@ -93,6 +95,8 @@ enum Shown {
 /// The copy of a file that is shown and edited.
 struct Copy {
     path: PathBuf,
+    /// What the list of recent files knows it by.
+    known: PathBuf,
     /// None if the file it came from is not known.
     original: Option<Original>,
     /// Why the last edits are only in the copy.
@@ -111,21 +115,17 @@ struct Mobile {
     room: Size,
     scale: f32,
     insets: Padding,
-    dark: bool,
+    settings: settings::State,
+    system: following::System,
+    theme: Theme,
+    recent: Vec<PhoneRecent>,
 }
 
 pub fn run() -> iced::Result {
     #[cfg(target_os = "ios")]
     mobile::start();
     let _ = std::fs::remove_dir_all(files_here::copies());
-    if let Some(locations) = Locations::defaults() {
-        // Kept by the path of a copy, which only this run knows.
-        let versions = files_here::copies().join("versions");
-        paths::set_locations(Locations {
-            versions,
-            ..locations
-        });
-    }
+    std::thread::spawn(prune);
     #[cfg(target_os = "ios")]
     read_fixed_width();
     iced::application(Mobile::new, Mobile::update, Mobile::view)
@@ -144,6 +144,15 @@ pub fn run() -> iced::Result {
         .theme(Mobile::theme)
         .subscription(Mobile::subscription)
         .run()
+}
+
+/// Drops old versions, which a phone has less room for.
+fn prune() {
+    if let Some(store) = VersionStore::default_location()
+        && let Err(error) = store.prune(VERSIONS_KEPT, VERSIONS_SIZE)
+    {
+        eprintln!("prev: the old versions: {error}");
+    }
 }
 
 /// Without a fixed width font, text in one would not show at all.
@@ -191,7 +200,7 @@ fn files() -> Dialog {
         .chain(filetype::TEXT_EXTENSIONS)
         .copied()
         .collect();
-    Dialog::new("Open a file").kind("prev", &extensions, &MEDIA_TYPES)
+    Dialog::new(fl!("dialog-open")).kind("prev", &extensions, &MEDIA_TYPES)
 }
 
 /// Opens a web page, writes a mail or calls.
@@ -216,24 +225,36 @@ fn sample() -> std::io::Result<PathBuf> {
 
 impl Mobile {
     fn new() -> (Self, Task<Message>) {
-        prev::i18n::set_language(None);
-        let mobile = Self {
+        let mut mobile = Self {
             shown: Shown::Start(None),
             copy: None,
             turn: 0,
             room: Size::new(390.0, 844.0),
             scale: 1.0,
             insets: Padding::ZERO,
-            dark: false,
+            settings: settings::State::load(),
+            system: following::System::new(),
+            theme: Theme::Light,
+            recent: recents::latest_on_phone(start::RECENT_SHOWN),
         };
-        let dark = iced::system::theme().map(|mode| Message::Dark(mode == iced::theme::Mode::Dark));
+        mobile.look();
         let given = std::env::args_os().nth(1);
         let given = given.map_or_else(Task::none, |path| Task::done(Message::Open(path.into())));
-        (mobile, Task::batch([dark, given]))
+        (mobile, given)
     }
 
     fn theme(&self) -> Theme {
-        scheme::theme("prev".into(), scheme::DEFAULT_SEED, self.dark)
+        self.theme.clone()
+    }
+
+    /// Draws everything as the settings and the system want it now.
+    fn look(&mut self) {
+        let wanted = look::wanted_look(&self.settings.settings);
+        self.theme = self.system.apply("prev", &wanted);
+    }
+
+    fn is_dark(&self) -> bool {
+        Scheme::of(&self.theme).dark
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -254,8 +275,7 @@ impl Mobile {
         Subscription::batch([
             released,
             window::events().map(|(id, event)| Message::Window(id, event)),
-            iced::system::theme_changes()
-                .map(|mode| Message::Dark(mode == iced::theme::Mode::Dark)),
+            following::changes().map(Message::Look),
             mobile::events().map(Message::System),
             iced::event::listen_with(|event, _, _| match event {
                 Event::Keyboard(keyboard::Event::KeyPressed {
@@ -272,7 +292,7 @@ impl Mobile {
         let slides = matches!(&self.shown, Shown::Pdf(window) if window.in_slideshow());
         mobile::dress(Screen {
             full: slides,
-            dark: self.dark || slides,
+            dark: self.is_dark() || slides,
             ..Screen::default()
         });
         task
@@ -298,15 +318,48 @@ impl Mobile {
                 .into_iter()
                 .find(|file| !file.is_link())
                 .map_or_else(Task::none, |file| self.take(file)),
-            Message::System(mobile::Event::Leaving) => self.settle().0,
+            Message::System(mobile::Event::Leaving) => {
+                self.keep_place();
+                self.settle().0
+            }
             Message::System(_) => Task::none(),
-            Message::Dark(dark) => {
-                self.dark = dark;
+            Message::Look(change) => {
+                self.system.update(change);
+                self.look();
+                Task::none()
+            }
+            Message::Settings(message) => {
+                let task = self.settings.update(message).map(Message::Settings);
+                self.look();
+                self.recent = recents::latest_on_phone(start::RECENT_SHOWN);
+                task
+            }
+            Message::Nothing => Task::none(),
+            Message::ClearRecent => {
+                recents::clear();
+                self.recent.clear();
+                Task::none()
+            }
+            Message::OpenRecent(index) => {
+                let Some(recent) = self.recent.get(index).cloned() else {
+                    return Task::none();
+                };
+                let looks = recent.clone();
+                Task::perform(apart(move || Ok(looks.regain())), move |file| {
+                    Message::Regained(recent.clone(), file.unwrap_or_default())
+                })
+            }
+            Message::Regained(_, Some(file)) => self.take(file),
+            Message::Regained(recent, None) => {
+                recents::forget_on_phone(&recent);
+                self.leave();
+                let gone = fl!("phone-recent-gone", name = recent.name);
+                self.shown = Shown::Start(Some(gone));
                 Task::none()
             }
             Message::Pick => Task::perform(files().one(), Message::Picked),
             Message::PickImage => {
-                let chosen = dialog::choose_photo("Open an image".to_owned(), self.dark);
+                let chosen = dialog::choose_photo(fl!("phone-open-image"), self.is_dark());
                 Task::perform(chosen, Message::Picked)
             }
             Message::Picked(Ok(Some(file))) => self.take(file),
@@ -345,9 +398,13 @@ impl Mobile {
             }
             Message::Pdf(turn, _) if turn != self.turn => Task::none(),
             Message::Pdf(_, pdf_window::Message::Open) => self.act(Message::Pick),
+            Message::Pdf(_, pdf_window::Message::Share)
+            | Message::Text(_, markdown::Message::Share) => self.share(),
             Message::Pdf(_, pdf_window::Message::CloseWindow) => self.act(Message::Close),
             Message::Pdf(_, pdf_window::Message::PageColors(chosen)) => {
                 colors::choose(chosen);
+                self.settings.settings.page_colors = chosen;
+                self.settings.save();
                 self.view_pdf(PdfWindow::show_colors)
             }
             Message::Pdf(_, message) => {
@@ -361,6 +418,16 @@ impl Mobile {
             }
             Message::Image(turn, _) if turn != self.turn => Task::none(),
             Message::Image(_, image_window::Message::Open) => self.act(Message::PickImage),
+            Message::Image(turn, image_window::Message::Share) => {
+                let edited = match &mut self.shown {
+                    Shown::Image(window) => window.share_edited(),
+                    _ => None,
+                };
+                match edited {
+                    Some(task) => task.map(move |message| Message::Image(turn, message)),
+                    None => self.share(),
+                }
+            }
             Message::Image(_, image_window::Message::CloseWindow) => self.act(Message::Close),
             Message::Image(_, message) => {
                 let mut closing = false;
@@ -415,7 +482,7 @@ impl Mobile {
                     .unwrap_or_default();
                 let turn = self.turn;
                 let kind = files_here::media_type(&copy.path);
-                let dialog = Dialog::new("Save a copy").kind("", &[], &[kind]);
+                let dialog = Dialog::new(fl!("phone-save-copy")).kind("", &[], &[kind]);
                 Task::perform(async move { dialog.save(&name).await }, move |saved| {
                     Message::CopySaved(turn, saved)
                 })
@@ -447,6 +514,9 @@ impl Mobile {
                 Task::none()
             }
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
+                if self.settings.back() {
+                    return Task::none();
+                }
                 mobile::move_to_background();
                 Task::none()
             }
@@ -481,9 +551,34 @@ impl Mobile {
     }
 
     fn leave(&mut self) {
+        self.keep_place();
         self.turn += 1;
         self.shown = Shown::Start(None);
         self.copy = None;
+        self.recent = recents::latest_on_phone(start::RECENT_SHOWN);
+    }
+
+    /// Keeps where a PDF was read, for the next time it opens.
+    fn keep_place(&self) {
+        if let (Shown::Pdf(window), Some(copy)) = (&self.shown, &self.copy)
+            && let Some(place) = window.place_to_keep()
+        {
+            recents::left_at(&copy.known, place);
+        }
+    }
+
+    /// Gives the file, with every edit, to another app.
+    fn share(&mut self) -> Task<Message> {
+        let task = self.write();
+        let Some(copy) = &self.copy else {
+            return task;
+        };
+        let path = copy.path.clone();
+        let shared = Task::perform(
+            apart(move || device::share(&path).map_err(std::io::Error::other)),
+            Message::Followed,
+        );
+        Task::batch([task, self.keep(), shared])
     }
 
     /// How often the document shown was written.
@@ -609,6 +704,7 @@ impl Mobile {
         if !done {
             return settled;
         }
+        self.keep_place();
         self.turn += 1;
         self.copy = None;
         let turn = self.turn;
@@ -619,6 +715,12 @@ impl Mobile {
                 return Task::none();
             }
         };
+        let lasting = from.as_ref().filter(|file| !is_from_library(file));
+        let known = match lasting {
+            Some(file) => file.path.clone(),
+            None => once(),
+        };
+        versions::know_as(&path, &known);
         let text = |kind| {
             let (window, task) =
                 MarkdownWindow::open_to_read(path.clone(), kind, Editing::default());
@@ -643,19 +745,21 @@ impl Mobile {
             Some(FileKind::Text) => text(markdown::Kind::Text),
             Some(FileKind::Pdf) => {
                 let (mut window, task) = PdfWindow::open(path.clone());
-                if let Some(file) = &from {
-                    window.set_known_as(file.path.clone());
-                }
+                window.set_known_as(known.clone());
                 let shown = Shown::Pdf(Box::new(window));
                 (shown, task.map(move |message| Message::Pdf(turn, message)))
             }
             None => {
-                let unknown = "prev can't open this kind of file.";
-                (Shown::Start(Some(unknown.to_owned())), Task::none())
+                let unknown = fl!("app-cannot-open");
+                (Shown::Start(Some(unknown)), Task::none())
             }
         };
         if !matches!(shown, Shown::Start(_)) {
+            if let Some(file) = lasting.cloned() {
+                std::thread::spawn(move || recents::opened_on_phone(&file));
+            }
             self.copy = Some(Copy {
+                known,
                 original: from
                     .filter(|file| takes_edits(file, &path))
                     .and_then(|file| Original::new(file, &path).ok()),
@@ -706,7 +810,13 @@ impl Mobile {
 
     fn view(&self) -> Element<'_, Message> {
         let content = match &self.shown {
-            Shown::Start(error) => self.start(error.as_deref()),
+            Shown::Start(error) => match self.settings.page {
+                Some(page) => self
+                    .settings
+                    .view(page, &self.system, self.insets)
+                    .map(Message::Settings),
+                None => start::view(error.as_deref(), &self.recent, self.room, self.insets),
+            },
             Shown::Pdf(window) => {
                 let turn = self.turn;
                 let window = window
@@ -746,79 +856,47 @@ impl Mobile {
     fn failed(&self) -> Option<&str> {
         self.copy.as_ref()?.failed.as_deref()
     }
-
-    fn start<'a>(&'a self, error: Option<&'a str>) -> Element<'a, Message> {
-        let mut content = column![
-            icon::icon(Icon::Draft, 56).style(style::primary_text),
-            ui::styled("prev", Type::HeadlineMedium),
-            ui::styled(
-                format!(
-                    "A trial for {DEVICES}. It opens PDFs, Markdown and text files to read and edit, and images to look at."
-                ),
-                Type::BodyLarge
-            )
-            .center()
-            .style(style::on_surface_variant),
-        ]
-        .spacing(16)
-        .align_x(Center)
-        .max_width(360);
-        if let Some(error) = error {
-            content = content.push(
-                ui::styled(error, Type::BodyMedium)
-                    .center()
-                    .style(style::error_text),
-            );
-        }
-        content = content
-            .push(space().height(8))
-            .push(
-                ui::button(Kind::Filled, "Open a PDF, Markdown or text")
-                    .height(48.0)
-                    .on_press(Message::Pick),
-            )
-            .push(
-                ui::button(Kind::Tonal, "Open an image")
-                    .height(48.0)
-                    .on_press(Message::PickImage),
-            )
-            .push(
-                ui::button(Kind::Text, "Try a sample")
-                    .height(48.0)
-                    .on_press(Message::Sample),
-            );
-        container(content)
-            .center(Fill)
-            .padding(self.insets)
-            .padding(24)
-            .into()
-    }
 }
 
 /// Whether the file can hold what is changed in the copy: not one from the photo library, or one the copy is in another format than.
 fn takes_edits(file: &File, copy: &Path) -> bool {
-    let address = file.path.to_string_lossy();
-    let library = file.path.starts_with(scramble_ui::system::files::copies())
-        || ["media/picker", "photopicker"]
-            .iter()
-            .any(|part| address.contains(part));
     let converted = file.media_type.as_deref().is_some_and(|kind| {
         (kind.starts_with("image/hei") || kind == "image/avif")
             && copy.extension().is_some_and(|extension| extension == "png")
     });
-    !library && !converted
+    !is_from_library(file) && !converted
+}
+
+fn is_from_library(file: &File) -> bool {
+    let address = file.path.to_string_lossy();
+    file.path.starts_with(scramble_ui::system::files::copies())
+        || ["media/picker", "photopicker"]
+            .iter()
+            .any(|part| address.contains(part))
+}
+
+/// A name for a document that can't be opened again, so it takes no other one's versions.
+fn once() -> PathBuf {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    PathBuf::from(format!("once/{}", now.unwrap_or_default().as_nanos()))
 }
 
 /// Says that the edits are not in the file, and what can be done.
 fn not_saved(why: &str) -> Element<'_, Message> {
+    // An iPhone asks nothing: the copy goes to prev's folder in Files.
+    let save = if cfg!(target_os = "ios") {
+        fl!("phone-save-copy-files")
+    } else {
+        fl!("phone-save-copy")
+    };
     container(
         column![
             ui::styled(why, Type::BodyMedium).style(style::error_text),
             row![
-                ui::button(Kind::Text, "Discard changes")
+                ui::button(Kind::Text, fl!("phone-discard"))
                     .height(48.0)
                     .on_press(Message::Discard),
-                ui::button(Kind::Filled, SAVE_COPY)
+                ui::button(Kind::Filled, save)
                     .height(48.0)
                     .on_press(Message::SaveCopy),
             ]

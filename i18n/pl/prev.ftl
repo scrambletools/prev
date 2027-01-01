@@ -18,6 +18,7 @@ language-name = Polski
 ## Common
 
 common-cancel = Anuluj
+common-share = Udostępnij
 common-close = Zamknij
 common-save = Zapisz
 
@@ -147,6 +148,7 @@ signature-tab-draw = Narysuj
 signature-tab-type = Wpisz
 signature-tab-image = Obraz
 signature-draw-hint = Podpisz się na linii myszą, piórem lub gładzikiem.
+signature-finger-hint = Podpisz się na linii palcem lub piórem.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Imię i nazwisko
 signature-image-hint = Wybierz zdjęcie lub skan swojego podpisu na białym papierze.
@@ -332,6 +334,7 @@ pages-paste = { $count ->
 }
 pages-crop = Przytnij do zaznaczenia
 pages-select-all = Zaznacz wszystkie strony
+pages-select-several = Zaznacz kilka stron
 pages-delete = { $count ->
     [one] Usuń stronę
     [few] Usuń strony
@@ -423,6 +426,16 @@ pages-export-stopped = eksportowanie przerwane
 # Under the app name in a window with no file open.
 app-start-hint = Otwórz lub upuść tutaj dokument PDF, obraz, rysunek SVG albo plik Markdown.
 app-start-open = Otwórz…
+phone-start-hint = Otwórz PDF, obraz, Markdown lub tekst.
+phone-open-document = Otwórz PDF, Markdown lub tekst
+phone-open-image = Otwórz obraz
+phone-open-sample = Wypróbuj przykład
+phone-recent-gone = prev nie może już otworzyć pliku { $name }. Mógł zostać przeniesiony lub usunięty.
+phone-save-copy = Zapisz kopię
+phone-save-copy-files = Zapisz kopię w Plikach
+phone-discard = Odrzuć zmiany
+phone-changed-elsewhere = Inna aplikacja zmieniła ten plik podczas edycji.
+phone-save-refused = prev nie może zapisywać w tym pliku. { $reason }
 tab-new = Nowa karta
 tab-close = Zamknij kartę
 tab-next = Następna karta
@@ -529,6 +542,8 @@ dialog-choose-signatures = Wybierz folder podpisów
 dialog-choose-versions = Wybierz folder historii wersji
 dialog-choose-bookmarks = Wybierz plik zakładek
 dialog-choose-picture = Wybierz obraz
+dialog-photos = Zdjęcia
+dialog-files = Pliki
 
 ## Command line
 
@@ -787,6 +802,8 @@ image-close-body = { $count ->
     [many] Oznaczenia na obrazach istnieją tylko do zamknięcia ich okien. Aby je zachować, wyeksportuj każdy obraz: oznaczenia zostaną naniesione na zapisaną kopię.
    *[other] Oznaczenia na obrazach istnieją tylko do zamknięcia ich okien. Aby je zachować, wyeksportuj każdy obraz: oznaczenia zostaną naniesione na zapisaną kopię.
 }
+image-close-edits-title = Zamknąć bez eksportowania zmian?
+image-close-edits-body = prev nie może zapisać zmian w pliku tego obrazu. Wyeksportuj obraz, aby zachować je w kopii.
 image-close-anyway = Zamknij mimo to
 
 ## Markdown

@@ -6,8 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use prev_store::recent::{self, Place, RecentStore};
 use prev_store::{paths, sandbox};
+use scramble_system::files::File;
 
+use crate::device;
 use crate::filetype::{self, FileKind};
+use crate::ui::Icon;
 
 static REMEMBERING: AtomicBool = AtomicBool::new(true);
 
@@ -108,6 +111,97 @@ pub fn latest(count: usize) -> Vec<Recent> {
         .collect()
 }
 
+/// A phone's recent file, which may have no path and then no folder to show.
+#[derive(Debug, Clone)]
+pub struct PhoneRecent {
+    pub file: File,
+    pub name: String,
+    access: String,
+}
+
+impl PhoneRecent {
+    /// Goes by the name, as opening the file to look may take long.
+    pub fn icon(&self) -> Icon {
+        let extension = Path::new(&self.name).extension().unwrap_or_default();
+        let extension = extension.to_string_lossy().to_lowercase();
+        let is = |kinds: &[&str]| kinds.contains(&extension.as_str());
+        let said = self.file.media_type.as_deref().unwrap_or_default();
+        if extension == "pdf" || said == "application/pdf" {
+            Icon::PictureAsPdf
+        } else if is(filetype::MARKDOWN_EXTENSIONS) || is(filetype::TEXT_EXTENSIONS) {
+            Icon::Draft
+        } else if is(filetype::EXTENSIONS) || said.starts_with("image/") {
+            Icon::Image
+        } else {
+            Icon::Draft
+        }
+    }
+
+    /// The file where the system has it now; `None` if it is gone. Waits for the disk.
+    pub fn regain(&self) -> Option<File> {
+        let path = device::regain(&self.access)?;
+        let file = File {
+            path,
+            ..self.file.clone()
+        };
+        if file.path != self.file.path {
+            change(|store| {
+                store.moved(&self.file.path, &file.path);
+                true
+            });
+        }
+        file.open().is_ok().then_some(file)
+    }
+}
+
+/// Puts a phone's file at the top of the list, if prev may open it again later. Waits for the disk.
+pub fn opened_on_phone(file: &File) {
+    if !remembering() {
+        return;
+    }
+    let Some(access) = device::keep_access(file) else {
+        return;
+    };
+    change(|store| {
+        store.opened(&file.path);
+        store.keep_access(&file.path, Some(access));
+        store.describe(&file.path, file.name.clone(), file.media_type.clone());
+        true
+    });
+}
+
+/// The latest `count` files opened on a phone, without looking whether they are still there, as one may be far away.
+pub fn latest_on_phone(count: usize) -> Vec<PhoneRecent> {
+    let Some(store) = recent::default_path().filter(|_| remembering()) else {
+        return Vec::new();
+    };
+    let store = RecentStore::load_from(&store);
+    let listed = store.with_access().filter_map(|(path, access)| {
+        let (name, media_type) = store.description(path);
+        let shown = name.clone().or_else(|| {
+            let name = path.file_name()?;
+            Some(name.to_string_lossy().into_owned())
+        })?;
+        Some(PhoneRecent {
+            name: shown,
+            file: File {
+                path: path.to_owned(),
+                name,
+                size: None,
+                media_type,
+            },
+            access: access?.to_owned(),
+        })
+    });
+    listed.take(count).collect()
+}
+
+/// Takes one of a phone's files off the list.
+pub fn forget_on_phone(file: &PhoneRecent) {
+    device::let_go(&file.access);
+    change(|store| store.forget(&file.file.path).is_some());
+}
+
 /// Takes up access to `path` again in the Mac's App Sandbox, if it is a recent file.
 pub fn regain(path: &Path) {
     let Some(store) = recent::default_path().filter(|_| sandbox::active()) else {
@@ -123,6 +217,10 @@ pub fn regain(path: &Path) {
 pub fn clear() {
     change(|store| {
         let known = store.files().next().is_some();
+        if crate::dialog::ON_PHONE {
+            let kept = store.with_access().filter_map(|(_, access)| access);
+            kept.for_each(device::let_go);
+        }
         *store = RecentStore::default();
         known
     });

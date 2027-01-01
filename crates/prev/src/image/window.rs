@@ -373,6 +373,8 @@ pub enum Message {
     Exported(Result<PathBuf, String>),
     /// Opens or closes the export button's menu.
     ExportMenu(bool),
+    /// Gives the file to another app; on a phone, whose app does it.
+    Share,
     /// Prints the image shown, as export would write it, and the result.
     Print,
     PrintFinished(Result<(), String>),
@@ -416,6 +418,8 @@ struct PendingExport {
     format_choice: String,
     /// For SVG drawings: how many pixels per point of the drawing.
     scale: Option<f32>,
+    /// For another app rather than a file.
+    share: bool,
 }
 
 /// Inspector contents for the current image.
@@ -765,6 +769,7 @@ impl ImageWindow {
             format,
             format_choice: choice.to_owned(),
             scale,
+            share: false,
         })
     }
 
@@ -862,6 +867,7 @@ impl ImageWindow {
         match message {
             Message::ToggleFloatingBars
             | Message::OpenSettings
+            | Message::Share
             | Message::Open
             | Message::ToggleFullscreen
             | Message::CloseWindow
@@ -1262,6 +1268,7 @@ impl ImageWindow {
                     format,
                     format_choice,
                     scale,
+                    share: false,
                 };
                 if editor::extension_matches(&pending.path, format) {
                     return self.run_export(pending);
@@ -2098,14 +2105,18 @@ impl ImageWindow {
                 path,
                 format,
                 scale,
+                share,
                 ..
             } = pending;
             let scale = scale.unwrap_or(1.0);
             return Task::perform(
-                dialog::handed_over(spawn(move || {
-                    let frame = svg.render(scale).map_err(|error| error.describe())?;
-                    editor::export(&original, &frame, &path, format).map(|()| path)
-                })),
+                dialog::given(
+                    share,
+                    spawn(move || {
+                        let frame = svg.render(scale).map_err(|error| error.describe())?;
+                        editor::export(&original, &frame, &path, format).map(|()| path)
+                    }),
+                ),
                 Message::Exported,
             );
         }
@@ -2121,11 +2132,17 @@ impl ImageWindow {
                 .unwrap_or_else(Task::none);
         }
         let original = self.items[self.current].path.clone();
-        let PendingExport { path, format, .. } = pending;
+        let PendingExport {
+            path,
+            format,
+            share,
+            ..
+        } = pending;
         Task::perform(
-            dialog::handed_over(spawn(move || {
-                editor::export(&original, &frame, &path, format).map(|()| path)
-            })),
+            dialog::given(
+                share,
+                spawn(move || editor::export(&original, &frame, &path, format).map(|()| path)),
+            ),
             Message::Exported,
         )
     }

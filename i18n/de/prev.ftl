@@ -18,6 +18,7 @@ language-name = Deutsch
 ## Common
 
 common-cancel = Abbrechen
+common-share = Teilen
 common-close = Schließen
 common-save = Speichern
 
@@ -147,6 +148,7 @@ signature-tab-draw = Zeichnen
 signature-tab-type = Eingeben
 signature-tab-image = Bild
 signature-draw-hint = Unterschreiben Sie mit Maus, Stift oder Touchpad auf der Linie.
+signature-finger-hint = Unterschreiben Sie mit dem Finger oder einem Stift auf der Linie.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Ihr Name
 signature-image-hint = Wählen Sie ein Foto oder einen Scan Ihrer Unterschrift auf weißem Papier.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Auf Auswahl beschneiden
 pages-select-all = Alle Seiten auswählen
+pages-select-several = Mehrere Seiten auswählen
 pages-delete = { $count ->
     [one] Seite löschen
    *[other] Seiten löschen
@@ -405,6 +408,16 @@ pages-export-stopped = das Exportieren wurde abgebrochen
 # Under the app name in a window with no file open.
 app-start-hint = Öffnen Sie eine PDF-, Bild-, SVG- oder Markdown-Datei oder legen Sie sie hier ab.
 app-start-open = Öffnen …
+phone-start-hint = Öffnen Sie eine PDF, ein Bild, Markdown oder Text.
+phone-open-document = PDF, Markdown oder Text öffnen
+phone-open-image = Bild öffnen
+phone-open-sample = Beispiel ausprobieren
+phone-recent-gone = prev kann { $name } nicht mehr öffnen. Die Datei wurde vielleicht verschoben oder gelöscht.
+phone-save-copy = Kopie speichern
+phone-save-copy-files = Kopie in „Dateien“ speichern
+phone-discard = Änderungen verwerfen
+phone-changed-elsewhere = Eine andere App hat diese Datei geändert, während Sie sie bearbeitet haben.
+phone-save-refused = prev kann nicht in dieser Datei speichern. { $reason }
 tab-new = Neuer Tab
 tab-close = Tab schließen
 tab-next = Nächster Tab
@@ -506,6 +519,8 @@ dialog-choose-signatures = Ordner für Signaturen auswählen
 dialog-choose-versions = Ordner für den Versionsverlauf auswählen
 dialog-choose-bookmarks = Lesezeichendatei auswählen
 dialog-choose-picture = Bild auswählen
+dialog-photos = Fotos
+dialog-files = Dateien
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] Markierungen auf einem Bild bleiben nur erhalten, solange sein Fenster offen ist. Exportieren Sie das Bild, um sie zu behalten: Die Markierungen werden in die gespeicherte Kopie gezeichnet.
    *[other] Markierungen auf Bildern bleiben nur erhalten, solange ihr Fenster offen ist. Exportieren Sie jedes Bild, um sie zu behalten: Die Markierungen werden in die gespeicherte Kopie gezeichnet.
 }
+image-close-edits-title = Schließen, ohne die Änderungen zu exportieren?
+image-close-edits-body = prev kann Änderungen nicht in der Datei dieses Bildes speichern. Exportieren Sie das Bild, um sie in einer Kopie zu behalten.
 image-close-anyway = Trotzdem schließen
 
 ## Markdown

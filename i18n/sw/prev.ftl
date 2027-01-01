@@ -19,6 +19,7 @@ language-name = Kiswahili
 ## Common
 
 common-cancel = Ghairi
+common-share = Shiriki
 common-close = Funga
 common-save = Hifadhi
 
@@ -132,6 +133,7 @@ signature-tab-draw = Chora
 signature-tab-type = Andika
 signature-tab-image = Picha
 signature-draw-hint = Weka sahihi kwenye mstari kwa kipanya, kalamu au padi ya kugusa.
+signature-finger-hint = Weka sahihi kwenye mstari kwa kidole au kalamu.
 signature-your-name = Jina lako
 signature-image-hint = Chagua picha au skani ya sahihi yako kwenye karatasi nyeupe.
 signature-choose-image = Chagua Picha…
@@ -271,6 +273,7 @@ pages-paste = { $count ->
 }
 pages-crop = Punguza hadi Uteuzi
 pages-select-all = Chagua Kurasa Zote
+pages-select-several = Chagua kurasa kadhaa
 pages-delete = { $count ->
     [one] Futa Ukurasa
    *[other] Futa Kurasa
@@ -343,6 +346,16 @@ pages-export-stopped = kuhamisha kumesimama
 
 app-start-hint = Fungua au dondosha faili ya PDF, picha, SVG au Markdown.
 app-start-open = Fungua…
+phone-start-hint = Fungua PDF, picha, Markdown au maandishi.
+phone-open-document = Fungua PDF, Markdown au maandishi
+phone-open-image = Fungua picha
+phone-open-sample = Jaribu sampuli
+phone-recent-gone = prev haiwezi tena kufungua { $name }. Huenda imehamishwa au kufutwa.
+phone-save-copy = Hifadhi nakala
+phone-save-copy-files = Hifadhi nakala katika Faili
+phone-discard = Tupa mabadiliko
+phone-changed-elsewhere = Programu nyingine ilibadilisha faili hii ulipokuwa ukiihariri.
+phone-save-refused = prev haiwezi kuhifadhi kwenye faili hii. { $reason }
 tab-new = Kichupo kipya
 tab-close = Funga kichupo
 tab-next = Kichupo kinachofuata
@@ -428,6 +441,8 @@ dialog-choose-signatures = Chagua folda ya sahihi
 dialog-choose-versions = Chagua folda ya historia ya matoleo
 dialog-choose-bookmarks = Chagua faili ya alamisho
 dialog-choose-picture = Chagua picha
+dialog-photos = Picha
+dialog-files = Faili
 
 ## Command line
 
@@ -639,6 +654,8 @@ image-close-body = { $count ->
     [one] Alama kwenye picha hudumu tu wakati dirisha lake liko wazi. Hamisha picha ili kuzihifadhi: alama huchorwa kwenye nakala unayohifadhi.
    *[other] Alama kwenye picha hudumu tu wakati madirisha yake yako wazi. Hamisha kila picha ili kuzihifadhi: alama huchorwa kwenye nakala unayohifadhi.
 }
+image-close-edits-title = Funga bila kuhamisha mabadiliko yako?
+image-close-edits-body = prev haiwezi kuhifadhi mabadiliko kwenye faili yenyewe ya picha hii. Hamisha picha ili uyahifadhi katika nakala.
 image-close-anyway = Funga Hata Hivyo
 
 ## Markdown

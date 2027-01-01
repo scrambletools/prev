@@ -17,6 +17,7 @@ language-name = Română
 ## Common
 
 common-cancel = Anulează
+common-share = Partajează
 common-close = Închide
 common-save = Salvează
 
@@ -130,6 +131,7 @@ signature-tab-draw = Desenează
 signature-tab-type = Scrie
 signature-tab-image = Imagine
 signature-draw-hint = Semnează pe linie cu mouse-ul, stiloul sau touchpadul.
+signature-finger-hint = Semnează pe linie cu degetul sau cu un stilou.
 signature-your-name = Numele tău
 signature-image-hint = Alege o fotografie sau o scanare a semnăturii tale pe hârtie albă.
 signature-choose-image = Alege o imagine…
@@ -272,6 +274,7 @@ pages-paste = { $count ->
 }
 pages-crop = Decupează la selecție
 pages-select-all = Selectează toate paginile
+pages-select-several = Selectează mai multe pagini
 pages-delete = { $count ->
     [one] Șterge pagina
    *[other] Șterge paginile
@@ -349,6 +352,16 @@ pages-export-stopped = exportul s-a oprit
 
 app-start-hint = Deschide sau trage aici un fișier PDF, o imagine, un desen SVG sau un fișier Markdown.
 app-start-open = Deschide…
+phone-start-hint = Deschide un PDF, o imagine, Markdown sau text.
+phone-open-document = Deschide un PDF, Markdown sau text
+phone-open-image = Deschide o imagine
+phone-open-sample = Încearcă un exemplu
+phone-recent-gone = prev nu mai poate deschide { $name }. Este posibil să fi fost mutat sau șters.
+phone-save-copy = Salvează o copie
+phone-save-copy-files = Salvează o copie în Fișiere
+phone-discard = Renunță la modificări
+phone-changed-elsewhere = O altă aplicație a modificat acest fișier în timp ce îl editai.
+phone-save-refused = prev nu poate salva în acest fișier. { $reason }
 tab-new = Filă nouă
 tab-close = Închide fila
 tab-next = Fila următoare
@@ -438,6 +451,8 @@ dialog-choose-signatures = Alege dosarul de semnături
 dialog-choose-versions = Alege dosarul istoricului de versiuni
 dialog-choose-bookmarks = Alege fișierul de semne de carte
 dialog-choose-picture = Alegeți o imagine
+dialog-photos = Poze
+dialog-files = Fișiere
 
 ## Command line
 
@@ -649,6 +664,8 @@ image-close-body = { $count ->
     [one] Marcajele de pe o imagine durează doar cât timp fereastra ei este deschisă. Exportă imaginea ca să le păstrezi: marcajele sunt desenate în copia pe care o salvezi.
    *[other] Marcajele de pe imagini durează doar cât timp fereastra lor este deschisă. Exportă fiecare imagine ca să le păstrezi: marcajele sunt desenate în copia pe care o salvezi.
 }
+image-close-edits-title = Închizi fără să exporți modificările?
+image-close-edits-body = prev nu poate salva modificări chiar în fișierul acestei imagini. Exportă imaginea pentru a le păstra într-o copie.
 image-close-anyway = Închide oricum
 
 ## Markdown

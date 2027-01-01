@@ -137,6 +137,19 @@ pub async fn handed_over(
     Ok(if kept { name } else { PathBuf::new() })
 }
 
+/// Gives a picture just written to another app in place of keeping it, with `share`.
+pub async fn given(
+    share: bool,
+    written: impl Future<Output = Result<Result<PathBuf, String>, impl Sized>>,
+) -> Result<PathBuf, String> {
+    if !share {
+        return handed_over(written).await;
+    }
+    let stopped = |_| Err(crate::fl!("export-stopped"));
+    crate::device::share(&written.await.unwrap_or_else(stopped)?)?;
+    Ok(PathBuf::new())
+}
+
 fn path(file: File) -> Result<PathBuf, String> {
     if ON_PHONE {
         phone::local(&file).map_err(|error| error.to_string())

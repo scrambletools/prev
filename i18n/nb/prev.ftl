@@ -14,6 +14,7 @@ language-name = Norsk bokmål
 ## Common
 
 common-cancel = Avbryt
+common-share = Del
 common-close = Lukk
 common-save = Lagre
 
@@ -127,6 +128,7 @@ signature-tab-draw = Tegn
 signature-tab-type = Skriv
 signature-tab-image = Bilde
 signature-draw-hint = Signer på linjen med musen, pennen eller styreflaten.
+signature-finger-hint = Signer på linjen med fingeren eller en penn.
 signature-your-name = Navnet ditt
 signature-image-hint = Velg et bilde eller en skanning av signaturen din på hvitt papir.
 signature-choose-image = Velg bilde…
@@ -266,6 +268,7 @@ pages-paste = { $count ->
 }
 pages-crop = Beskjær til utvalg
 pages-select-all = Marker alle sider
+pages-select-several = Velg flere sider
 pages-delete = { $count ->
     [one] Slett side
    *[other] Slett sider
@@ -335,6 +338,16 @@ pages-export-stopped = eksporten stoppet
 
 app-start-hint = Åpne eller slipp en PDF-, bilde-, SVG- eller Markdown-fil.
 app-start-open = Åpne…
+phone-start-hint = Åpne en PDF, et bilde, Markdown eller tekst.
+phone-open-document = Åpne PDF, Markdown eller tekst
+phone-open-image = Åpne et bilde
+phone-open-sample = Prøv et eksempel
+phone-recent-gone = prev kan ikke lenger åpne { $name }. Filen kan ha blitt flyttet eller slettet.
+phone-save-copy = Lagre en kopi
+phone-save-copy-files = Lagre en kopi i Filer
+phone-discard = Forkast endringer
+phone-changed-elsewhere = En annen app endret denne filen mens du redigerte den.
+phone-save-refused = prev kan ikke lagre i denne filen. { $reason }
 tab-new = Ny fane
 tab-close = Lukk fane
 tab-next = Neste fane
@@ -420,6 +433,8 @@ dialog-choose-signatures = Velg mappen for signaturer
 dialog-choose-versions = Velg mappen for versjonslogg
 dialog-choose-bookmarks = Velg filen for bokmerker
 dialog-choose-picture = Velg et bilde
+dialog-photos = Bilder
+dialog-files = Filer
 
 ## Command line
 
@@ -631,6 +646,8 @@ image-close-body = { $count ->
     [one] Markering på et bilde varer bare mens vinduet er åpent. Eksporter bildet for å beholde den: Markeringen tegnes inn i kopien du lagrer.
    *[other] Markering på bilder varer bare mens vinduet er åpent. Eksporter hvert bilde for å beholde den: Markeringen tegnes inn i kopien du lagrer.
 }
+image-close-edits-title = Vil du lukke uten å eksportere endringene?
+image-close-edits-body = prev kan ikke lagre endringer i bildets egen fil. Eksporter bildet for å beholde dem i en kopi.
 image-close-anyway = Lukk likevel
 
 ## Markdown

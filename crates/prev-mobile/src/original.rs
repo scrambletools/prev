@@ -6,6 +6,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use prev::fl;
 use scramble_ui::mobile::File;
 
 #[derive(Debug, Clone)]
@@ -18,8 +19,8 @@ pub enum Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Changed => out.write_str("Another app changed this file while you edited it."),
-            Self::Refused(why) => write!(out, "prev can't save to this file. {why}"),
+            Self::Changed => out.write_str(&fl!("phone-changed-elsewhere")),
+            Self::Refused(why) => out.write_str(&fl!("phone-save-refused", reason = why.as_str())),
         }
     }
 }

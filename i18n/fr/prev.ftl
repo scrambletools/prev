@@ -18,6 +18,7 @@ language-name = Français
 ## Common
 
 common-cancel = Annuler
+common-share = Partager
 common-close = Fermer
 common-save = Enregistrer
 
@@ -147,6 +148,7 @@ signature-tab-draw = Dessiner
 signature-tab-type = Saisir
 signature-tab-image = Image
 signature-draw-hint = Signez sur la ligne avec la souris, un stylet ou le pavé tactile.
+signature-finger-hint = Signez sur la ligne avec le doigt ou un stylet.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Votre nom
 signature-image-hint = Choisissez une photo ou une numérisation de votre signature sur papier blanc.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Rogner selon la sélection
 pages-select-all = Sélectionner toutes les pages
+pages-select-several = Sélectionner plusieurs pages
 pages-delete = { $count ->
     [one] Supprimer la page
    *[other] Supprimer les pages
@@ -405,6 +408,16 @@ pages-export-stopped = l’exportation s’est interrompue
 # Under the app name in a window with no file open.
 app-start-hint = Ouvrez ou déposez un fichier PDF, image, SVG ou Markdown.
 app-start-open = Ouvrir…
+phone-start-hint = Ouvrez un PDF, une image, du Markdown ou du texte.
+phone-open-document = Ouvrir un PDF, du Markdown ou du texte
+phone-open-image = Ouvrir une image
+phone-open-sample = Essayer un exemple
+phone-recent-gone = prev ne peut plus ouvrir { $name }. Le fichier a peut-être été déplacé ou supprimé.
+phone-save-copy = Enregistrer une copie
+phone-save-copy-files = Enregistrer une copie dans Fichiers
+phone-discard = Abandonner les modifications
+phone-changed-elsewhere = Une autre app a modifié ce fichier pendant que vous le modifiiez.
+phone-save-refused = prev ne peut pas enregistrer dans ce fichier. { $reason }
 tab-new = Nouvel onglet
 tab-close = Fermer l'onglet
 tab-next = Onglet suivant
@@ -509,6 +522,8 @@ dialog-choose-signatures = Choisir le dossier des signatures
 dialog-choose-versions = Choisir le dossier de l’historique des versions
 dialog-choose-bookmarks = Choisir le fichier des signets
 dialog-choose-picture = Choisir une image
+dialog-photos = Photos
+dialog-files = Fichiers
 
 ## Command line
 
@@ -765,6 +780,8 @@ image-close-body = { $count ->
     [one] Les annotations d’une image ne sont conservées que tant que sa fenêtre est ouverte. Exportez l’image pour les garder : elles sont intégrées à la copie que vous enregistrez.
    *[other] Les annotations des images ne sont conservées que tant que leur fenêtre est ouverte. Exportez chaque image pour les garder : elles sont intégrées à la copie que vous enregistrez.
 }
+image-close-edits-title = Fermer sans exporter vos modifications ?
+image-close-edits-body = prev ne peut pas enregistrer de modifications dans le fichier de cette image. Exportez l’image pour les conserver dans une copie.
 image-close-anyway = Fermer quand même
 
 ## Markdown

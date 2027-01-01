@@ -18,6 +18,7 @@ language-name = Italiano
 ## Common
 
 common-cancel = Annulla
+common-share = Condividi
 common-close = Chiudi
 common-save = Salva
 
@@ -147,6 +148,7 @@ signature-tab-draw = Disegna
 signature-tab-type = Scrivi
 signature-tab-image = Immagine
 signature-draw-hint = Firma sulla linea con il mouse, la penna o il trackpad.
+signature-finger-hint = Firma sulla linea con il dito o una penna.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Il tuo nome
 signature-image-hint = Scegli una foto o una scansione della tua firma su carta bianca.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Ritaglia alla selezione
 pages-select-all = Seleziona tutte le pagine
+pages-select-several = Seleziona più pagine
 pages-delete = { $count ->
     [one] Elimina pagina
    *[other] Elimina pagine
@@ -405,6 +408,16 @@ pages-export-stopped = l'esportazione si è interrotta
 # Under the app name in a window with no file open.
 app-start-hint = Apri o trascina qui un file PDF, un'immagine, un file SVG o Markdown.
 app-start-open = Apri…
+phone-start-hint = Apri un PDF, un'immagine, Markdown o testo.
+phone-open-document = Apri un PDF, Markdown o testo
+phone-open-image = Apri un'immagine
+phone-open-sample = Prova un esempio
+phone-recent-gone = prev non può più aprire { $name }. Forse è stato spostato o eliminato.
+phone-save-copy = Salva una copia
+phone-save-copy-files = Salva una copia in File
+phone-discard = Ignora le modifiche
+phone-changed-elsewhere = Un'altra app ha modificato questo file mentre lo modificavi.
+phone-save-refused = prev non può salvare in questo file. { $reason }
 tab-new = Nuovo pannello
 tab-close = Chiudi pannello
 tab-next = Pannello successivo
@@ -506,6 +519,8 @@ dialog-choose-signatures = Scegli la cartella delle firme
 dialog-choose-versions = Scegli la cartella della cronologia versioni
 dialog-choose-bookmarks = Scegli il file dei segnalibri
 dialog-choose-picture = Scegli un’immagine
+dialog-photos = Foto
+dialog-files = File
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] Il markup su un'immagine dura solo finché la sua finestra è aperta. Esporta l'immagine per conservarlo: il markup viene disegnato nella copia che salvi.
    *[other] Il markup sulle immagini dura solo finché la loro finestra è aperta. Esporta ogni immagine per conservarlo: il markup viene disegnato nella copia che salvi.
 }
+image-close-edits-title = Chiudere senza esportare le modifiche?
+image-close-edits-body = prev non può salvare modifiche nel file di questa immagine. Esporta l'immagine per conservarle in una copia.
 image-close-anyway = Chiudi comunque
 
 ## Markdown

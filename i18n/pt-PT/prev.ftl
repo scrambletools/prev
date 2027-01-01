@@ -18,6 +18,7 @@ language-name = Português (Portugal)
 ## Common
 
 common-cancel = Cancelar
+common-share = Partilhar
 common-close = Fechar
 common-save = Guardar
 
@@ -131,6 +132,7 @@ signature-tab-draw = Desenhar
 signature-tab-type = Escrever
 signature-tab-image = Imagem
 signature-draw-hint = Assine sobre a linha com o rato, a caneta ou o painel tátil.
+signature-finger-hint = Assine sobre a linha com o dedo ou uma caneta.
 signature-your-name = O seu nome
 signature-image-hint = Escolha uma fotografia ou digitalização da sua assinatura em papel branco.
 signature-choose-image = Escolher imagem…
@@ -270,6 +272,7 @@ pages-paste = { $count ->
 }
 pages-crop = Recortar à seleção
 pages-select-all = Selecionar todas as páginas
+pages-select-several = Selecionar várias páginas
 pages-delete = { $count ->
     [one] Eliminar página
    *[other] Eliminar páginas
@@ -342,6 +345,16 @@ pages-export-stopped = a exportação foi interrompida
 
 app-start-hint = Abra ou largue aqui um ficheiro PDF, de imagem, SVG ou Markdown.
 app-start-open = Abrir…
+phone-start-hint = Abra um PDF, uma imagem, Markdown ou texto.
+phone-open-document = Abrir PDF, Markdown ou texto
+phone-open-image = Abrir uma imagem
+phone-open-sample = Experimentar um exemplo
+phone-recent-gone = O prev já não consegue abrir { $name }. O ficheiro pode ter sido movido ou apagado.
+phone-save-copy = Guardar uma cópia
+phone-save-copy-files = Guardar uma cópia em Ficheiros
+phone-discard = Ignorar alterações
+phone-changed-elsewhere = Outra aplicação alterou este ficheiro enquanto o editava.
+phone-save-refused = O prev não consegue guardar neste ficheiro. { $reason }
 tab-new = Novo separador
 tab-close = Fechar separador
 tab-next = Separador seguinte
@@ -430,6 +443,8 @@ dialog-choose-signatures = Escolha a pasta das assinaturas
 dialog-choose-versions = Escolha a pasta do histórico de versões
 dialog-choose-bookmarks = Escolha o ficheiro de marcadores
 dialog-choose-picture = Escolha uma imagem
+dialog-photos = Fotografias
+dialog-files = Ficheiros
 
 ## Command line
 
@@ -641,6 +656,8 @@ image-close-body = { $count ->
     [one] As marcações numa imagem só duram enquanto a respetiva janela estiver aberta. Exporte a imagem para as manter: as marcações são desenhadas na cópia que guardar.
    *[other] As marcações nas imagens só duram enquanto a respetiva janela estiver aberta. Exporte cada imagem para as manter: as marcações são desenhadas na cópia que guardar.
 }
+image-close-edits-title = Fechar sem exportar as alterações?
+image-close-edits-body = O prev não consegue guardar alterações no próprio ficheiro desta imagem. Exporte a imagem para as manter numa cópia.
 image-close-anyway = Fechar mesmo assim
 
 ## Markdown

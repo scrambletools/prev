@@ -18,6 +18,8 @@ language-name = English (US)
 ## Common
 
 common-cancel = Cancel
+# Hands the file to another app or person, through the phone's own share sheet.
+common-share = Share
 common-close = Close
 common-save = Save
 
@@ -412,6 +414,21 @@ pages-export-stopped = exporting stopped
 # Under the app name in a window with no file open.
 app-start-hint = Open or drop a PDF, image, SVG or Markdown file.
 app-start-open = Open…
+# The same on a phone or tablet, where nothing is dropped.
+phone-start-hint = Open a PDF, an image, Markdown or text.
+phone-open-document = Open a PDF, Markdown or text
+phone-open-image = Open an image
+# Opens a PDF that comes with prev, to try it with.
+phone-open-sample = Try a sample
+# $name is the name of a file in the list of recent files.
+phone-recent-gone = prev can't open { $name } any more. It may have been moved or deleted.
+# What to do when edits can't be saved to the file they belong to.
+phone-save-copy = Save a copy
+# Files is the iPhone's app for files.
+phone-save-copy-files = Save a copy in Files
+phone-discard = Discard changes
+phone-changed-elsewhere = Another app changed this file while you edited it.
+phone-save-refused = prev can't save to this file. { $reason }
 # Tabs: several documents in one window, as in a web browser.
 tab-new = New Tab
 tab-close = Close Tab
@@ -724,8 +741,6 @@ image-flip-horizontal = Flip horizontal
 image-flip-vertical = Flip vertical
 image-select = Rectangular selection
 image-crop = Crop to selection
-# The tool on a phone, and its button, which keeps the part inside the frame.
-image-crop-tool = Crop
 image-adjust-size-tool = Adjust size
 image-adjust-color-tool = Adjust color
 # Tooltip and panel title.

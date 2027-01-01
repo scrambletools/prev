@@ -18,6 +18,7 @@ language-name = Português (Brasil)
 ## Common
 
 common-cancel = Cancelar
+common-share = Compartilhar
 common-close = Fechar
 common-save = Salvar
 
@@ -147,6 +148,7 @@ signature-tab-draw = Desenhar
 signature-tab-type = Digitar
 signature-tab-image = Imagem
 signature-draw-hint = Assine na linha com o mouse, a caneta ou o touchpad.
+signature-finger-hint = Assine na linha com o dedo ou uma caneta.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Seu nome
 signature-image-hint = Escolha uma foto ou digitalização da sua assinatura em papel branco.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Recortar para a Seleção
 pages-select-all = Selecionar Todas as Páginas
+pages-select-several = Selecionar várias páginas
 pages-delete = { $count ->
     [one] Apagar Página
    *[other] Apagar Páginas
@@ -405,6 +408,16 @@ pages-export-stopped = a exportação foi interrompida
 # Under the app name in a window with no file open.
 app-start-hint = Abra ou solte um arquivo PDF, de imagem, SVG ou Markdown.
 app-start-open = Abrir…
+phone-start-hint = Abra um PDF, uma imagem, Markdown ou texto.
+phone-open-document = Abrir PDF, Markdown ou texto
+phone-open-image = Abrir uma imagem
+phone-open-sample = Experimentar um exemplo
+phone-recent-gone = O prev não consegue mais abrir { $name }. O arquivo pode ter sido movido ou apagado.
+phone-save-copy = Salvar uma cópia
+phone-save-copy-files = Salvar uma cópia em Arquivos
+phone-discard = Descartar alterações
+phone-changed-elsewhere = Outro app alterou este arquivo enquanto você o editava.
+phone-save-refused = O prev não consegue salvar neste arquivo. { $reason }
 tab-new = Nova aba
 tab-close = Fechar aba
 tab-next = Próxima aba
@@ -506,6 +519,8 @@ dialog-choose-signatures = Escolha a pasta de assinaturas
 dialog-choose-versions = Escolha a pasta do histórico de versões
 dialog-choose-bookmarks = Escolha o arquivo de marcadores
 dialog-choose-picture = Escolha uma imagem
+dialog-photos = Fotos
+dialog-files = Arquivos
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] As marcações em uma imagem só duram enquanto a janela dela estiver aberta. Exporte a imagem para mantê-las: as marcações são desenhadas na cópia que você salvar.
    *[other] As marcações em imagens só duram enquanto a janela delas estiver aberta. Exporte cada imagem para mantê-las: as marcações são desenhadas na cópia que você salvar.
 }
+image-close-edits-title = Fechar sem exportar as alterações?
+image-close-edits-body = O prev não consegue salvar alterações no próprio arquivo desta imagem. Exporte a imagem para mantê-las em uma cópia.
 image-close-anyway = Fechar Mesmo Assim
 
 ## Markdown

@@ -121,6 +121,8 @@ pub enum Message {
     ToggleBookmark(usize),
     OutlineLoaded(Vec<OutlineItem>),
     BenchIdleDone,
+    /// Gives the file to another app; on a phone, whose app does it.
+    Share,
     Print,
     PrintFinished(Result<(), String>),
     OpenUriFinished(Result<(), String>),
@@ -1140,6 +1142,7 @@ impl PdfWindow {
             Message::ToggleFloatingBars
             | Message::PageColors(_)
             | Message::OpenSettings
+            | Message::Share
             | Message::Open
             | Message::ToggleFullscreen
             | Message::CloseWindow

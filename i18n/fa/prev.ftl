@@ -18,6 +18,7 @@ language-name = فارسی
 ## Common
 
 common-cancel = لغو
+common-share = هم‌رسانی
 common-close = بستن
 common-save = ذخیره
 
@@ -147,6 +148,7 @@ signature-tab-draw = ترسیم
 signature-tab-type = تایپ
 signature-tab-image = تصویر
 signature-draw-hint = با موشواره، قلم یا صفحهٔ لمسی روی خط امضا کنید.
+signature-finger-hint = با انگشت یا قلم روی خط امضا کنید.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = نام شما
 signature-image-hint = عکس یا تصویر اسکن‌شده‌ای از امضای خود روی کاغذ سفید انتخاب کنید.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = برش به ناحیهٔ انتخاب‌شده
 pages-select-all = انتخاب همهٔ صفحه‌ها
+pages-select-several = انتخاب چند صفحه
 pages-delete = { $count ->
     [one] حذف صفحه
    *[other] حذف صفحه‌ها
@@ -405,6 +408,16 @@ pages-export-stopped = صادر کردن متوقف شد
 # Under the app name in a window with no file open.
 app-start-hint = یک پروندهٔ PDF، تصویر، SVG یا Markdown را باز کنید یا اینجا رها کنید.
 app-start-open = باز کردن…
+phone-start-hint = یک PDF، تصویر، Markdown یا متن باز کنید.
+phone-open-document = باز کردن PDF، Markdown یا متن
+phone-open-image = باز کردن تصویر
+phone-open-sample = امتحان یک نمونه
+phone-recent-gone = prev دیگر نمی‌تواند { $name } را باز کند. شاید جابه‌جا یا حذف شده باشد.
+phone-save-copy = ذخیرهٔ یک رونوشت
+phone-save-copy-files = ذخیرهٔ یک رونوشت در Files
+phone-discard = دور انداختن تغییرات
+phone-changed-elsewhere = هنگام ویرایش شما، برنامهٔ دیگری این پرونده را تغییر داد.
+phone-save-refused = prev نمی‌تواند در این پرونده ذخیره کند. { $reason }
 tab-new = زبانهٔ جدید
 tab-close = بستن زبانه
 tab-next = زبانهٔ بعدی
@@ -506,6 +519,8 @@ dialog-choose-signatures = پوشهٔ امضاها را انتخاب کنید
 dialog-choose-versions = پوشهٔ تاریخچهٔ نسخه‌ها را انتخاب کنید
 dialog-choose-bookmarks = پروندهٔ نشانک‌ها را انتخاب کنید
 dialog-choose-picture = یک تصویر انتخاب کنید
+dialog-photos = عکس‌ها
+dialog-files = پرونده‌ها
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] حاشیه‌نویسی روی تصویر فقط تا وقتی پنجره‌اش باز است باقی می‌ماند. برای نگه‌داشتن آن، تصویر را صادر کنید: حاشیه‌نویسی در نسخه‌ای که ذخیره می‌کنید ترسیم می‌شود.
    *[other] حاشیه‌نویسی روی تصویرها فقط تا وقتی پنجره‌شان باز است باقی می‌ماند. برای نگه‌داشتن آن، هر تصویر را صادر کنید: حاشیه‌نویسی در نسخه‌ای که ذخیره می‌کنید ترسیم می‌شود.
 }
+image-close-edits-title = بدون صادر کردن تغییرات بسته شود؟
+image-close-edits-body = prev نمی‌تواند تغییرات را در پروندهٔ خود این تصویر ذخیره کند. برای نگه داشتن آن‌ها در یک رونوشت، تصویر را صادر کنید.
 image-close-anyway = در هر حال بسته شود
 
 ## Markdown

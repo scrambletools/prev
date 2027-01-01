@@ -17,6 +17,7 @@ language-name = ไทย
 ## Common
 
 common-cancel = ยกเลิก
+common-share = แชร์
 common-close = ปิด
 common-save = บันทึก
 
@@ -130,6 +131,7 @@ signature-tab-draw = วาด
 signature-tab-type = พิมพ์
 signature-tab-image = รูปภาพ
 signature-draw-hint = เซ็นชื่อบนเส้นด้วยเมาส์ ปากกา หรือทัชแพด
+signature-finger-hint = เซ็นชื่อบนเส้นด้วยนิ้วหรือปากกา
 signature-your-name = ชื่อของคุณ
 signature-image-hint = เลือกรูปถ่ายหรือภาพสแกนลายเซ็นของคุณบนกระดาษสีขาว
 signature-choose-image = เลือกรูปภาพ…
@@ -263,6 +265,7 @@ pages-paste = { $count ->
 }
 pages-crop = ครอบตัดตามส่วนที่เลือก
 pages-select-all = เลือกทุกหน้า
+pages-select-several = เลือกหลายหน้า
 pages-delete = { $count ->
    *[other] ลบหน้า
 }
@@ -327,6 +330,16 @@ pages-export-stopped = การส่งออกหยุดลง
 
 app-start-hint = เปิดหรือวางไฟล์ PDF รูปภาพ SVG หรือ Markdown
 app-start-open = เปิด…
+phone-start-hint = เปิดไฟล์ PDF รูปภาพ Markdown หรือข้อความ
+phone-open-document = เปิด PDF, Markdown หรือข้อความ
+phone-open-image = เปิดรูปภาพ
+phone-open-sample = ลองไฟล์ตัวอย่าง
+phone-recent-gone = prev เปิด { $name } ไม่ได้อีกแล้ว ไฟล์อาจถูกย้ายหรือลบไป
+phone-save-copy = บันทึกสำเนา
+phone-save-copy-files = บันทึกสำเนาไปยังแอปไฟล์
+phone-discard = ทิ้งการเปลี่ยนแปลง
+phone-changed-elsewhere = แอปอื่นเปลี่ยนแปลงไฟล์นี้ขณะที่คุณกำลังแก้ไข
+phone-save-refused = prev บันทึกลงในไฟล์นี้ไม่ได้ { $reason }
 tab-new = แท็บใหม่
 tab-close = ปิดแท็บ
 tab-next = แท็บถัดไป
@@ -412,6 +425,8 @@ dialog-choose-signatures = เลือกโฟลเดอร์ลายเ�
 dialog-choose-versions = เลือกโฟลเดอร์ประวัติเวอร์ชัน
 dialog-choose-bookmarks = เลือกไฟล์บุ๊กมาร์ก
 dialog-choose-picture = เลือกรูปภาพ
+dialog-photos = รูปภาพ
+dialog-files = ไฟล์
 
 ## Command line
 
@@ -622,6 +637,8 @@ image-close-title = ปิดโดยไม่ส่งออกมาร์ก
 image-close-body = { $count ->
    *[other] มาร์กอัปบนรูปภาพจะอยู่เฉพาะขณะที่หน้าต่างของรูปภาพเปิดอยู่ ส่งออกรูปภาพเพื่อเก็บมาร์กอัปไว้ มาร์กอัปจะถูกวาดลงในสำเนาที่คุณบันทึก
 }
+image-close-edits-title = ปิดโดยไม่ส่งออกการเปลี่ยนแปลงหรือไม่
+image-close-edits-body = prev บันทึกการเปลี่ยนแปลงลงในไฟล์ของรูปภาพนี้ไม่ได้ ส่งออกรูปภาพเพื่อเก็บการเปลี่ยนแปลงไว้ในสำเนา
 image-close-anyway = ปิดเลย
 
 ## Markdown

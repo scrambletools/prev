@@ -5,6 +5,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,22 @@ struct Index {
     path: PathBuf,
     #[serde(default, rename = "version")]
     versions: Vec<Version>,
+}
+
+/// Copies of files, and the names they are known by.
+static COPIES: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
+
+/// From now on the versions of `copy` are those of the file it was made from.
+pub fn know_as(copy: &Path, file: &Path) {
+    let mut copies = COPIES.lock().unwrap_or_else(PoisonError::into_inner);
+    copies.retain(|(known, _)| known != copy);
+    copies.push((copy.to_owned(), file.to_owned()));
+}
+
+fn known(document: &Path) -> PathBuf {
+    let copies = COPIES.lock().unwrap_or_else(PoisonError::into_inner);
+    let file = copies.iter().find(|(copy, _)| copy == document);
+    file.map_or(document, |(_, file)| file).to_owned()
 }
 
 pub struct VersionStore {
@@ -73,17 +90,20 @@ impl VersionStore {
     }
 
     fn folder(&self, document: &Path) -> PathBuf {
-        self.root
-            .join(format!("{:016x}", stable_hash(&path_bytes(document))))
+        self.root.join(format!(
+            "{:016x}",
+            stable_hash(&path_bytes(&known(document)))
+        ))
     }
 
     fn load_index(&self, document: &Path) -> Index {
+        let path = known(document);
         let index = std::fs::read_to_string(self.folder(document).join(INDEX))
             .ok()
             .and_then(|text| toml::from_str::<Index>(&text).ok())
-            .filter(|index| index.path == document);
+            .filter(|index| index.path == path);
         index.unwrap_or_else(|| Index {
-            path: document.to_path_buf(),
+            path,
             versions: Vec::new(),
         })
     }
@@ -248,6 +268,20 @@ mod tests {
         let document = dir.path().join("photo.jpg");
         std::fs::write(&document, b"first").unwrap();
         (dir, store, document)
+    }
+
+    #[test]
+    fn versions_stay_with_the_file_a_copy_was_made_from() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = VersionStore::new(dir.path().join("versions"));
+        let [first, second] = ["first", "second"].map(|name| dir.path().join(name));
+        for copy in [&first, &second] {
+            std::fs::write(copy, "text").unwrap();
+            know_as(copy, Path::new("content://files/7"));
+        }
+        store.keep(&first).unwrap();
+        assert_eq!(store.list(&second).len(), 1);
+        assert!(store.list(Path::new("content://files/8")).is_empty());
     }
 
     #[test]

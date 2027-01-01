@@ -18,6 +18,7 @@ language-name = বাংলা
 ## Common
 
 common-cancel = বাতিল করুন
+common-share = শেয়ার করুন
 common-close = বন্ধ করুন
 common-save = সংরক্ষণ করুন
 
@@ -131,6 +132,7 @@ signature-tab-draw = আঁকুন
 signature-tab-type = টাইপ করুন
 signature-tab-image = ছবি
 signature-draw-hint = রেখার উপরে আপনার মাউস, পেন বা টাচপ্যাড দিয়ে স্বাক্ষর করুন।
+signature-finger-hint = রেখার উপরে আঙুল বা পেন দিয়ে স্বাক্ষর করুন।
 signature-your-name = আপনার নাম
 signature-image-hint = সাদা কাগজে করা আপনার স্বাক্ষরের একটি ছবি বা স্ক্যান বেছে নিন।
 signature-choose-image = ছবি বেছে নিন…
@@ -270,6 +272,7 @@ pages-paste = { $count ->
 }
 pages-crop = নির্বাচন অনুযায়ী ক্রপ করুন
 pages-select-all = সব পৃষ্ঠা নির্বাচন করুন
+pages-select-several = একাধিক পৃষ্ঠা নির্বাচন করুন
 pages-delete = { $count ->
     [one] পৃষ্ঠা মুছুন
    *[other] পৃষ্ঠাগুলো মুছুন
@@ -339,6 +342,16 @@ pages-export-stopped = রপ্তানি থেমে গেছে
 
 app-start-hint = একটি PDF, ছবি, SVG বা Markdown ফাইল খুলুন অথবা এখানে ছেড়ে দিন।
 app-start-open = খুলুন…
+phone-start-hint = একটি PDF, ছবি, Markdown বা টেক্সট খুলুন।
+phone-open-document = PDF, Markdown বা টেক্সট খুলুন
+phone-open-image = ছবি খুলুন
+phone-open-sample = একটি নমুনা দেখুন
+phone-recent-gone = prev আর { $name } খুলতে পারছে না। ফাইলটি হয়তো সরানো বা মুছে ফেলা হয়েছে।
+phone-save-copy = একটি কপি সংরক্ষণ করুন
+phone-save-copy-files = Files-এ একটি কপি সংরক্ষণ করুন
+phone-discard = পরিবর্তন বাতিল করুন
+phone-changed-elsewhere = আপনি সম্পাদনা করার সময় অন্য একটি অ্যাপ এই ফাইলটি পরিবর্তন করেছে।
+phone-save-refused = prev এই ফাইলে সংরক্ষণ করতে পারছে না। { $reason }
 tab-new = নতুন ট্যাব
 tab-close = ট্যাব বন্ধ করুন
 tab-next = পরের ট্যাব
@@ -424,6 +437,8 @@ dialog-choose-signatures = স্বাক্ষরের ফোল্ডার 
 dialog-choose-versions = সংস্করণ ইতিহাসের ফোল্ডার বেছে নিন
 dialog-choose-bookmarks = বুকমার্ক ফাইল বেছে নিন
 dialog-choose-picture = একটি ছবি বেছে নিন
+dialog-photos = ফটো
+dialog-files = ফাইল
 
 ## Command line
 
@@ -635,6 +650,8 @@ image-close-body = { $count ->
     [one] ছবির মার্কআপ শুধু তার উইন্ডো খোলা থাকা পর্যন্ত থাকে। এটি রাখতে ছবিটি রপ্তানি করুন: মার্কআপটি আপনার সংরক্ষিত কপিতে এঁকে দেওয়া হয়।
    *[other] ছবিগুলোর মার্কআপ শুধু তাদের উইন্ডো খোলা থাকা পর্যন্ত থাকে। এটি রাখতে প্রতিটি ছবি রপ্তানি করুন: মার্কআপটি আপনার সংরক্ষিত কপিতে এঁকে দেওয়া হয়।
 }
+image-close-edits-title = পরিবর্তনগুলি রপ্তানি না করেই বন্ধ করবেন?
+image-close-edits-body = prev এই ছবির নিজের ফাইলে পরিবর্তন সংরক্ষণ করতে পারে না। সেগুলি একটি কপিতে রাখতে ছবিটি রপ্তানি করুন।
 image-close-anyway = তবুও বন্ধ করুন
 
 ## Markdown

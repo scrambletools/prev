@@ -14,6 +14,7 @@ language-name = Svenska
 ## Common
 
 common-cancel = Avbryt
+common-share = Dela
 common-close = Stäng
 common-save = Spara
 
@@ -127,6 +128,7 @@ signature-tab-draw = Rita
 signature-tab-type = Skriv
 signature-tab-image = Bild
 signature-draw-hint = Signera på linjen med musen, pennan eller styrplattan.
+signature-finger-hint = Signera på linjen med fingret eller en penna.
 signature-your-name = Ditt namn
 signature-image-hint = Välj ett foto eller en skanning av din signatur på vitt papper.
 signature-choose-image = Välj bild…
@@ -266,6 +268,7 @@ pages-paste = { $count ->
 }
 pages-crop = Beskär till markering
 pages-select-all = Markera alla sidor
+pages-select-several = Välj flera sidor
 pages-delete = { $count ->
     [one] Radera sida
    *[other] Radera sidor
@@ -335,6 +338,16 @@ pages-export-stopped = exporten avbröts
 
 app-start-hint = Öppna eller släpp en PDF-, bild-, SVG- eller Markdown-fil.
 app-start-open = Öppna…
+phone-start-hint = Öppna en PDF, en bild, Markdown eller text.
+phone-open-document = Öppna PDF, Markdown eller text
+phone-open-image = Öppna en bild
+phone-open-sample = Prova ett exempel
+phone-recent-gone = prev kan inte längre öppna { $name }. Filen kan ha flyttats eller raderats.
+phone-save-copy = Spara en kopia
+phone-save-copy-files = Spara en kopia i Filer
+phone-discard = Släng ändringar
+phone-changed-elsewhere = En annan app ändrade filen medan du redigerade den.
+phone-save-refused = prev kan inte spara i den här filen. { $reason }
 tab-new = Ny flik
 tab-close = Stäng flik
 tab-next = Nästa flik
@@ -420,6 +433,8 @@ dialog-choose-signatures = Välj mappen för signaturer
 dialog-choose-versions = Välj mappen för versionshistorik
 dialog-choose-bookmarks = Välj filen för bokmärken
 dialog-choose-picture = Välj en bild
+dialog-photos = Bilder
+dialog-files = Filer
 
 ## Command line
 
@@ -631,6 +646,8 @@ image-close-body = { $count ->
     [one] Märkning på en bild finns bara kvar medan fönstret är öppet. Exportera bilden för att behålla den: märkningen ritas in i kopian du sparar.
    *[other] Märkning på bilder finns bara kvar medan fönstret är öppet. Exportera varje bild för att behålla den: märkningen ritas in i kopian du sparar.
 }
+image-close-edits-title = Stänga utan att exportera ändringarna?
+image-close-edits-body = prev kan inte spara ändringar i bildens egen fil. Exportera bilden för att behålla dem i en kopia.
 image-close-anyway = Stäng ändå
 
 ## Markdown

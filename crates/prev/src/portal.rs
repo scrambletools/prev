@@ -1048,8 +1048,8 @@ mod other {
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]
-    pub async fn print(_path: PathBuf, _title: String) -> Result<(), String> {
-        Err(crate::fl!("print-unavailable"))
+    pub async fn print(path: PathBuf, title: String) -> Result<(), String> {
+        crate::device::print(&path, &title)
     }
 
     /// Prints the PDF at `path` without the dialog, named `title` in the

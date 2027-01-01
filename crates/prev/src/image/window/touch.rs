@@ -89,6 +89,35 @@ impl ImageWindow {
         self.writes
     }
 
+    /// Hands what is shown to another app, where the file does not hold it all; `None` where it does.
+    pub fn share_edited(&mut self) -> Option<Task<Message>> {
+        let marked = self.markup();
+        let marked = marked.is_some_and(|markup| markup.window.has_annotations());
+        if !marked && !self.edits_unexported() {
+            return None;
+        }
+        let choice = match self.items[self.current].source {
+            Source::Raster(format) => editor::default_format_choice(format, false),
+            Source::Svg => "png",
+        };
+        let format = editor::format_for_choice(choice, editor::DEFAULT_QUALITY_CHOICE)?;
+        let name = editor::export_name(self.current_path(), choice);
+        let path = match crate::dialog::phone::fresh("made") {
+            Ok(folder) => folder.join(name),
+            Err(error) => {
+                self.notice = Some(error.to_string());
+                return Some(Task::none());
+            }
+        };
+        Some(self.run_export(PendingExport {
+            path,
+            format,
+            format_choice: choice.to_owned(),
+            scale: None,
+            share: true,
+        }))
+    }
+
     fn state(&self) -> (u64, u64) {
         let editor = self.shown().and_then(|shown| shown.editor.as_ref());
         (self.writes, editor.map_or(0, |editor| editor.generation))
@@ -439,6 +468,13 @@ impl ImageWindow {
                 Entry::item(crate::fl!("image-export"), Message::Export).icon(Icon::FileExport),
             );
         }
+        if self.shown().is_some() {
+            entries.extend([
+                Entry::item(crate::fl!("common-share"), Message::Share).icon(Icon::Upload),
+                Entry::item(crate::fl!("menu-print"), Message::Print).icon(Icon::Print),
+                Entry::divider(),
+            ]);
+        }
         entries.push(Entry::item(crate::fl!("action-open"), Message::Open).icon(Icon::FolderOpen));
         bar.push(
             dropdown::icon_menu(Icon::MoreVert, entries)
@@ -460,7 +496,7 @@ impl ImageWindow {
         if self.selecting {
             let cancel = ui::button(Kind::Text, crate::fl!("common-cancel"))
                 .on_press(touch(TouchMessage::Select(false)));
-            let crop = ui::with_icon(Kind::Filled, Icon::Crop, crate::fl!("image-crop-tool"))
+            let crop = ui::with_icon(Kind::Filled, Icon::Crop, crate::fl!("menu-crop"))
                 .on_press(Message::Edit(Edit::Crop));
             return Some(phone::bottom(
                 row(vec![cancel.into()]),
@@ -478,7 +514,7 @@ impl ImageWindow {
         let tools = vec![
             tool(
                 Icon::Crop,
-                crate::fl!("image-crop-tool"),
+                crate::fl!("menu-crop"),
                 touch(TouchMessage::Select(true)),
             ),
             edit(

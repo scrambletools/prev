@@ -18,6 +18,7 @@ language-name = Bahasa Melayu
 ## Common
 
 common-cancel = Batal
+common-share = Kongsi
 common-close = Tutup
 common-save = Simpan
 
@@ -131,6 +132,7 @@ signature-tab-draw = Lukis
 signature-tab-type = Taip
 signature-tab-image = Imej
 signature-draw-hint = Tandatangani pada garisan dengan tetikus, pen atau pad sentuh anda.
+signature-finger-hint = Tandatangani pada garisan dengan jari atau pen.
 signature-your-name = Nama anda
 signature-image-hint = Pilih foto atau imbasan tandatangan anda di atas kertas putih.
 signature-choose-image = Pilih Imej…
@@ -264,6 +266,7 @@ pages-paste = { $count ->
 }
 pages-crop = Kerat mengikut Pilihan
 pages-select-all = Pilih Semua Halaman
+pages-select-several = Pilih beberapa halaman
 pages-delete = { $count ->
    *[other] Padam Halaman
 }
@@ -328,6 +331,16 @@ pages-export-stopped = pengeksportan terhenti
 
 app-start-hint = Buka atau lepaskan fail PDF, imej, SVG atau Markdown.
 app-start-open = Buka…
+phone-start-hint = Buka PDF, imej, Markdown atau teks.
+phone-open-document = Buka PDF, Markdown atau teks
+phone-open-image = Buka imej
+phone-open-sample = Cuba sampel
+phone-recent-gone = prev tidak dapat lagi membuka { $name }. Mungkin fail itu telah dialihkan atau dipadam.
+phone-save-copy = Simpan salinan
+phone-save-copy-files = Simpan salinan dalam Fail
+phone-discard = Buang perubahan
+phone-changed-elsewhere = Apl lain mengubah fail ini semasa anda mengeditnya.
+phone-save-refused = prev tidak dapat menyimpan ke dalam fail ini. { $reason }
 tab-new = Tab Baharu
 tab-close = Tutup Tab
 tab-next = Tab Seterusnya
@@ -413,6 +426,8 @@ dialog-choose-signatures = Pilih folder tandatangan
 dialog-choose-versions = Pilih folder sejarah versi
 dialog-choose-bookmarks = Pilih fail penanda buku
 dialog-choose-picture = Pilih imej
+dialog-photos = Foto
+dialog-files = Fail
 
 ## Command line
 
@@ -623,6 +638,8 @@ image-close-title = Tutup tanpa mengeksport penandaan?
 image-close-body = { $count ->
    *[other] Penandaan pada imej hanya kekal selagi tetingkapnya terbuka. Eksport imej untuk menyimpan penandaan: penandaan dilukis ke dalam salinan yang anda simpan.
 }
+image-close-edits-title = Tutup tanpa mengeksport perubahan anda?
+image-close-edits-body = prev tidak dapat menyimpan perubahan ke dalam fail imej ini sendiri. Eksport imej untuk mengekalkannya dalam salinan.
 image-close-anyway = Tutup Juga
 
 ## Markdown

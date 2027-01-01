@@ -18,6 +18,7 @@ language-name = Nederlands
 ## Common
 
 common-cancel = Annuleren
+common-share = Deel
 common-close = Sluiten
 common-save = Opslaan
 
@@ -147,6 +148,7 @@ signature-tab-draw = Tekenen
 signature-tab-type = Typen
 signature-tab-image = Afbeelding
 signature-draw-hint = Onderteken op de lijn met je muis, pen of touchpad.
+signature-finger-hint = Onderteken op de lijn met je vinger of een pen.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Je naam
 signature-image-hint = Kies een foto of scan van je handtekening op wit papier.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Bijsnijden tot selectie
 pages-select-all = Alle pagina's selecteren
+pages-select-several = Meerdere pagina's selecteren
 pages-delete = { $count ->
     [one] Pagina verwijderen
    *[other] Pagina's verwijderen
@@ -405,6 +408,16 @@ pages-export-stopped = exporteren is gestopt
 # Under the app name in a window with no file open.
 app-start-hint = Open of sleep een PDF, afbeelding, SVG- of Markdown-bestand hierheen.
 app-start-open = Openen…
+phone-start-hint = Open een PDF, afbeelding, Markdown of tekst.
+phone-open-document = PDF, Markdown of tekst openen
+phone-open-image = Afbeelding openen
+phone-open-sample = Voorbeeld proberen
+phone-recent-gone = prev kan { $name } niet meer openen. Het bestand is misschien verplaatst of verwijderd.
+phone-save-copy = Kopie bewaren
+phone-save-copy-files = Kopie bewaren in Bestanden
+phone-discard = Wijzigingen weggooien
+phone-changed-elsewhere = Een andere app heeft dit bestand gewijzigd terwijl je het bewerkte.
+phone-save-refused = prev kan niet in dit bestand opslaan. { $reason }
 tab-new = Nieuw tabblad
 tab-close = Sluit tabblad
 tab-next = Volgend tabblad
@@ -509,6 +522,8 @@ dialog-choose-signatures = Kies de map voor handtekeningen
 dialog-choose-versions = Kies de map voor de versiegeschiedenis
 dialog-choose-bookmarks = Kies het bestand voor bladwijzers
 dialog-choose-picture = Kies een afbeelding
+dialog-photos = Foto's
+dialog-files = Bestanden
 
 ## Command line
 
@@ -765,6 +780,8 @@ image-close-body = { $count ->
     [one] Annotaties op een afbeelding blijven alleen bestaan zolang het venster open is. Exporteer de afbeelding om ze te behouden: de annotaties worden getekend in de kopie die je opslaat.
    *[other] Annotaties op afbeeldingen blijven alleen bestaan zolang hun venster open is. Exporteer elke afbeelding om ze te behouden: de annotaties worden getekend in de kopie die je opslaat.
 }
+image-close-edits-title = Sluiten zonder je wijzigingen te exporteren?
+image-close-edits-body = prev kan wijzigingen niet in het bestand van deze afbeelding opslaan. Exporteer de afbeelding om ze in een kopie te bewaren.
 image-close-anyway = Toch sluiten
 
 ## Markdown

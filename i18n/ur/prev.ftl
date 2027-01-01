@@ -17,6 +17,7 @@ language-name = اردو
 ## Common
 
 common-cancel = منسوخ کریں
+common-share = شیئر کریں
 common-close = بند کریں
 common-save = محفوظ کریں
 
@@ -130,6 +131,7 @@ signature-tab-draw = ڈرا کریں
 signature-tab-type = ٹائپ کریں
 signature-tab-image = تصویر
 signature-draw-hint = لکیر پر اپنے ماؤس، قلم یا ٹچ پیڈ سے دستخط کریں۔
+signature-finger-hint = لکیر پر اپنی انگلی یا قلم سے دستخط کریں۔
 signature-your-name = آپ کا نام
 signature-image-hint = سفید کاغذ پر اپنے دستخط کی تصویر یا اسکین منتخب کریں۔
 signature-choose-image = تصویر منتخب کریں…
@@ -269,6 +271,7 @@ pages-paste = { $count ->
 }
 pages-crop = انتخاب تک تراشیں
 pages-select-all = تمام صفحات منتخب کریں
+pages-select-several = کئی صفحات منتخب کریں
 pages-delete = { $count ->
     [one] صفحہ حذف کریں
    *[other] صفحات حذف کریں
@@ -341,6 +344,16 @@ pages-export-stopped = برآمد کرنا رک گیا
 
 app-start-hint = کوئی PDF، تصویر، SVG یا Markdown فائل کھولیں یا یہاں ڈراپ کریں۔
 app-start-open = کھولیں…
+phone-start-hint = کوئی PDF، تصویر، Markdown یا متن کھولیں۔
+phone-open-document = PDF، Markdown یا متن کھولیں
+phone-open-image = تصویر کھولیں
+phone-open-sample = ایک نمونہ آزمائیں
+phone-recent-gone = prev اب { $name } نہیں کھول سکتا۔ ہو سکتا ہے کہ اسے منتقل یا حذف کر دیا گیا ہو۔
+phone-save-copy = ایک نقل محفوظ کریں
+phone-save-copy-files = Files میں ایک نقل محفوظ کریں
+phone-discard = تبدیلیاں رد کریں
+phone-changed-elsewhere = آپ کی ترمیم کے دوران کسی دوسری ایپ نے یہ فائل بدل دی۔
+phone-save-refused = prev اس فائل میں محفوظ نہیں کر سکتا۔ { $reason }
 tab-new = نیا ٹیب
 tab-close = ٹیب بند کریں
 tab-next = اگلا ٹیب
@@ -426,6 +439,8 @@ dialog-choose-signatures = دستخطوں کا فولڈر منتخب کریں
 dialog-choose-versions = ورژن ہسٹری کا فولڈر منتخب کریں
 dialog-choose-bookmarks = بک مارکس کی فائل منتخب کریں
 dialog-choose-picture = ایک تصویر منتخب کریں
+dialog-photos = تصاویر
+dialog-files = فائلیں
 
 ## Command line
 
@@ -637,6 +652,8 @@ image-close-body = { $count ->
     [one] تصویر پر مارک اپ صرف اس وقت تک رہتا ہے جب تک اس کی ونڈو کھلی ہو۔ اسے رکھنے کے لیے تصویر برآمد کریں: مارک اپ اس کاپی میں شامل ہو جاتا ہے جو آپ محفوظ کرتے ہیں۔
    *[other] تصاویر پر مارک اپ صرف اس وقت تک رہتا ہے جب تک ان کی ونڈو کھلی ہو۔ اسے رکھنے کے لیے ہر تصویر برآمد کریں: مارک اپ اس کاپی میں شامل ہو جاتا ہے جو آپ محفوظ کرتے ہیں۔
 }
+image-close-edits-title = اپنی تبدیلیاں برآمد کیے بغیر بند کریں؟
+image-close-edits-body = prev اس تصویر کی اپنی فائل میں تبدیلیاں محفوظ نہیں کر سکتا۔ انہیں ایک نقل میں رکھنے کے لیے تصویر برآمد کریں۔
 image-close-anyway = پھر بھی بند کریں
 
 ## Markdown

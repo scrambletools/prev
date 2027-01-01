@@ -18,6 +18,7 @@ language-name = 繁體中文
 ## Common
 
 common-cancel = 取消
+common-share = 分享
 common-close = 關閉
 common-save = 儲存
 
@@ -147,6 +148,7 @@ signature-tab-draw = 手寫
 signature-tab-type = 鍵入
 signature-tab-image = 影像
 signature-draw-hint = 使用滑鼠、觸控筆或觸控板在線上簽名。
+signature-finger-hint = 用手指或觸控筆在線上簽名。
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = 你的姓名
 signature-image-hint = 選擇一張寫在白紙上的簽名照片或掃描檔。
@@ -312,6 +314,7 @@ pages-copy = 複製頁面
 pages-paste = 貼上 { $count } 個頁面
 pages-crop = 裁切為選取範圍
 pages-select-all = 選取所有頁面
+pages-select-several = 選取多個頁面
 pages-delete = 刪除頁面
 pages-apply-redactions = 套用塗黑…
 pages-no-copied = 沒有可貼上的已複製頁面。
@@ -378,6 +381,16 @@ pages-export-stopped = 輸出已中斷
 # Under the app name in a window with no file open.
 app-start-hint = 開啟或拖入 PDF、影像、SVG 或 Markdown 檔案。
 app-start-open = 開啟…
+phone-start-hint = 開啟 PDF、影像、Markdown 或文字。
+phone-open-document = 開啟 PDF、Markdown 或文字
+phone-open-image = 開啟影像
+phone-open-sample = 試用範例
+phone-recent-gone = prev 無法再開啟「{ $name }」。該檔案可能已移動或刪除。
+phone-save-copy = 儲存副本
+phone-save-copy-files = 將副本儲存到「檔案」
+phone-discard = 捨棄變更
+phone-changed-elsewhere = 在你編輯時，另一個 App 變更了此檔案。
+phone-save-refused = prev 無法儲存到此檔案。{ $reason }
 tab-new = 新增分頁
 tab-close = 關閉分頁
 tab-next = 下一個分頁
@@ -479,6 +492,8 @@ dialog-choose-signatures = 選擇簽名資料夾
 dialog-choose-versions = 選擇版本記錄資料夾
 dialog-choose-bookmarks = 選擇書籤檔案
 dialog-choose-picture = 選擇圖片
+dialog-photos = 照片
+dialog-files = 檔案
 
 ## Command line
 
@@ -732,6 +747,8 @@ image-size-mb = { $size } MB
 # how many images have such markup.
 image-close-title = 要關閉而不輸出標示嗎？
 image-close-body = 影像上的標示只會在其視窗開啟期間保留。若要保留標示，請輸出影像：標示會繪製到你儲存的副本中。
+image-close-edits-title = 要關閉而不輸出變更嗎？
+image-close-edits-body = prev 無法將變更儲存到此影像本身的檔案。輸出影像即可將變更保留在副本中。
 image-close-anyway = 仍要關閉
 
 ## Markdown

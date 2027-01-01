@@ -18,6 +18,7 @@ language-name = Tiếng Việt
 ## Common
 
 common-cancel = Hủy
+common-share = Chia sẻ
 common-close = Đóng
 common-save = Lưu
 
@@ -131,6 +132,7 @@ signature-tab-draw = Vẽ
 signature-tab-type = Nhập
 signature-tab-image = Hình ảnh
 signature-draw-hint = Ký lên đường kẻ bằng chuột, bút hoặc bàn di chuột.
+signature-finger-hint = Ký lên đường kẻ bằng ngón tay hoặc bút.
 signature-your-name = Tên của bạn
 signature-image-hint = Chọn ảnh chụp hoặc bản quét chữ ký của bạn trên giấy trắng.
 signature-choose-image = Chọn hình ảnh…
@@ -264,6 +266,7 @@ pages-paste = { $count ->
 }
 pages-crop = Cắt theo vùng chọn
 pages-select-all = Chọn tất cả các trang
+pages-select-several = Chọn nhiều trang
 pages-delete = { $count ->
    *[other] Xóa trang
 }
@@ -328,6 +331,16 @@ pages-export-stopped = việc xuất đã dừng
 
 app-start-hint = Mở hoặc thả tệp PDF, hình ảnh, SVG hoặc Markdown.
 app-start-open = Mở…
+phone-start-hint = Mở tệp PDF, hình ảnh, Markdown hoặc văn bản.
+phone-open-document = Mở PDF, Markdown hoặc văn bản
+phone-open-image = Mở hình ảnh
+phone-open-sample = Dùng thử tệp mẫu
+phone-recent-gone = prev không thể mở { $name } nữa. Tệp có thể đã bị di chuyển hoặc xóa.
+phone-save-copy = Lưu bản sao
+phone-save-copy-files = Lưu bản sao vào Tệp
+phone-discard = Bỏ các thay đổi
+phone-changed-elsewhere = Một ứng dụng khác đã thay đổi tệp này trong khi bạn chỉnh sửa.
+phone-save-refused = prev không thể lưu vào tệp này. { $reason }
 tab-new = Thẻ mới
 tab-close = Đóng thẻ
 tab-next = Thẻ tiếp theo
@@ -413,6 +426,8 @@ dialog-choose-signatures = Chọn thư mục chữ ký
 dialog-choose-versions = Chọn thư mục lịch sử phiên bản
 dialog-choose-bookmarks = Chọn tệp dấu trang
 dialog-choose-picture = Chọn một hình ảnh
+dialog-photos = Ảnh
+dialog-files = Tệp
 
 ## Command line
 
@@ -623,6 +638,8 @@ image-close-title = Đóng mà không xuất phần đánh dấu?
 image-close-body = { $count ->
    *[other] Phần đánh dấu trên hình ảnh chỉ tồn tại khi cửa sổ còn mở. Hãy xuất hình ảnh để giữ lại: phần đánh dấu sẽ được vẽ vào bản sao bạn lưu.
 }
+image-close-edits-title = Đóng mà không xuất các thay đổi?
+image-close-edits-body = prev không thể lưu thay đổi vào chính tệp của hình ảnh này. Hãy xuất hình ảnh để giữ các thay đổi trong một bản sao.
 image-close-anyway = Vẫn đóng
 
 ## Markdown

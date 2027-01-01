@@ -17,6 +17,7 @@ language-name = Čeština
 ## Common
 
 common-cancel = Zrušit
+common-share = Sdílet
 common-close = Zavřít
 common-save = Uložit
 
@@ -130,6 +131,7 @@ signature-tab-draw = Kreslit
 signature-tab-type = Napsat
 signature-tab-image = Obrázek
 signature-draw-hint = Podepište se na čáru myší, perem nebo touchpadem.
+signature-finger-hint = Podepište se na čáru prstem nebo perem.
 signature-your-name = Vaše jméno
 signature-image-hint = Vyberte fotku nebo sken svého podpisu na bílém papíře.
 signature-choose-image = Vybrat obrázek…
@@ -277,6 +279,7 @@ pages-paste = { $count ->
 }
 pages-crop = Oříznout podle výběru
 pages-select-all = Vybrat všechny stránky
+pages-select-several = Vybrat více stránek
 pages-delete = { $count ->
     [one] Smazat stránku
     [few] Smazat stránky
@@ -356,6 +359,16 @@ pages-export-stopped = export byl přerušen
 
 app-start-hint = Otevřete nebo sem přetáhněte soubor PDF, obrázek, SVG nebo Markdown.
 app-start-open = Otevřít…
+phone-start-hint = Otevřete PDF, obrázek, Markdown nebo text.
+phone-open-document = Otevřít PDF, Markdown nebo text
+phone-open-image = Otevřít obrázek
+phone-open-sample = Vyzkoušet ukázku
+phone-recent-gone = prev už nemůže otevřít { $name }. Soubor mohl být přesunut nebo smazán.
+phone-save-copy = Uložit kopii
+phone-save-copy-files = Uložit kopii do Souborů
+phone-discard = Zahodit změny
+phone-changed-elsewhere = Během vašich úprav tento soubor změnila jiná aplikace.
+phone-save-refused = prev nemůže do tohoto souboru ukládat. { $reason }
 tab-new = Nová karta
 tab-close = Zavřít kartu
 tab-next = Další karta
@@ -446,6 +459,8 @@ dialog-choose-signatures = Vyberte složku s podpisy
 dialog-choose-versions = Vyberte složku historie verzí
 dialog-choose-bookmarks = Vyberte soubor záložek
 dialog-choose-picture = Vyberte obrázek
+dialog-photos = Fotky
+dialog-files = Soubory
 
 ## Command line
 
@@ -659,6 +674,8 @@ image-close-body = { $count ->
     [many] Anotace na obrázcích trvají jen do zavření jejich oken. Chcete-li je zachovat, exportujte každý obrázek: anotace se vykreslí do uložené kopie.
    *[other] Anotace na obrázcích trvají jen do zavření jejich oken. Chcete-li je zachovat, exportujte každý obrázek: anotace se vykreslí do uložené kopie.
 }
+image-close-edits-title = Zavřít bez exportu změn?
+image-close-edits-body = prev nemůže ukládat změny do souboru tohoto obrázku. Exportujte obrázek, aby změny zůstaly v kopii.
 image-close-anyway = Přesto zavřít
 
 ## Markdown

@@ -18,6 +18,7 @@ language-name = Türkçe
 ## Common
 
 common-cancel = Vazgeç
+common-share = Paylaş
 common-close = Kapat
 common-save = Kaydet
 
@@ -147,6 +148,7 @@ signature-tab-draw = Çiz
 signature-tab-type = Yaz
 signature-tab-image = Resim
 signature-draw-hint = Çizginin üzerine farenizle, kaleminizle veya dokunmatik yüzeyinizle imzalayın.
+signature-finger-hint = Çizginin üzerine parmağınızla veya bir kalemle imzalayın.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = Adınız
 signature-image-hint = İmzanızın beyaz kâğıt üzerindeki bir fotoğrafını veya taramasını seçin.
@@ -324,6 +326,7 @@ pages-paste = { $count ->
 }
 pages-crop = Seçime Göre Kırp
 pages-select-all = Tüm Sayfaları Seç
+pages-select-several = Birden çok sayfa seç
 pages-delete = { $count ->
     [one] Sayfayı Sil
    *[other] Sayfaları Sil
@@ -405,6 +408,16 @@ pages-export-stopped = dışa aktarma durdu
 # Under the app name in a window with no file open.
 app-start-hint = Bir PDF, resim, SVG veya Markdown dosyası açın ya da buraya bırakın.
 app-start-open = Aç…
+phone-start-hint = Bir PDF, resim, Markdown veya metin açın.
+phone-open-document = PDF, Markdown veya metin aç
+phone-open-image = Resim aç
+phone-open-sample = Bir örneği dene
+phone-recent-gone = prev artık { $name } dosyasını açamıyor. Taşınmış veya silinmiş olabilir.
+phone-save-copy = Kopyasını kaydet
+phone-save-copy-files = Kopyasını Dosyalar'a kaydet
+phone-discard = Değişiklikleri at
+phone-changed-elsewhere = Siz düzenlerken başka bir uygulama bu dosyayı değiştirdi.
+phone-save-refused = prev bu dosyaya kaydedemiyor. { $reason }
 tab-new = Yeni Sekme
 tab-close = Sekmeyi Kapat
 tab-next = Sonraki Sekme
@@ -506,6 +519,8 @@ dialog-choose-signatures = İmzalar klasörünü seçin
 dialog-choose-versions = Sürüm geçmişi klasörünü seçin
 dialog-choose-bookmarks = Yer işaretleri dosyasını seçin
 dialog-choose-picture = Bir görüntü seçin
+dialog-photos = Fotoğraflar
+dialog-files = Dosyalar
 
 ## Command line
 
@@ -762,6 +777,8 @@ image-close-body = { $count ->
     [one] Bir resimdeki işaretleme yalnızca penceresi açık kaldığı sürece kalır. Korumak için resmi dışa aktarın: işaretleme, kaydettiğiniz kopyaya çizilir.
    *[other] Resimlerdeki işaretleme yalnızca pencereleri açık kaldığı sürece kalır. Korumak için her resmi dışa aktarın: işaretleme, kaydettiğiniz kopyaya çizilir.
 }
+image-close-edits-title = Değişiklikleriniz dışa aktarılmadan kapatılsın mı?
+image-close-edits-body = prev değişiklikleri bu resmin kendi dosyasına kaydedemiyor. Bir kopyada saklamak için resmi dışa aktarın.
 image-close-anyway = Yine de Kapat
 
 ## Markdown

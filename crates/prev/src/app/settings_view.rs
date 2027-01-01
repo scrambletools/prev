@@ -13,7 +13,9 @@ use prev::ui::{self, Icon, Type, component, style};
 
 use iced::window;
 
-use super::{Message, Prev, chosen_accent, shown_appearance, wanted_look};
+use prev::look::{chosen_accent, shown_appearance, wanted_look};
+
+use super::{Message, Prev};
 
 /// The tabs Settings is split into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

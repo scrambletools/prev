@@ -18,6 +18,7 @@ language-name = 日本語
 ## Common
 
 common-cancel = キャンセル
+common-share = 共有
 common-close = 閉じる
 common-save = 保存
 
@@ -147,6 +148,7 @@ signature-tab-draw = 手書き
 signature-tab-type = 入力
 signature-tab-image = 画像
 signature-draw-hint = マウス、ペン、またはタッチパッドで線の上に署名してください。
+signature-finger-hint = 指またはペンで線の上に署名してください。
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = 名前
 signature-image-hint = 白い紙に書いた署名の写真またはスキャン画像を選択してください。
@@ -312,6 +314,7 @@ pages-copy = ページをコピー
 pages-paste = { $count }ページを貼り付け
 pages-crop = 選択範囲で切り取る
 pages-select-all = すべてのページを選択
+pages-select-several = 複数のページを選択
 pages-delete = ページを削除
 pages-apply-redactions = 墨消しを適用…
 pages-no-copied = 貼り付けるコピー済みのページがありません。
@@ -378,6 +381,16 @@ pages-export-stopped = 書き出しが中断されました
 # Under the app name in a window with no file open.
 app-start-hint = PDF、画像、SVG、Markdownファイルを開くか、ドロップしてください。
 app-start-open = 開く…
+phone-start-hint = PDF、画像、Markdown、またはテキストを開いてください。
+phone-open-document = PDF、Markdown、テキストを開く
+phone-open-image = 画像を開く
+phone-open-sample = サンプルを試す
+phone-recent-gone = prevでは{ $name }を開けなくなりました。移動または削除された可能性があります。
+phone-save-copy = コピーを保存
+phone-save-copy-files = “ファイル”にコピーを保存
+phone-discard = 変更を破棄
+phone-changed-elsewhere = 編集中に別のアプリがこのファイルを変更しました。
+phone-save-refused = prevではこのファイルに保存できません。{ $reason }
 tab-new = 新規タブ
 tab-close = タブを閉じる
 tab-next = 次のタブ
@@ -479,6 +492,8 @@ dialog-choose-signatures = 署名フォルダを選択
 dialog-choose-versions = バージョン履歴フォルダを選択
 dialog-choose-bookmarks = ブックマークファイルを選択
 dialog-choose-picture = 画像を選択
+dialog-photos = 写真
+dialog-files = ファイル
 
 ## Command line
 
@@ -732,6 +747,8 @@ image-size-mb = { $size } MB
 # how many images have such markup.
 image-close-title = マークアップを書き出さずに閉じますか？
 image-close-body = 画像のマークアップはウインドウが開いているあいだだけ保持されます。残すには画像を書き出してください。保存するコピーにマークアップが描き込まれます。
+image-close-edits-title = 変更を書き出さずに閉じますか？
+image-close-edits-body = prevではこの画像のファイル自体に変更を保存できません。変更をコピーに残すには、画像を書き出してください。
 image-close-anyway = このまま閉じる
 
 ## Markdown

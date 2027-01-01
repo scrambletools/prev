@@ -62,5 +62,10 @@
                 <data android:mimeType="application/yaml" />
             </intent-filter>
         </activity-alias>
+        <provider
+            android:name="run.prev.SharedFile"
+            android:authorities="${applicationId}.shared"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -15,6 +15,7 @@ language-name = Suomi
 ## Common
 
 common-cancel = Peruuta
+common-share = Jaa
 common-close = Sulje
 common-save = Tallenna
 
@@ -128,6 +129,7 @@ signature-tab-draw = Piirrä
 signature-tab-type = Kirjoita
 signature-tab-image = Kuva
 signature-draw-hint = Allekirjoita viivalle hiirellä, kynällä tai ohjauslevyllä.
+signature-finger-hint = Allekirjoita viivalle sormella tai kynällä.
 signature-your-name = Nimesi
 signature-image-hint = Valitse valokuva tai skannaus allekirjoituksestasi valkoisella paperilla.
 signature-choose-image = Valitse kuva…
@@ -267,6 +269,7 @@ pages-paste = { $count ->
 }
 pages-crop = Rajaa valintaan
 pages-select-all = Valitse kaikki sivut
+pages-select-several = Valitse useita sivuja
 pages-delete = { $count ->
     [one] Poista sivu
    *[other] Poista sivut
@@ -336,6 +339,16 @@ pages-export-stopped = vieminen keskeytyi
 
 app-start-hint = Avaa tai pudota tähän PDF-, kuva-, SVG- tai Markdown-tiedosto.
 app-start-open = Avaa…
+phone-start-hint = Avaa PDF, kuva, Markdown tai teksti.
+phone-open-document = Avaa PDF, Markdown tai teksti
+phone-open-image = Avaa kuva
+phone-open-sample = Kokeile esimerkkiä
+phone-recent-gone = prev ei voi enää avata tiedostoa { $name }. Se on ehkä siirretty tai poistettu.
+phone-save-copy = Tallenna kopio
+phone-save-copy-files = Tallenna kopio Tiedostoihin
+phone-discard = Hylkää muutokset
+phone-changed-elsewhere = Toinen sovellus muutti tätä tiedostoa, kun muokkasit sitä.
+phone-save-refused = prev ei voi tallentaa tähän tiedostoon. { $reason }
 tab-new = Uusi välilehti
 tab-close = Sulje välilehti
 tab-next = Seuraava välilehti
@@ -421,6 +434,8 @@ dialog-choose-signatures = Valitse allekirjoitusten kansio
 dialog-choose-versions = Valitse versiohistorian kansio
 dialog-choose-bookmarks = Valitse kirjanmerkkitiedosto
 dialog-choose-picture = Valitse kuva
+dialog-photos = Kuvat
+dialog-files = Tiedostot
 
 ## Command line
 
@@ -632,6 +647,8 @@ image-close-body = { $count ->
     [one] Kuvan merkinnät säilyvät vain niin kauan kuin sen ikkuna on auki. Säilytä ne viemällä kuva: merkinnät piirretään tallentamaasi kopioon.
    *[other] Kuvien merkinnät säilyvät vain niin kauan kuin niiden ikkuna on auki. Säilytä ne viemällä jokainen kuva: merkinnät piirretään tallentamaasi kopioon.
 }
+image-close-edits-title = Suljetaanko viemättä muutoksia?
+image-close-edits-body = prev ei voi tallentaa muutoksia tämän kuvan omaan tiedostoon. Säilytä ne kopiossa viemällä kuva.
 image-close-anyway = Sulje silti
 
 ## Markdown

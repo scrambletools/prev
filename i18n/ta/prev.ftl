@@ -19,6 +19,7 @@ language-name = தமிழ்
 ## Common
 
 common-cancel = ரத்துசெய்
+common-share = பகிர்
 common-close = மூடு
 common-save = சேமி
 
@@ -132,6 +133,7 @@ signature-tab-draw = வரை
 signature-tab-type = தட்டச்சிடு
 signature-tab-image = படம்
 signature-draw-hint = கோட்டின் மேல் உங்கள் மவுஸ், பேனா அல்லது டச்பேட் மூலம் கையொப்பமிடவும்.
+signature-finger-hint = கோட்டின் மேல் உங்கள் விரல் அல்லது பேனாவால் கையொப்பமிடவும்.
 signature-your-name = உங்கள் பெயர்
 signature-image-hint = வெள்ளைத் தாளில் இட்ட உங்கள் கையொப்பத்தின் புகைப்படம் அல்லது ஸ்கேனைத் தேர்வுசெய்யவும்.
 signature-choose-image = படத்தைத் தேர்வுசெய்…
@@ -271,6 +273,7 @@ pages-paste = { $count ->
 }
 pages-crop = தேர்வுக்கேற்பச் செதுக்கு
 pages-select-all = எல்லாப் பக்கங்களையும் தேர்ந்தெடு
+pages-select-several = பல பக்கங்களைத் தேர்ந்தெடு
 pages-delete = { $count ->
     [one] பக்கத்தை நீக்கு
    *[other] பக்கங்களை நீக்கு
@@ -340,6 +343,16 @@ pages-export-stopped = ஏற்றுமதி நின்றுவிட்�
 
 app-start-hint = PDF, படம், SVG அல்லது Markdown கோப்பைத் திறக்கவும் அல்லது இங்கே விடவும்.
 app-start-open = திற…
+phone-start-hint = PDF, படம், Markdown அல்லது உரையைத் திறக்கவும்.
+phone-open-document = PDF, Markdown அல்லது உரையைத் திற
+phone-open-image = படத்தைத் திற
+phone-open-sample = மாதிரியை முயற்சி செய்
+phone-recent-gone = prev-ஆல் { $name }-ஐ இனி திறக்க முடியாது. அது நகர்த்தப்பட்டிருக்கலாம் அல்லது நீக்கப்பட்டிருக்கலாம்.
+phone-save-copy = நகலைச் சேமி
+phone-save-copy-files = Files-இல் நகலைச் சேமி
+phone-discard = மாற்றங்களை நிராகரி
+phone-changed-elsewhere = நீங்கள் திருத்தும்போது வேறொரு பயன்பாடு இந்தக் கோப்பை மாற்றியது.
+phone-save-refused = prev-ஆல் இந்தக் கோப்பில் சேமிக்க முடியாது. { $reason }
 tab-new = புதிய தாவல்
 tab-close = தாவலை மூடு
 tab-next = அடுத்த தாவல்
@@ -425,6 +438,8 @@ dialog-choose-signatures = கையொப்பக் கோப்புறை�
 dialog-choose-versions = பதிப்பு வரலாற்றுக் கோப்புறையைத் தேர்வுசெய்
 dialog-choose-bookmarks = புத்தகக்குறிக் கோப்பைத் தேர்வுசெய்
 dialog-choose-picture = ஒரு படத்தைத் தேர்ந்தெடுக்கவும்
+dialog-photos = புகைப்படங்கள்
+dialog-files = கோப்புகள்
 
 ## Command line
 
@@ -636,6 +651,8 @@ image-close-body = { $count ->
     [one] படத்தின் மீதான மார்க்அப் அதன் சாளரம் திறந்திருக்கும் வரை மட்டுமே இருக்கும். அதை வைத்திருக்கப் படத்தை ஏற்றுமதி செய்யவும்: நீங்கள் சேமிக்கும் நகலில் மார்க்அப் வரையப்படும்.
    *[other] படங்களின் மீதான மார்க்அப் அவற்றின் சாளரம் திறந்திருக்கும் வரை மட்டுமே இருக்கும். அதை வைத்திருக்க ஒவ்வொரு படத்தையும் ஏற்றுமதி செய்யவும்: நீங்கள் சேமிக்கும் நகலில் மார்க்அப் வரையப்படும்.
 }
+image-close-edits-title = உங்கள் மாற்றங்களை ஏற்றுமதி செய்யாமல் மூடவா?
+image-close-edits-body = prev-ஆல் இந்தப் படத்தின் சொந்தக் கோப்பில் மாற்றங்களைச் சேமிக்க முடியாது. அவற்றை ஒரு நகலில் வைத்திருக்கப் படத்தை ஏற்றுமதி செய்யவும்.
 image-close-anyway = பரவாயில்லை, மூடு
 
 ## Markdown

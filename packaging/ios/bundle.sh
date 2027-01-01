@@ -100,6 +100,7 @@ cat >"$app/Info.plist" <<EOF
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
     <key>UIFileSharingEnabled</key><true/>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>To save a picture you share to your photo library.</string>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UISupportedInterfaceOrientations</key>
     <array>

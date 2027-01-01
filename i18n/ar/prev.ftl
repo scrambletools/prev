@@ -18,6 +18,7 @@ language-name = العربية
 ## Common
 
 common-cancel = إلغاء
+common-share = مشاركة
 common-close = إغلاق
 common-save = حفظ
 
@@ -147,6 +148,7 @@ signature-tab-draw = رسم
 signature-tab-type = كتابة
 signature-tab-image = صورة
 signature-draw-hint = وقّع على الخط باستخدام الماوس أو القلم أو لوحة اللمس.
+signature-finger-hint = وقّع على الخط بإصبعك أو بالقلم.
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = اسمك
 signature-image-hint = اختر صورة أو مسحًا ضوئيًا لتوقيعك على ورقة بيضاء.
@@ -340,6 +342,7 @@ pages-paste = { $count ->
 }
 pages-crop = اقتصاص إلى التحديد
 pages-select-all = تحديد كل الصفحات
+pages-select-several = تحديد عدة صفحات
 pages-delete = { $count ->
     [zero] حذف الصفحات
     [one] حذف الصفحة
@@ -441,6 +444,16 @@ pages-export-stopped = توقف التصدير
 # Under the app name in a window with no file open.
 app-start-hint = افتح ملف PDF أو صورة أو SVG أو Markdown، أو أفلته هنا.
 app-start-open = فتح…
+phone-start-hint = افتح ملف PDF أو صورة أو ملف Markdown أو نصًا.
+phone-open-document = فتح PDF أو Markdown أو نص
+phone-open-image = فتح صورة
+phone-open-sample = تجربة نموذج
+phone-recent-gone = لم يعد بإمكان prev فتح { $name }. ربما نُقل أو حُذف.
+phone-save-copy = حفظ نسخة
+phone-save-copy-files = حفظ نسخة في “الملفات”
+phone-discard = تجاهل التغييرات
+phone-changed-elsewhere = غيّر تطبيق آخر هذا الملف أثناء تعديلك له.
+phone-save-refused = لا يمكن لـ prev الحفظ في هذا الملف. { $reason }
 tab-new = علامة تبويب جديدة
 tab-close = إغلاق علامة التبويب
 tab-next = علامة التبويب التالية
@@ -542,6 +555,8 @@ dialog-choose-signatures = اختر مجلد التوقيعات
 dialog-choose-versions = اختر مجلد سجل الإصدارات
 dialog-choose-bookmarks = اختر ملف الإشارات المرجعية
 dialog-choose-picture = اختر صورة
+dialog-photos = الصور
+dialog-files = الملفات
 
 ## Command line
 
@@ -802,6 +817,8 @@ image-close-body = { $count ->
     [many] لا يبقى التوصيف على الصور إلا ما دامت نافذتها مفتوحة. صدّر كل صورة للاحتفاظ به: يُرسم التوصيف في النسخة التي تحفظها.
    *[other] لا يبقى التوصيف على الصور إلا ما دامت نافذتها مفتوحة. صدّر كل صورة للاحتفاظ به: يُرسم التوصيف في النسخة التي تحفظها.
 }
+image-close-edits-title = هل تريد الإغلاق دون تصدير تغييراتك؟
+image-close-edits-body = لا يمكن لـ prev حفظ التغييرات في ملف هذه الصورة نفسه. صدّر الصورة للاحتفاظ بها في نسخة.
 image-close-anyway = الإغلاق على أي حال
 
 ## Markdown

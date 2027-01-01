@@ -45,6 +45,16 @@ struct RecentFile {
     /// What lets prev open it again in the Mac's App Sandbox.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     access: Option<String>,
+    /// The file's name, where its path does not end with it, as on Android.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    /// Such as `image/heic`, as the system has it.
+    #[serde(
+        default,
+        rename = "media-type",
+        skip_serializing_if = "Option::is_none"
+    )]
+    media_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     place: Option<Place>,
 }
@@ -106,6 +116,35 @@ impl RecentStore {
         }
     }
 
+    /// Keeps the name and the media type of `path`, if it is listed.
+    pub fn describe(&mut self, path: &Path, name: Option<String>, media_type: Option<String>) {
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == path) {
+            (file.name, file.media_type) = (name, media_type);
+        }
+    }
+
+    /// The name and the media type kept for `path`.
+    pub fn description(&self, path: &Path) -> (Option<String>, Option<String>) {
+        let file = self.files.iter().find(|file| file.path == path);
+        file.map_or((None, None), |file| {
+            (file.name.clone(), file.media_type.clone())
+        })
+    }
+
+    /// The system has the file at `from` at `to` now.
+    pub fn moved(&mut self, from: &Path, to: &Path) {
+        self.files.retain(|file| file.path != to);
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == from) {
+            file.path = to.to_owned();
+        }
+    }
+
+    /// Takes `path` off the list. Returns what let prev open it again.
+    pub fn forget(&mut self, path: &Path) -> Option<String> {
+        let at = self.files.iter().position(|file| file.path == path)?;
+        self.files.remove(at).access
+    }
+
     pub fn place(&self, path: &Path) -> Option<Place> {
         self.files.iter().find(|file| file.path == path)?.place
     }
@@ -122,6 +161,8 @@ impl RecentStore {
             None => RecentFile {
                 path: path.to_path_buf(),
                 access: None,
+                name: None,
+                media_type: None,
                 place: None,
             },
         };

@@ -17,6 +17,7 @@ language-name = Magyar
 ## Common
 
 common-cancel = Mégse
+common-share = Megosztás
 common-close = Bezárás
 common-save = Mentés
 
@@ -130,6 +131,7 @@ signature-tab-draw = Rajzolás
 signature-tab-type = Gépelés
 signature-tab-image = Kép
 signature-draw-hint = Írjon alá a vonalon egérrel, tollal vagy érintőpaddal.
+signature-finger-hint = Írjon alá a vonalon az ujjával vagy tollal.
 signature-your-name = Az Ön neve
 signature-image-hint = Válasszon fényképet vagy szkennelt képet a fehér papírra írt aláírásáról.
 signature-choose-image = Kép kiválasztása…
@@ -269,6 +271,7 @@ pages-paste = { $count ->
 }
 pages-crop = Körülvágás a kijelölésre
 pages-select-all = Összes oldal kijelölése
+pages-select-several = Több oldal kijelölése
 pages-delete = { $count ->
     [one] Oldal törlése
    *[other] Oldalak törlése
@@ -338,6 +341,16 @@ pages-export-stopped = az exportálás leállt
 
 app-start-hint = Nyisson meg vagy húzzon ide egy PDF-, kép-, SVG- vagy Markdown-fájlt.
 app-start-open = Megnyitás…
+phone-start-hint = Nyisson meg egy PDF-et, képet, Markdownt vagy szöveget.
+phone-open-document = PDF, Markdown vagy szöveg megnyitása
+phone-open-image = Kép megnyitása
+phone-open-sample = Minta kipróbálása
+phone-recent-gone = A prev már nem tudja megnyitni ezt: { $name }. Lehet, hogy áthelyezték vagy törölték.
+phone-save-copy = Másolat mentése
+phone-save-copy-files = Másolat mentése a Fájlok közé
+phone-discard = Módosítások elvetése
+phone-changed-elsewhere = Egy másik alkalmazás módosította ezt a fájlt, miközben szerkesztette.
+phone-save-refused = A prev nem tud ebbe a fájlba menteni. { $reason }
 tab-new = Új lap
 tab-close = Lap bezárása
 tab-next = Következő lap
@@ -423,6 +436,8 @@ dialog-choose-signatures = Válassza ki az aláírások mappáját
 dialog-choose-versions = Válassza ki a verzióelőzmények mappáját
 dialog-choose-bookmarks = Válassza ki a könyvjelzőfájlt
 dialog-choose-picture = Válasszon képet
+dialog-photos = Fotók
+dialog-files = Fájlok
 
 ## Command line
 
@@ -634,6 +649,8 @@ image-close-body = { $count ->
     [one] A képen lévő jelölések csak addig maradnak meg, amíg az ablaka nyitva van. Megtartásukhoz exportálja a képet: a jelölések a mentett másolatba kerülnek.
    *[other] A képeken lévő jelölések csak addig maradnak meg, amíg az ablakuk nyitva van. Megtartásukhoz exportálja az egyes képeket: a jelölések a mentett másolatba kerülnek.
 }
+image-close-edits-title = Bezárja a módosítások exportálása nélkül?
+image-close-edits-body = A prev nem tudja a módosításokat a kép saját fájljába menteni. Exportálja a képet, hogy egy másolatban megmaradjanak.
 image-close-anyway = Bezárás mindenképp
 
 ## Markdown

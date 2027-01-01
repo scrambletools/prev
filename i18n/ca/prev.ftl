@@ -17,6 +17,7 @@ language-name = Català
 ## Common
 
 common-cancel = Cancel·la
+common-share = Comparteix
 common-close = Tanca
 common-save = Desa
 
@@ -130,6 +131,7 @@ signature-tab-draw = Dibuixa
 signature-tab-type = Escriu
 signature-tab-image = Imatge
 signature-draw-hint = Signa sobre la línia amb el ratolí, el llapis o el ratolí tàctil.
+signature-finger-hint = Signa sobre la línia amb el dit o un llapis.
 signature-your-name = El teu nom
 signature-image-hint = Tria una foto o un escaneig de la teva signatura sobre paper blanc.
 signature-choose-image = Tria una imatge…
@@ -269,6 +271,7 @@ pages-paste = { $count ->
 }
 pages-crop = Retalla a la selecció
 pages-select-all = Selecciona totes les pàgines
+pages-select-several = Selecciona diverses pàgines
 pages-delete = { $count ->
     [one] Suprimeix la pàgina
    *[other] Suprimeix les pàgines
@@ -341,6 +344,16 @@ pages-export-stopped = l'exportació s'ha aturat
 
 app-start-hint = Obre o deixa anar aquí un fitxer PDF, una imatge, un dibuix SVG o un fitxer Markdown.
 app-start-open = Obre…
+phone-start-hint = Obre un PDF, una imatge, Markdown o text.
+phone-open-document = Obre un PDF, Markdown o text
+phone-open-image = Obre una imatge
+phone-open-sample = Prova una mostra
+phone-recent-gone = El prev ja no pot obrir { $name }. Potser s'ha mogut o suprimit.
+phone-save-copy = Desa una còpia
+phone-save-copy-files = Desa una còpia a Fitxers
+phone-discard = Descarta els canvis
+phone-changed-elsewhere = Una altra aplicació ha canviat aquest fitxer mentre l'editaves.
+phone-save-refused = El prev no pot desar en aquest fitxer. { $reason }
 tab-new = Pestanya nova
 tab-close = Tanca la pestanya
 tab-next = Pestanya següent
@@ -429,6 +442,8 @@ dialog-choose-signatures = Tria la carpeta de signatures
 dialog-choose-versions = Tria la carpeta de l'historial de versions
 dialog-choose-bookmarks = Tria el fitxer de marcadors
 dialog-choose-picture = Trieu una imatge
+dialog-photos = Fotos
+dialog-files = Fitxers
 
 ## Command line
 
@@ -640,6 +655,8 @@ image-close-body = { $count ->
     [one] Les marques d'una imatge només duren mentre la seva finestra és oberta. Exporta la imatge per conservar-les: les marques es dibuixen a la còpia que desis.
    *[other] Les marques de les imatges només duren mentre la seva finestra és oberta. Exporta cada imatge per conservar-les: les marques es dibuixen a la còpia que desis.
 }
+image-close-edits-title = Vols tancar sense exportar els canvis?
+image-close-edits-body = El prev no pot desar canvis al fitxer d'aquesta imatge. Exporta la imatge per conservar-los en una còpia.
 image-close-anyway = Tanca igualment
 
 ## Markdown

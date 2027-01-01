@@ -18,6 +18,7 @@ language-name = Bahasa Indonesia
 ## Common
 
 common-cancel = Batal
+common-share = Bagikan
 common-close = Tutup
 common-save = Simpan
 
@@ -131,6 +132,7 @@ signature-tab-draw = Gambar
 signature-tab-type = Ketik
 signature-tab-image = Berkas gambar
 signature-draw-hint = Tanda tangani di atas garis dengan mouse, pena, atau touchpad.
+signature-finger-hint = Tanda tangani di atas garis dengan jari atau pena.
 signature-your-name = Nama Anda
 signature-image-hint = Pilih foto atau pindaian tanda tangan Anda di atas kertas putih.
 signature-choose-image = Pilih Gambar…
@@ -264,6 +266,7 @@ pages-paste = { $count ->
 }
 pages-crop = Pangkas ke Seleksi
 pages-select-all = Pilih Semua Halaman
+pages-select-several = Pilih beberapa halaman
 pages-delete = { $count ->
    *[other] Hapus Halaman
 }
@@ -328,6 +331,16 @@ pages-export-stopped = ekspor terhenti
 
 app-start-hint = Buka atau letakkan berkas PDF, gambar, SVG, atau Markdown.
 app-start-open = Buka…
+phone-start-hint = Buka PDF, gambar, Markdown, atau teks.
+phone-open-document = Buka PDF, Markdown, atau teks
+phone-open-image = Buka gambar
+phone-open-sample = Coba contoh
+phone-recent-gone = prev tidak dapat lagi membuka { $name }. Mungkin berkas itu telah dipindahkan atau dihapus.
+phone-save-copy = Simpan salinan
+phone-save-copy-files = Simpan salinan di File
+phone-discard = Buang perubahan
+phone-changed-elsewhere = Aplikasi lain mengubah berkas ini saat Anda mengeditnya.
+phone-save-refused = prev tidak dapat menyimpan ke berkas ini. { $reason }
 tab-new = Tab Baru
 tab-close = Tutup Tab
 tab-next = Tab Berikutnya
@@ -413,6 +426,8 @@ dialog-choose-signatures = Pilih folder tanda tangan
 dialog-choose-versions = Pilih folder riwayat versi
 dialog-choose-bookmarks = Pilih berkas penanda
 dialog-choose-picture = Pilih gambar
+dialog-photos = Foto
+dialog-files = File
 
 ## Command line
 
@@ -623,6 +638,8 @@ image-close-title = Tutup tanpa mengekspor markah?
 image-close-body = { $count ->
    *[other] Markah pada gambar hanya bertahan selama jendelanya terbuka. Ekspor gambar untuk menyimpan markah: markah digambar ke salinan yang Anda simpan.
 }
+image-close-edits-title = Tutup tanpa mengekspor perubahan Anda?
+image-close-edits-body = prev tidak dapat menyimpan perubahan ke berkas gambar ini sendiri. Ekspor gambar untuk menyimpannya dalam salinan.
 image-close-anyway = Tetap Tutup
 
 ## Markdown

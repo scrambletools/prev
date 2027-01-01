@@ -12,6 +12,7 @@ use prev::default_app;
 use prev::dnd::DragEvent;
 use prev::filetype::{self, FileKind};
 use prev::image::window::{self as image_window, ImageWindow, Source};
+use prev::look::{kind_icon, wanted_look};
 use prev::markdown::{self, MarkdownWindow};
 #[cfg(target_os = "macos")]
 use prev::menu_macos::Chosen;
@@ -2459,32 +2460,6 @@ fn quit<T>() -> Task<T> {
     iced::exit()
 }
 
-/// The color picked in the settings, or prev's blue.
-fn chosen_accent(settings: &Settings) -> Color {
-    settings
-        .accent_color
-        .as_deref()
-        .and_then(ui::appearance::hex_to_color)
-        .unwrap_or(ui::scheme::DEFAULT_SEED)
-}
-
-fn shown_appearance(appearance: Appearance) -> ui::appearance::Appearance {
-    match appearance {
-        Appearance::System => ui::appearance::Appearance::System,
-        Appearance::Light => ui::appearance::Appearance::Light,
-        Appearance::Dark => ui::appearance::Appearance::Dark,
-    }
-}
-
-fn wanted_look(settings: &Settings) -> following::Wanted {
-    following::Wanted {
-        appearance: shown_appearance(settings.appearance),
-        system_accent: settings.system_accent,
-        accent: chosen_accent(settings),
-        animations: settings.animations,
-    }
-}
-
 /// `content` with the close button in its top right corner, for a window
 /// without a toolbar to end with it, where the window manager draws no
 /// title bar.
@@ -2492,15 +2467,6 @@ fn with_close<'a>(id: window::Id, content: Element<'a, Message>) -> Element<'a, 
     match prev::ui::close_window(Message::CloseRequested(id)) {
         Some(close) => stack![content, container(close).align_right(Fill).padding(8)].into(),
         None => content,
-    }
-}
-
-/// The icon that stands for a kind of file.
-fn kind_icon(kind: FileKind) -> Icon {
-    match kind {
-        FileKind::Pdf => Icon::PictureAsPdf,
-        FileKind::Image(_) | FileKind::Svg => Icon::Image,
-        FileKind::Markdown | FileKind::Text => Icon::Draft,
     }
 }
 

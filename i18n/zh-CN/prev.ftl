@@ -18,6 +18,7 @@ language-name = 简体中文
 ## Common
 
 common-cancel = 取消
+common-share = 共享
 common-close = 关闭
 common-save = 保存
 
@@ -147,6 +148,7 @@ signature-tab-draw = 手写
 signature-tab-type = 键入
 signature-tab-image = 图像
 signature-draw-hint = 使用鼠标、手写笔或触控板在线上签名。
+signature-finger-hint = 用手指或手写笔在线上签名。
 # The placeholder of the field where a signature is typed, and its preview.
 signature-your-name = 你的姓名
 signature-image-hint = 选择一张写在白纸上的签名照片或扫描件。
@@ -312,6 +314,7 @@ pages-copy = 复制页面
 pages-paste = 粘贴 { $count } 个页面
 pages-crop = 裁剪到所选范围
 pages-select-all = 选择全部页面
+pages-select-several = 选择多个页面
 pages-delete = 删除页面
 pages-apply-redactions = 应用涂黑…
 pages-no-copied = 没有可粘贴的已复制页面。
@@ -378,6 +381,16 @@ pages-export-stopped = 导出已中断
 # Under the app name in a window with no file open.
 app-start-hint = 打开或拖入 PDF、图像、SVG 或 Markdown 文件。
 app-start-open = 打开…
+phone-start-hint = 打开 PDF、图像、Markdown 或文本。
+phone-open-document = 打开 PDF、Markdown 或文本
+phone-open-image = 打开图像
+phone-open-sample = 试用示例
+phone-recent-gone = prev 无法再打开“{ $name }”。该文件可能已被移动或删除。
+phone-save-copy = 保存副本
+phone-save-copy-files = 将副本存储到“文件”
+phone-discard = 放弃更改
+phone-changed-elsewhere = 在你编辑时，另一个应用更改了此文件。
+phone-save-refused = prev 无法保存到此文件。{ $reason }
 tab-new = 新建标签页
 tab-close = 关闭标签页
 tab-next = 下一个标签页
@@ -479,6 +492,8 @@ dialog-choose-signatures = 选择签名文件夹
 dialog-choose-versions = 选择版本历史记录文件夹
 dialog-choose-bookmarks = 选择书签文件
 dialog-choose-picture = 选择图片
+dialog-photos = 照片
+dialog-files = 文件
 
 ## Command line
 
@@ -732,6 +747,8 @@ image-size-mb = { $size } MB
 # how many images have such markup.
 image-close-title = 不导出标记就关闭吗？
 image-close-body = 图像上的标记仅在其窗口打开期间保留。要保留标记，请导出图像：标记会绘制到你保存的副本中。
+image-close-edits-title = 不导出更改就关闭吗？
+image-close-edits-body = prev 无法将更改保存到此图像自身的文件。导出图像即可将更改保留在副本中。
 image-close-anyway = 仍然关闭
 
 ## Markdown
