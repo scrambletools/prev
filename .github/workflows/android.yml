@@ -74,6 +74,8 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu swiftshader_indirect >emulator.log 2>&1 &
+      - if: inputs.pictures
+        run: sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
       - name: Try it
         env:
           PICTURES_IN_LOG: ${{ inputs.pictures && '1' || '' }}
