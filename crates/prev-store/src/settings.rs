@@ -253,8 +253,12 @@ pub fn legacy_path() -> Option<PathBuf> {
 
 impl Settings {
     /// Loads `path`, or when it does not exist yet, `legacy`, then writes
-    /// `path` so it lists every setting, the storage paths included.
-    pub fn load_or_create(path: &Path, legacy: Option<&Path>) -> Result<Self, Failure> {
+    /// `path` so it lists every setting, the storage paths included. The
+    /// error beside the settings tells why `path` was not written.
+    pub fn load_or_create(
+        path: &Path,
+        legacy: Option<&Path>,
+    ) -> Result<(Self, Option<io::Error>), Failure> {
         settings::load_or_create(path, legacy)
     }
 
@@ -285,7 +289,7 @@ mod tests {
         let path = dir.path().join("prev.toml");
         let text = "assistant-model = \"ollama-a\"\n\n[[assistant-models]]\nid = \"ollama-a\"\nprovider = \"ollama\"\nmodel = \"a\"\n";
         std::fs::write(&path, text).unwrap();
-        let mut loaded = Settings::load_or_create(&path, None).unwrap();
+        let (mut loaded, _) = Settings::load_or_create(&path, None).unwrap();
         assert_eq!(loaded.assistant_models.len(), 1);
         assert!(
             std::fs::read_to_string(&path)
@@ -353,7 +357,7 @@ mod tests {
             "animations = false\n\n[keys]\nexport = \"Ctrl+E\"\nfind-next = [\"Ctrl+G\", \"F3\"]\n\n[keys.macos]\nexport = \"Cmd+Shift+E\"\n",
         )
         .unwrap();
-        let settings = Settings::load_or_create(&path, None).unwrap();
+        let (settings, _) = Settings::load_or_create(&path, None).unwrap();
         assert_eq!(settings.keys["export"].as_str(), Some("Ctrl+E"));
         assert!(!settings.animations);
         settings.save_to(&path).unwrap();
@@ -388,7 +392,7 @@ mod tests {
         std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
         std::fs::write(&legacy, "appearance = \"dark\"\n").unwrap();
         let path = dir.path().join("prev.toml");
-        let loaded = Settings::load_or_create(&path, Some(&legacy)).unwrap();
+        let (loaded, _) = Settings::load_or_create(&path, Some(&legacy)).unwrap();
         assert_eq!(loaded.appearance, Appearance::Dark);
         let text = std::fs::read_to_string(&path).unwrap();
         for key in ["appearance", "signatures", "versions", "bookmarks"] {
@@ -404,8 +408,19 @@ mod tests {
         );
         // Once it exists, the new file wins.
         std::fs::write(&legacy, "appearance = \"light\"\n").unwrap();
-        let again = Settings::load_or_create(&path, Some(&legacy)).unwrap();
+        let (again, _) = Settings::load_or_create(&path, Some(&legacy)).unwrap();
         assert_eq!(again.appearance, Appearance::Dark);
+    }
+
+    #[test]
+    fn settings_hold_where_their_file_cannot_be_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let legacy = dir.path().join("settings.toml");
+        std::fs::write(&legacy, "appearance = \"dark\"\n").unwrap();
+        let path = legacy.join("prev.toml");
+        let (loaded, unsaved) = Settings::load_or_create(&path, Some(&legacy)).unwrap();
+        assert_eq!(loaded.appearance, Appearance::Dark);
+        assert!(unsaved.is_some());
     }
 
     #[cfg(not(any(windows, target_vendor = "apple")))]

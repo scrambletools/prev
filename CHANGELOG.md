@@ -54,6 +54,9 @@ All notable changes to prev. Versions follow
 
 ### Fixed
 
+- A settings file prev can't write, such as one kept read-only, is still
+  read. After an update that added a setting, prev could start with its
+  defaults instead.
 - prev starts on older PCs and RISC-V computers that draw without a graphics
   card. It could close at once there.
 - The Linux packages install the X11 libraries prev needs. Without them it

@@ -212,6 +212,10 @@ fn window_icon() -> Option<window::Icon> {
     window::icon::from_rgba(image.into_raw(), width, height).ok()
 }
 
+fn save_failed(error: std::io::Error) -> String {
+    prev::fl!("settings-save-failed", error = error.to_string())
+}
+
 /// A path as the settings dialog shows it, with `~` for the home folder.
 fn shown_path(path: &std::path::Path) -> String {
     prev_store::paths::abbreviate_home(path)
@@ -392,7 +396,7 @@ impl Prev {
             .as_deref()
             .map(|path| Settings::load_or_create(path, legacy.as_deref()));
         let (settings, settings_error) = match loaded {
-            Some(Ok(settings)) => (settings, None),
+            Some(Ok((settings, unsaved))) => (settings, unsaved.map(save_failed)),
             Some(Err(error)) => (
                 Settings::default(),
                 Some(prev::i18n::Describe::describe(&error)),
@@ -1742,11 +1746,7 @@ impl Prev {
 
     fn save_settings(&mut self) {
         self.settings_error = match &self.settings_path {
-            Some(path) => self
-                .settings
-                .save_to(path)
-                .err()
-                .map(|error| prev::fl!("settings-save-failed", error = error.to_string())),
+            Some(path) => self.settings.save_to(path).err().map(save_failed),
             None => Some(prev::fl!("settings-no-location")),
         };
     }
