@@ -12,8 +12,8 @@ It targets:
 | macOS | Apple Silicon, Intel | Homebrew |
 | macOS | Apple Silicon, Intel | Mac App Store |
 | iPhone, iPad | ARM64 | App Store |
-| Android | ARM64 | [prev.run](https://prev.run) |
-| Android | ARM64 | Google Play |
+| Android: phones, tablets, desktop | x86-64, ARM64 | [prev.run](https://prev.run) |
+| Android: phones, tablets, desktop | x86-64, ARM64 | Google Play |
 | Linux: Debian, Ubuntu | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
 | Linux: Fedora | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
 | Linux: Arch | x86-64, ARM64, RISC-V | [prev.run](https://prev.run) |
