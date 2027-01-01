@@ -98,8 +98,10 @@ impl<P: Play> Stage<P> {
     }
 
     pub fn tap(&mut self, x: f32, y: f32) {
-        self.finger(down, x, y);
-        self.finger(lifted, x, y);
+        self.pointer = Point::new(x, y);
+        // Together, as a slow computer's pause between them would be a rest.
+        let events = [down, lifted].map(|event| event(touch::Finger(1), self.pointer));
+        self.send(events.map(Event::Touch).into());
     }
 
     pub fn hold(&mut self, modifiers: keyboard::Modifiers) {
