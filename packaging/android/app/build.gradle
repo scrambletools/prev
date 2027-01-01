@@ -15,8 +15,8 @@ android {
     namespace 'run.prev'
 
     defaultConfig {
-        // A name of its own, so it sits beside the prev that Google Play will have.
-        applicationId 'run.prev.trial'
+        // The trial has a name of its own, so it sits beside Google Play's prev.
+        applicationId System.getenv('PREV_STORE') ? 'run.prev' : 'run.prev.trial'
         versionCode((System.getenv('PREV_BUILD_NUMBER') ?: '1') as int)
         versionName packages.find { it.name == 'prev-mobile' }.version
     }

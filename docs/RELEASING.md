@@ -289,6 +289,19 @@ the certificates' secrets is missing, that run fails and names it, which
 holds up nothing else. Publishing a release sends nothing to Apple, and the
 repository variable `APP_STORE_UPDATES` stays unset.
 
+## Google Play
+
+The store's prev is `run.prev`; the trial to install by hand is
+`run.prev.trial`, so a phone can hold both. The workflow Google Play package
+is run by hand, tries the bundle in an emulator and keeps
+`google-play-package`, signed with prev's upload key, for a day. Its number
+in Google Play is the run's number. Google Play signs what people install
+with a key of its own. Nothing is uploaded from here.
+
+The environment `release` holds the upload key: `ANDROID_KEYSTORE` (the
+keystore in base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. It
+has to be prev's own, as Google Play refuses a key that another app has.
+
 ## Windows code signing
 
 Since 2.2.1 the MSI and `prev.exe` are signed with Microsoft's Azure

@@ -7,7 +7,7 @@ set -euo pipefail
 apk=$1
 results=$2
 documents="$(cd "$(dirname "$0")/../app-store/documents" && pwd)"
-app=run.prev.trial
+app=${APP:-run.prev.trial}
 wait=${WAIT:-3}
 mkdir -p "$results"
 failed=0

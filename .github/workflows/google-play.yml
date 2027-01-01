@@ -1,0 +1,126 @@
+name: Google Play package
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign it with the upload key
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+              "ndk;28.2.13676358" "platforms;android-36" >/dev/null || true
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >>"$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - run: packaging/android/bundle.sh --play
+        env:
+          PREV_BUILD_NUMBER: ${{ github.run_number }}
+      - name: Check it
+        run: |
+          unzip -q target/android/*.aab -d bundle
+          scripts/check-page-size.sh bundle/base/lib/*/*.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-unsigned
+          path: target/android/*.aab
+          retention-days: 7
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: google-play-unsigned
+          path: target/android
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null || true
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+              -gpu swiftshader_indirect >emulator.log 2>&1 &
+      - name: Try it
+        run: |
+          curl -fsSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar"
+          echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  bundletool.jar" | sha256sum -c
+          keytool -genkeypair -keystore test.jks -storepass testing -alias test -keyalg RSA -validity 30 -dname CN=test
+          java -jar bundletool.jar build-apks --mode=universal --bundle="$(echo target/android/*.aab)" --output=prev.apks \
+              --ks=test.jks --ks-pass=pass:testing --ks-key-alias=test
+          unzip -q prev.apks universal.apk
+          tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging universal.apk >badging.txt
+          grep "^package: name='run.prev' " badging.txt
+          grep "^targetSdkVersion:'36'" badging.txt
+          "$tools/zipalign" -c -P 16 4 universal.apk
+          timeout 400 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          sleep 20
+          APP=run.prev packaging/android/test.sh universal.apk target/android-results
+      - if: failure()
+        run: tail -40 emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-play-results
+          path: |
+            target/android-results
+            emulator.log
+
+  sign:
+    if: inputs.sign
+    needs: [build, emulator]
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: google-play-unsigned
+      - name: Sign with the upload key
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "ANDROID_KEYSTORE is not set; see docs/RELEASING.md" >&2; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/upload.jks"' EXIT
+          base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/upload.jks"
+          bundle=$(echo *.aab)
+          mkdir dist
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "dist/$bundle" "$bundle" "$ANDROID_KEY_ALIAS" >/dev/null
+          jarsigner -verify "dist/$bundle" | grep '^jar verified'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-package
+          path: dist/*.aab
+          retention-days: 1
