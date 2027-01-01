@@ -724,6 +724,8 @@ image-flip-horizontal = Flip horizontal
 image-flip-vertical = Flip vertical
 image-select = Rectangular selection
 image-crop = Crop to selection
+# The tool on a phone, and its button, which keeps the part inside the frame.
+image-crop-tool = Crop
 image-adjust-size-tool = Adjust size
 image-adjust-color-tool = Adjust color
 # Tooltip and panel title.
@@ -783,6 +785,10 @@ image-close-body = { $count ->
     [one] Markup on an image lasts only while its window is open. Export the image to keep it: the markup is drawn into the copy you save.
    *[other] Markup on images lasts only while their window is open. Export each image to keep it: the markup is drawn into the copy you save.
 }
+# Asked when closing a picture, such as one from a phone's photo library,
+# whose file prev can't change, after editing it.
+image-close-edits-title = Close without exporting your changes?
+image-close-edits-body = prev can't save changes to this image's own file. Export the image to keep them in a copy.
 image-close-anyway = Close Anyway
 
 ## Markdown

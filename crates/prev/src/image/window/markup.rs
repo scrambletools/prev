@@ -17,7 +17,7 @@ use crate::image::editor::{self, spawn};
 use crate::pdf::window::{self as pdf_window, PdfWindow};
 use crate::shortcuts::Action;
 use crate::ui::button::Kind;
-use crate::ui::{self, Icon, component};
+use crate::ui::{self, Icon};
 
 /// Wraps a markup window's message for the image window, passing on the
 /// ones the app handles.
@@ -189,7 +189,8 @@ impl ImageWindow {
             scale,
             exported: 0,
         });
-        Task::batch([opening, device]).map(wrap(index))
+        let opening = Task::batch([opening, device]).map(wrap(index));
+        Task::batch([opening, self.fit_markup()])
     }
 
     pub(super) fn markup_message(
@@ -315,9 +316,9 @@ impl ImageWindow {
         Some(Task::perform(
             async move {
                 let burned = marked.await?;
-                spawn(move || editor::export(&original, &burned, &path, format).map(|()| path))
-                    .await
-                    .unwrap_or_else(|_| Err(crate::fl!("export-stopped")))
+                let written =
+                    spawn(move || editor::export(&original, &burned, &path, format).map(|()| path));
+                crate::dialog::handed_over(written).await
             },
             move |result| Message::MarkupExported(index, edits, result),
         ))
@@ -362,7 +363,9 @@ impl ImageWindow {
         edits: u64,
         result: Result<PathBuf, String>,
     ) -> Task<Message> {
-        if result.is_ok()
+        if result
+            .as_ref()
+            .is_ok_and(|path| !path.as_os_str().is_empty())
             && let Some(markup) = self
                 .items
                 .get_mut(index)
@@ -375,9 +378,11 @@ impl ImageWindow {
 
     /// Whether markup drawn here would be lost if the window closed.
     pub fn unexported(&self) -> bool {
-        self.items
-            .iter()
-            .any(|item| item.markup.as_ref().is_some_and(Markup::unexported))
+        self.edits_unexported()
+            || self
+                .items
+                .iter()
+                .any(|item| item.markup.as_ref().is_some_and(Markup::unexported))
     }
 
     /// Whether the window can close now. If markup would be lost, it asks
@@ -414,13 +419,11 @@ impl ImageWindow {
                 Task::none()
             }
             CloseChoice::Export => {
-                let Some(index) = self
+                let index = self
                     .items
                     .iter()
                     .position(|item| item.markup.as_ref().is_some_and(Markup::unexported))
-                else {
-                    return Task::none();
-                };
+                    .unwrap_or(self.current);
                 Task::batch([self.select(index), self.export()])
             }
         }
@@ -435,11 +438,23 @@ impl ImageWindow {
             .iter()
             .filter(|item| item.markup.as_ref().is_some_and(Markup::unexported))
             .count();
-        component::dialog(
+        let (title, body) = if marked > 0 {
+            (
+                crate::fl!("image-close-title"),
+                crate::fl!("image-close-body", count = marked),
+            )
+        } else {
+            (
+                crate::fl!("image-close-edits-title"),
+                crate::fl!("image-close-edits-body"),
+            )
+        };
+        ui::phone::ask(
             page,
-            Some(Icon::Warning),
-            crate::fl!("image-close-title"),
-            crate::fl!("image-close-body", count = marked),
+            self.touch.as_ref().map(super::touch::Touch::screen),
+            Icon::Warning,
+            title,
+            body,
             vec![
                 ui::button(Kind::Text, crate::fl!("common-cancel"))
                     .on_press(Message::Close(CloseChoice::Cancel))

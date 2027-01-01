@@ -9,6 +9,9 @@ mod leaf;
 mod rule;
 mod source;
 mod table;
+mod touch;
+
+pub use touch::TouchMessage;
 
 pub use source::Editing;
 
@@ -169,6 +172,8 @@ pub enum Message {
     Picture(u64, PictureEdit),
     /// A click on the box of the nth of the document's task list items, with how many it has.
     ToggleTask(usize, usize),
+    /// What fingers do on a phone or tablet.
+    Touch(TouchMessage),
 }
 
 /// What is done in the format bar's field for a link address.
@@ -436,6 +441,8 @@ pub struct MarkdownWindow {
     sessions: u64,
     /// Escape just ended editing in the document, so the source doesn't take the keyboard.
     escaped: bool,
+    /// On a phone or tablet.
+    touch: Option<touch::Touch>,
 }
 
 impl Drop for MarkdownWindow {
@@ -772,6 +779,7 @@ impl MarkdownWindow {
             inline: None,
             sessions: 0,
             escaped: false,
+            touch: None,
         };
         let load = window.load();
         let changes = Task::run(watch(path, watching), |()| Message::FileChanged);
@@ -779,7 +787,7 @@ impl MarkdownWindow {
     }
 
     /// Edits the text in a window opened to read, or goes back to reading it.
-    pub fn edit_reading(&mut self, edit: bool) -> Task<Message> {
+    fn edit_reading(&mut self, edit: bool) -> Task<Message> {
         if edit == self.source_shown || self.error.is_some() {
             return Task::none();
         }
@@ -791,12 +799,12 @@ impl MarkdownWindow {
     }
 
     /// Whether the file was read, so its text can be edited.
-    pub fn is_readable(&self) -> bool {
+    fn is_readable(&self) -> bool {
         self.error.is_none()
     }
 
     /// Whether there is an edit to undo, or with `redo` one to do again.
-    pub fn can_undo(&self, redo: bool) -> bool {
+    fn can_undo(&self, redo: bool) -> bool {
         self.source.as_ref().is_some_and(|source| {
             if redo {
                 source.editor.can_redo()
@@ -806,18 +814,8 @@ impl MarkdownWindow {
         })
     }
 
-    /// Takes back the last edit, or with `redo` does it again.
-    pub fn undo_edit(&mut self, redo: bool) -> Task<Message> {
-        self.undo(redo)
-    }
-
-    /// The search, the match it is at, and how many the document had when last drawn.
-    pub fn search(&self) -> (&str, Option<usize>, usize) {
-        (&self.query, self.current, self.found.get())
-    }
-
     /// Shows the text a size larger or smaller, the same part of it in view.
-    pub fn zoom_reading(&mut self, closer: bool) -> Task<Message> {
+    fn zoom_reading(&mut self, closer: bool) -> Task<Message> {
         let zoom = self.update(if closer {
             Message::ZoomIn
         } else {
@@ -963,6 +961,7 @@ impl MarkdownWindow {
                     Task::none()
                 }
             }
+            Message::Touch(message) => self.touch_update(message),
             Message::Table(session, edit) => {
                 if self.in_session(session) {
                     Task::batch([self.edit_table(edit), self.show_caret()])
@@ -1252,6 +1251,7 @@ impl MarkdownWindow {
             }
             Message::Exported(result) => {
                 self.notice = Some(match result {
+                    Ok(path) if path.as_os_str().is_empty() => return Task::none(),
                     Ok(path) => crate::fl!("export-done", path = path.display().to_string()),
                     Err(error) => error,
                 });
@@ -3115,6 +3115,9 @@ impl MarkdownWindow {
         theme: &Theme,
         side: Option<Element<'a, Message>>,
     ) -> Element<'a, Message> {
+        if let Some(body) = self.touch_view(theme) {
+            return body;
+        }
         let body: Element<'_, Message> = match &self.error {
             Some(error) => container(component::empty_state(
                 Icon::Error,
@@ -3201,6 +3204,7 @@ impl MarkdownWindow {
                 on_size: Message::ExportSize,
                 on_cancel: Message::ExportCancel,
                 on_choose: Message::ExportChoose,
+                screen: self.touch.as_ref().map(touch::Touch::screen),
             },
         )
     }
@@ -3407,12 +3411,10 @@ impl MarkdownWindow {
         };
         let original = self.path.clone();
         Task::perform(
-            crate::image::editor::spawn(move || {
+            dialog::handed_over(crate::image::editor::spawn(move || {
                 crate::image::editor::export(&original, &frame, &target, format).map(|()| target)
-            }),
-            |result| {
-                Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
-            },
+            })),
+            Message::Exported,
         )
     }
 
@@ -3465,6 +3467,8 @@ impl MarkdownWindow {
         editable: bool,
     ) -> Element<'a, Message> {
         let scheme = ui::Scheme::of(theme);
+        // A finger ticks a task off while reading.
+        let tickable = self.touch.is_some() && std::ptr::eq(found, &self.found);
         let editable = editable && self.kind == Kind::Markdown;
         let leaves = if editable {
             inline::leaves(&self.items)
@@ -3521,7 +3525,7 @@ impl MarkdownWindow {
             link_id: self.link_id.clone(),
             rules,
             ruled: Cell::new(0),
-            tasks: editable.then(|| task_count(&self.items)),
+            tasks: (editable || tickable).then(|| task_count(&self.items)),
             tasked: Cell::new(0),
             editable,
             table: if editable { self.table_bar() } else { None },
@@ -3541,7 +3545,7 @@ impl MarkdownWindow {
     }
 
     /// The document alone, only to read, with `room` around it.
-    pub fn reading_view(&self, theme: &Theme, room: Padding) -> Element<'_, Message> {
+    fn reading_view(&self, theme: &Theme, room: Padding) -> Element<'_, Message> {
         if let Some(error) = &self.error {
             return component::empty_state(
                 Icon::Error,
@@ -3556,7 +3560,7 @@ impl MarkdownWindow {
     }
 
     /// The text alone, to edit, with `room` around it.
-    pub fn editing_view(&self, room: Padding) -> Element<'_, Message> {
+    fn editing_view(&self, room: Padding) -> Element<'_, Message> {
         let Some(source) = &self.source else {
             return iced::widget::space().into();
         };
@@ -4047,8 +4051,13 @@ fn format_bar<'a>(session: u64, formats: &Formats, link_id: Id) -> Element<'a, M
 
 /// The bar over the table the caret is in, for its rows, columns and alignment.
 fn table_bar<'a>(here: TableBar) -> Element<'a, Message> {
+    bar_box(table_tools(here, move |edit| {
+        Message::Table(here.session, edit)
+    }))
+}
+
+fn table_tools<'a>(here: TableBar, edit: impl Fn(table::Edit) -> Message) -> Element<'a, Message> {
     use ui::dropdown::Entry;
-    let edit = move |edit| Message::Table(here.session, edit);
     let tool = |glyph, label, selected, message| {
         component::tip_above(
             ui::icon_button(glyph).selected(selected).on_press(message),
@@ -4124,7 +4133,7 @@ fn table_bar<'a>(here: TableBar) -> Element<'a, Message> {
         false,
         edit(table::Edit::Delete),
     ));
-    bar_box(bar)
+    bar.into()
 }
 
 /// The format bar's raised box.

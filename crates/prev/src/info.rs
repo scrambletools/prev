@@ -24,7 +24,8 @@ pub fn file_facts(path: &Path) -> Vec<Fact> {
             name.to_string_lossy().into_owned(),
         ));
     }
-    if let Some(folder) = path.parent() {
+    // A phone shows a copy, whose folder says nothing.
+    if let Some(folder) = path.parent().filter(|_| !crate::dialog::ON_PHONE) {
         facts.push((
             crate::fl!("app-fact-folder"),
             prev_store::paths::abbreviate_home(folder)

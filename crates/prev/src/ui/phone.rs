@@ -1,12 +1,12 @@
 //! The bars of a window on a phone or tablet, which fingers reach.
 
-use iced::widget::{container, row, scrollable, space, text, text_input};
-use iced::{Center, Element, Fill, Padding};
+use iced::widget::{column, container, row, scrollable, space, text, text_input};
+use iced::{Center, Element, Fill, Padding, Right, Size};
 
 use super::button;
 pub use super::fingertip::Fingertip;
 use super::touch::{Gesture, Gestures, Through};
-use super::{Icon, Type, component, spoken, style, styled};
+use super::{Icon, Type, component, icon, spoken, style, styled};
 use crate::ui::mobile::{Enter, Field};
 
 pub const BAR: f32 = 56.0;
@@ -71,6 +71,21 @@ pub fn bottom<'a, Message: 'a>(
     let tools = Gestures::new(tools, ignored).through(Through::Everything);
     bar(
         row![tools].push(end).align_y(Center).into(),
+        BAR + insets.bottom,
+        Padding { top: 0.0, ..insets },
+    )
+}
+
+/// A bar at the bottom to type in, as wide as it can be beside its tools.
+pub fn field_bar<'a, Message: 'a>(
+    field: impl Into<Element<'a, Message>>,
+    tools: impl Into<Element<'a, Message>>,
+    insets: Padding,
+) -> Element<'a, Message> {
+    bar(
+        row![Field::new(field).enter(Enter::Done), tools.into()]
+            .align_y(Center)
+            .into(),
         BAR + insets.bottom,
         Padding { top: 0.0, ..insets },
     )
@@ -172,4 +187,28 @@ pub fn dialog_width(wanted: f32, screen: f32) -> f32 {
 
 pub fn nothing<'a, Message: 'a>() -> Element<'a, Message> {
     space().into()
+}
+
+/// A question over the page, clear of the sides of a small `screen` and of what the system covers.
+pub fn ask<'a, Message: Clone + 'a>(
+    base: impl Into<Element<'a, Message>>,
+    screen: Option<(Size, Padding)>,
+    glyph: Icon,
+    headline: String,
+    supporting: String,
+    actions: Vec<Element<'a, Message>>,
+) -> Element<'a, Message> {
+    let Some((room, insets)) = screen else {
+        return component::dialog(base, Some(glyph), headline, supporting, actions);
+    };
+    let headline = styled(headline, Type::HeadlineSmall).center();
+    let body = column![
+        container(icon::icon(glyph, 24).style(style::on_surface_variant)).center_x(Fill),
+        spoken::heading(container(headline).center_x(Fill)),
+        super::aligned(styled(supporting, Type::BodyMedium).style(style::on_surface_variant)),
+        container(row(actions).spacing(8).wrap().align_x(Right)).align_right(Fill),
+    ]
+    .spacing(16)
+    .width(dialog_width(400.0, room.width - insets.left - insets.right));
+    dialog(base, body, insets)
 }

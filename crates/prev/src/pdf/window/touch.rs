@@ -53,10 +53,17 @@ pub(super) struct Touch {
 }
 
 impl Touch {
+    pub(super) fn screen(&self) -> (Size, Padding) {
+        (self.room, self.insets)
+    }
+
     fn is_wide(&self) -> bool {
         self.room.width >= phone::WIDE
     }
 }
+
+/// The tools at the top, and the bar at the bottom.
+pub type TouchParts<'a> = (Vec<Element<'a, Message>>, Option<Element<'a, Message>>);
 
 fn touch(message: TouchMessage) -> Message {
     Message::Touch(message)
@@ -642,6 +649,24 @@ impl PdfWindow {
         };
         let bar = phone::top(bar, touch.insets);
         Some(iced::widget::column![bar, content.height(Fill), bottom].into())
+    }
+
+    /// The bars over an image being marked up, for its window to place.
+    pub fn touch_parts(&self) -> Option<TouchParts<'_>> {
+        let (touch, State::Ready(viewer)) = (self.touch.as_ref()?, &self.state) else {
+            return None;
+        };
+        self.markup_bar.then(|| {
+            let bar = self.touch_tools(viewer, touch, String::new(), phone::nothing());
+            (bar, self.touch_bottom(viewer, touch))
+        })
+    }
+
+    /// Whether Back ends what is being done before it closes the markup.
+    pub fn is_working(&self) -> bool {
+        self.viewer().is_some_and(|viewer| {
+            viewer.is_typing() || viewer.edit.selected.is_some() || viewer.edit.tool != Tool::Select
+        })
     }
 
     /// A panel that takes the whole screen where there is no room beside the page.

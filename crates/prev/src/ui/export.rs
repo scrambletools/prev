@@ -9,7 +9,7 @@ use iced::{Center, Element, Fill};
 
 use super::button::{Kind, Size as ButtonSize};
 use super::dropdown::{self, Entry};
-use super::{Icon, Type, component, style};
+use super::{Icon, Type, component, phone, style};
 use crate::image::editor;
 
 /// The export button: a menu of `export` and `print`, lit in the tonal
@@ -59,6 +59,8 @@ pub struct Dialog<'a, Message> {
     pub on_size: fn(&'static str) -> Message,
     pub on_cancel: Message,
     pub on_choose: Message,
+    /// The screen and what the system covers of it, on a phone or tablet.
+    pub screen: Option<(iced::Size, iced::Padding)>,
 }
 
 /// `page` with the export dialog over it.
@@ -94,7 +96,9 @@ pub fn dialog<'a, Message: Clone + 'a>(
         options(other.to_vec(), dialog.format, dialog.on_format),
     ]
     .spacing(12)
-    .width(440);
+    .width(dialog.screen.map_or(440.0, |(room, insets)| {
+        phone::dialog_width(440.0, room.width - insets.left - insets.right)
+    }));
     if dialog.format == "jpeg" {
         body = body.push(component::section(crate::fl!("export-quality")));
         body = body.push(options(
@@ -130,6 +134,9 @@ pub fn dialog<'a, Message: Clone + 'a>(
         .spacing(8)
         .align_y(Center),
     );
+    if let Some((_, insets)) = dialog.screen {
+        return phone::dialog(page, body, insets);
+    }
     let card = container(body).padding(24).style(style::dialog);
     iced::widget::stack![
         page,

@@ -9,14 +9,12 @@ use std::path::{Path, PathBuf};
 
 use iced::futures::channel::oneshot;
 use iced::keyboard::{self, Key, key::Named};
-use iced::widget::{Id, column, container, operation, row, space};
+use iced::widget::{column, container, row, space};
 use iced::{
     Center, Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window,
 };
 use prev::dialog::{self, phone as files_here};
 use prev::filetype::{self, FileKind};
-use prev::fl;
-use prev::image::canvas::CanvasEvent;
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::markdown::{self, Editing, MarkdownWindow};
 use prev::pdf::colors;
@@ -24,20 +22,15 @@ use prev::pdf::window::{self as pdf_window, PdfWindow};
 use prev::ui::button::Kind;
 use prev::ui::font::Type;
 use prev::ui::icon::{self, Icon};
-use prev::ui::phone::{self, Find, title, tool};
 use prev::ui::{self, dropdown, scheme, style};
 use prev_store::paths::{self, Locations};
 use scramble_ui::desktop;
 use scramble_ui::mobile::{self, File, Screen};
 use scramble_ui::system::files::{Dialog, Saved};
-use scramble_ui::touch::{Gesture, Gestures, Through};
 
 use original::{Failure, Original};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
-const NARROW: f32 = 600.0;
-const CLOSER: f32 = 2.5;
-const TEXT_STEP: f32 = 1.15;
 const DEVICES: &str = if cfg!(target_os = "android") {
     "Android"
 } else {
@@ -81,36 +74,20 @@ enum Message {
     Released,
     Image(u32, image_window::Message),
     Text(u32, markdown::Message),
-    Edit(bool),
-    Undo(bool),
     /// A save reached the original, or didn't.
     Kept(u32, Result<(), Failure>),
     SaveCopy,
     CopySaved(u32, Result<Option<Saved>, String>),
     Discard,
-    Gesture(Gesture),
-    Zoom(Step),
-    Search(bool),
     Back,
     Close,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Step {
-    Closer,
-    Away,
-    Whole,
 }
 
 enum Shown {
     Start(Option<String>),
     Pdf(Box<PdfWindow>),
     Image(Box<ImageWindow>),
-    Text {
-        window: Box<MarkdownWindow>,
-        /// What a pinch has yet to change the text's size by.
-        pinched: f32,
-    },
+    Text(Box<MarkdownWindow>),
 }
 
 /// The copy of a file that is shown and edited.
@@ -122,22 +99,19 @@ struct Copy {
     failed: Option<String>,
     /// How often the document was written when it was last saved to the original.
     writes: u64,
+    /// Why an image's edits are not even in the copy.
+    unwritten: Option<String>,
 }
 
 struct Mobile {
     shown: Shown,
     copy: Option<Copy>,
-    name: String,
     /// Tells the answers about this document from those about an earlier one.
     turn: u32,
     room: Size,
     scale: f32,
     insets: Padding,
     dark: bool,
-    searching: bool,
-    /// Until the fingers leave, what is shown is where they put it, not where it was last drawn.
-    pinching: bool,
-    search: Id,
 }
 
 pub fn run() -> iced::Result {
@@ -246,15 +220,11 @@ impl Mobile {
         let mobile = Self {
             shown: Shown::Start(None),
             copy: None,
-            name: String::new(),
             turn: 0,
             room: Size::new(390.0, 844.0),
             scale: 1.0,
             insets: Padding::ZERO,
             dark: false,
-            searching: false,
-            pinching: false,
-            search: Id::unique(),
         };
         let dark = iced::system::theme().map(|mode| Message::Dark(mode == iced::theme::Mode::Dark));
         let given = std::env::args_os().nth(1);
@@ -386,51 +356,45 @@ impl Mobile {
                     window.take_effects();
                     task
                 });
-                let writes = match &self.shown {
-                    Shown::Pdf(window) => window.writes(),
-                    _ => 0,
-                };
-                match &mut self.copy {
-                    Some(copy) if copy.writes != writes => {
-                        copy.writes = writes;
-                        Task::batch([task, self.keep()])
-                    }
-                    _ => task,
+                let kept = self.follow();
+                Task::batch([task, kept])
+            }
+            Message::Image(turn, _) if turn != self.turn => Task::none(),
+            Message::Image(_, image_window::Message::Open) => self.act(Message::PickImage),
+            Message::Image(_, image_window::Message::CloseWindow) => self.act(Message::Close),
+            Message::Image(_, message) => {
+                let mut closing = false;
+                let task = self.view_image(|window| {
+                    let task = window.update(message);
+                    closing = window.take_closing();
+                    task
+                });
+                if closing {
+                    self.leave();
+                    return task;
                 }
+                let kept = self.follow();
+                Task::batch([task, kept])
             }
-            Message::Image(_, image_window::Message::Canvas(CanvasEvent::ViewChanged { .. }))
-                if self.pinching =>
-            {
-                Task::none()
+            Message::Text(turn, _) if turn != self.turn => Task::none(),
+            Message::Text(_, markdown::Message::LinkClicked(address)) => {
+                link(markdown::web_address(&address).unwrap_or(address))
             }
-            Message::Image(turn, message) => {
-                self.view_image(|window| window.update(message), Some(turn))
-            }
-            Message::Text(turn, markdown::Message::LinkClicked(address)) => {
-                if turn == self.turn {
-                    link(markdown::web_address(&address).unwrap_or(address))
-                } else {
-                    Task::none()
-                }
-            }
-            Message::Text(turn, message) => {
+            Message::Text(_, markdown::Message::Open) => self.act(Message::Pick),
+            Message::Text(_, markdown::Message::CloseWindow) => self.act(Message::Close),
+            Message::Text(_, message) => {
                 let saved = matches!(message, markdown::Message::Saved(_, Ok(())));
-                let task = self.view_text(|window| window.update(message), Some(turn));
-                if saved && turn == self.turn {
+                let task = self.view_text(|window| {
+                    let task = window.update(message);
+                    window.take_effects();
+                    task
+                });
+                if saved {
                     Task::batch([task, self.keep()])
                 } else {
                     task
                 }
             }
-            Message::Edit(edit) => {
-                self.searching = false;
-                let none = markdown::Message::SearchChanged(String::new());
-                Task::batch([
-                    self.view_text(|window| window.update(none), None),
-                    self.view_text(|window| window.edit_reading(edit), None),
-                ])
-            }
-            Message::Undo(redo) => self.view_text(|window| window.undo_edit(redo), None),
             Message::Kept(turn, _) | Message::CopySaved(turn, _) if turn != self.turn => {
                 Task::none()
             }
@@ -472,9 +436,6 @@ impl Mobile {
                 let Some(original) = &copy.original else {
                     return task;
                 };
-                if let Some(name) = &file.name {
-                    self.name = stem(Path::new(name));
-                }
                 copy.failed = original
                     .move_to(file, &copy.path)
                     .err()
@@ -485,62 +446,33 @@ impl Mobile {
                 self.leave();
                 Task::none()
             }
-            Message::Gesture(Gesture::Pinched) => {
-                self.pinching = false;
-                Task::none()
-            }
-            Message::Gesture(gesture) => {
-                self.pinching = matches!(gesture, Gesture::Pinch { .. }) || self.pinching;
-                self.gestured(gesture)
-            }
-            Message::Zoom(step) => match &self.shown {
-                Shown::Image(_) => {
-                    let message = match step {
-                        Step::Closer => image_window::Message::ZoomIn,
-                        Step::Away => image_window::Message::ZoomOut,
-                        Step::Whole => image_window::Message::FitToWindow,
-                    };
-                    self.view_image(|window| window.update(message), None)
-                }
-                Shown::Text { .. } => match step {
-                    Step::Closer => self.view_text(|window| window.zoom_reading(true), None),
-                    Step::Away => self.view_text(|window| window.zoom_reading(false), None),
-                    Step::Whole => Task::none(),
-                },
-                _ => Task::none(),
-            },
-            Message::Search(searching) => {
-                self.searching = searching;
-                if searching {
-                    operation::focus(self.search.clone())
-                } else {
-                    let none = markdown::Message::SearchChanged(String::new());
-                    self.view_text(|window| window.update(none), None)
-                }
-            }
-            Message::Back if self.searching => self.act(Message::Search(false)),
             Message::Back if matches!(self.shown, Shown::Start(_)) => {
                 mobile::move_to_background();
                 Task::none()
             }
-            Message::Back if self.is_editing() => self.act(Message::Edit(false)),
             Message::Back => {
-                let mut closed = None;
-                let task = self.view_pdf(|window| {
-                    closed = Some(window.back());
-                    Task::none()
-                });
-                match closed.flatten() {
-                    Some(closing) => {
-                        let turn = self.turn;
-                        closing.map(move |message| Message::Pdf(turn, message))
-                    }
-                    None => Task::batch([task, self.act(Message::Close)]),
-                }
+                let turn = self.turn;
+                let closing = match &mut self.shown {
+                    Shown::Pdf(window) => window
+                        .back()
+                        .map(|task| task.map(move |message| Message::Pdf(turn, message))),
+                    Shown::Image(window) => window
+                        .back()
+                        .map(|task| task.map(move |message| Message::Image(turn, message))),
+                    Shown::Text(window) => window
+                        .back()
+                        .map(|task| task.map(move |message| Message::Text(turn, message))),
+                    Shown::Start(_) => None,
+                };
+                closing.unwrap_or_else(|| self.act(Message::Close))
             }
             Message::Close => {
                 let (task, settled) = self.settle();
-                if settled {
+                let asks = match &mut self.shown {
+                    Shown::Image(window) => !window.request_close(),
+                    _ => false,
+                };
+                if settled && !asks {
                     self.leave();
                 }
                 task
@@ -550,13 +482,29 @@ impl Mobile {
 
     fn leave(&mut self) {
         self.turn += 1;
-        self.searching = false;
         self.shown = Shown::Start(None);
         self.copy = None;
     }
 
-    fn is_editing(&self) -> bool {
-        matches!(&self.shown, Shown::Text { window, .. } if window.is_editing())
+    /// How often the document shown was written.
+    fn writes(&self) -> u64 {
+        match &self.shown {
+            Shown::Pdf(window) => window.writes(),
+            Shown::Image(window) => window.writes(),
+            _ => 0,
+        }
+    }
+
+    /// Saves the copy to the original once it was written.
+    fn follow(&mut self) -> Task<Message> {
+        let writes = self.writes();
+        match &mut self.copy {
+            Some(copy) if copy.writes != writes => {
+                copy.writes = writes;
+                self.keep()
+            }
+            _ => Task::none(),
+        }
     }
 
     /// Saves the copy to the file it came from.
@@ -578,12 +526,18 @@ impl Mobile {
 
     /// Writes what was changed to the copy before returning.
     fn write(&mut self) -> Task<Message> {
-        if let Shown::Text { window, .. } = &mut self.shown {
+        if let Shown::Text(window) = &mut self.shown {
             window.flush_now();
         }
+        let mut failed = None;
+        if let Shown::Image(window) = &mut self.shown {
+            failed = window.flush_now().err();
+        }
         let task = self.view_pdf(|window| window.flush_now().0);
-        if let (Shown::Pdf(window), Some(copy)) = (&self.shown, &mut self.copy) {
-            copy.writes = window.writes();
+        let writes = self.writes();
+        if let Some(copy) = &mut self.copy {
+            copy.writes = writes;
+            copy.unwritten = failed;
         }
         task
     }
@@ -592,7 +546,7 @@ impl Mobile {
     fn settle(&mut self) -> (Task<Message>, bool) {
         let task = self.write();
         let notice = match &self.shown {
-            Shown::Text { window, .. } if window.is_unsaved() => Some(window.notice()),
+            Shown::Text(window) if window.is_unsaved() => Some(window.notice()),
             Shown::Pdf(window) if window.is_unsaved() => Some(window.notice()),
             _ => None,
         };
@@ -601,6 +555,10 @@ impl Mobile {
         };
         if let Some(notice) = notice {
             copy.failed = notice.map(str::to_owned);
+            return (task, false);
+        }
+        if copy.unwritten.is_some() {
+            copy.failed = copy.unwritten.take();
             return (task, false);
         }
         if let Some(original) = &copy.original {
@@ -613,7 +571,14 @@ impl Mobile {
     /// Tells the document the room it has.
     fn fit(&mut self) -> Task<Message> {
         let (room, insets) = (self.room, self.insets);
-        self.view_pdf(|window| window.set_room(room, insets))
+        Task::batch([
+            self.view_pdf(|window| window.set_room(room, insets)),
+            self.view_image(|window| window.set_room(room, insets)),
+            self.view_text(|window| {
+                window.set_room(room, insets);
+                Task::none()
+            }),
+        ])
     }
 
     /// Android has only an address for a file, not a path, and documents are edited in a copy.
@@ -621,15 +586,6 @@ impl Mobile {
         let (task, settled) = self.settle();
         if !settled {
             return task;
-        }
-        let picture = |path: &Path| {
-            matches!(
-                filetype::detect_path(path),
-                Ok(Some(FileKind::Image(_) | FileKind::Svg))
-            )
-        };
-        if file.path.is_absolute() && picture(&file.path) {
-            return Task::batch([task, self.open(file.path, None)]);
         }
         self.turn += 1;
         let turn = self.turn;
@@ -640,31 +596,12 @@ impl Mobile {
         Task::batch([task, copied])
     }
 
-    fn gestured(&mut self, gesture: Gesture) -> Task<Message> {
-        match &mut self.shown {
-            Shown::Image(_) => self.view_image(|window| moved(window, gesture), None),
-            Shown::Text { pinched, .. } => {
-                let Gesture::Pinch { factor, .. } = gesture else {
-                    return Task::none();
-                };
-                *pinched *= factor;
-                let closer = *pinched >= TEXT_STEP;
-                if !closer && *pinched > 1.0 / TEXT_STEP {
-                    return Task::none();
-                }
-                *pinched = 1.0;
-                self.view_text(|window| window.zoom_reading(closer), None)
-            }
-            _ => Task::none(),
-        }
-    }
-
     fn scaled(&mut self, scale: f32) -> Task<Message> {
         self.scale = scale;
-        if matches!(self.shown, Shown::Image(_)) {
-            return self.view_image(|window| window.set_device_scale(scale), None);
-        }
-        self.view_pdf(|window| window.set_device_scale(scale))
+        Task::batch([
+            self.view_image(|window| window.set_device_scale(scale)),
+            self.view_pdf(|window| window.set_device_scale(scale)),
+        ])
     }
 
     fn open(&mut self, path: PathBuf, from: Option<File>) -> Task<Message> {
@@ -674,9 +611,6 @@ impl Mobile {
         }
         self.turn += 1;
         self.copy = None;
-        self.searching = false;
-        self.pinching = false;
-        self.name = stem(&path);
         let turn = self.turn;
         let kind = match filetype::detect_path(&path) {
             Ok(kind) => kind,
@@ -688,14 +622,14 @@ impl Mobile {
         let text = |kind| {
             let (window, task) =
                 MarkdownWindow::open_to_read(path.clone(), kind, Editing::default());
-            let shown = Shown::Text {
-                window: Box::new(window),
-                pinched: 1.0,
-            };
+            let shown = Shown::Text(Box::new(window));
             (shown, task.map(move |message| Message::Text(turn, message)))
         };
         let image = |source| {
-            let (window, task) = ImageWindow::open(vec![(path.clone(), source)]);
+            let (mut window, task) = ImageWindow::open(vec![(path.clone(), source)]);
+            if from.as_ref().is_some_and(|file| !takes_edits(file, &path)) {
+                window.set_read_only();
+            }
             let shown = Shown::Image(Box::new(window));
             (
                 shown,
@@ -720,12 +654,15 @@ impl Mobile {
                 (Shown::Start(Some(unknown.to_owned())), Task::none())
             }
         };
-        if matches!(shown, Shown::Pdf(_) | Shown::Text { .. }) {
+        if !matches!(shown, Shown::Start(_)) {
             self.copy = Some(Copy {
-                original: from.and_then(|file| Original::new(file, &path).ok()),
+                original: from
+                    .filter(|file| takes_edits(file, &path))
+                    .and_then(|file| Original::new(file, &path).ok()),
                 path,
                 failed: None,
                 writes: 0,
+                unwritten: None,
             });
         }
         self.shown = shown;
@@ -735,11 +672,10 @@ impl Mobile {
     fn view_image(
         &mut self,
         change: impl FnOnce(&mut ImageWindow) -> Task<image_window::Message>,
-        of: Option<u32>,
     ) -> Task<Message> {
         let turn = self.turn;
         match &mut self.shown {
-            Shown::Image(window) if of.is_none_or(|of| of == turn) => {
+            Shown::Image(window) => {
                 change(window).map(move |message| Message::Image(turn, message))
             }
             _ => Task::none(),
@@ -749,13 +685,10 @@ impl Mobile {
     fn view_text(
         &mut self,
         change: impl FnOnce(&mut MarkdownWindow) -> Task<markdown::Message>,
-        of: Option<u32>,
     ) -> Task<Message> {
         let turn = self.turn;
         match &mut self.shown {
-            Shown::Text { window, .. } if of.is_none_or(|of| of == turn) => {
-                change(window).map(move |message| Message::Text(turn, message))
-            }
+            Shown::Text(window) => change(window).map(move |message| Message::Text(turn, message)),
             _ => Task::none(),
         }
     }
@@ -779,22 +712,35 @@ impl Mobile {
                 let window = window
                     .view()
                     .map(move |message| Message::Pdf(turn, message));
-                match self.failed() {
-                    Some(failed) => column![
-                        container(not_saved(failed)).padding(Padding {
-                            bottom: 0.0,
-                            ..self.insets
-                        }),
-                        window
-                    ]
-                    .into(),
-                    None => window,
-                }
+                self.below_failure(window)
             }
-            Shown::Image(window) => self.image(window),
-            Shown::Text { window, .. } => self.text(window, self.failed()),
+            Shown::Image(window) => {
+                let turn = self.turn;
+                let window = window
+                    .view()
+                    .map(move |message| Message::Image(turn, message));
+                self.below_failure(window)
+            }
+            Shown::Text(window) => {
+                let turn = self.turn;
+                let window = window
+                    .view(&self.theme())
+                    .map(move |message| Message::Text(turn, message));
+                self.below_failure(window)
+            }
         };
         container(content).style(style::surface).into()
+    }
+
+    fn below_failure<'a>(&'a self, window: Element<'a, Message>) -> Element<'a, Message> {
+        let Some(failed) = self.failed() else {
+            return window;
+        };
+        let failed = container(not_saved(failed)).padding(Padding {
+            bottom: 0.0,
+            ..self.insets
+        });
+        column![failed, window].into()
     }
 
     fn failed(&self) -> Option<&str> {
@@ -847,148 +793,20 @@ impl Mobile {
             .padding(24)
             .into()
     }
-
-    fn image<'a>(&'a self, window: &'a ImageWindow) -> Element<'a, Message> {
-        let turn = self.turn;
-        let image = window
-            .canvas()
-            .map(move |message| Message::Image(turn, message));
-        let bar = self.bar(true, []);
-        self.under_bar(
-            bar,
-            Gestures::new(image, Message::Gesture).through(Through::Scrolling),
-        )
-    }
-
-    fn text<'a>(
-        &'a self,
-        window: &'a MarkdownWindow,
-        failed: Option<&'a str>,
-    ) -> Element<'a, Message> {
-        let turn = self.turn;
-        let editing = window.is_editing();
-        let room = Padding {
-            top: 20.0,
-            right: 20.0 + self.insets.right,
-            bottom: 20.0 + self.insets.bottom,
-            left: 20.0 + self.insets.left,
-        };
-        // Made before the bar, as it counts the matches.
-        let page = if editing {
-            window.editing_view(Padding {
-                bottom: 20.0,
-                ..room
-            })
-        } else {
-            window.reading_view(&self.theme(), room)
-        };
-        let page = page.map(move |message| Message::Text(turn, message));
-        let bar = if self.searching {
-            let (query, current, found) = window.search();
-            let count = match (query.trim().is_empty(), current, found) {
-                (true, ..) => String::new(),
-                (_, _, 0) | (_, None, _) => fl!("pdf-search-not-found"),
-                (_, Some(current), found) => {
-                    let current = current + 1;
-                    fl!("pdf-search-match", current = current, total = found)
-                }
-            };
-            phone::search(self.search.clone(), query, count, move |step| match step {
-                Find::Typed(query) => Message::Text(turn, markdown::Message::SearchChanged(query)),
-                Find::Next => Message::Text(turn, markdown::Message::NextMatch),
-                Find::Previous => Message::Text(turn, markdown::Message::PreviousMatch),
-                Find::Close => Message::Search(false),
-            })
-        } else {
-            let mut tools = vec![tool(Icon::Search, fl!("pdf-search"), Message::Search(true))];
-            if editing {
-                tools.insert(
-                    0,
-                    tool(
-                        Icon::Undo,
-                        fl!("pdf-undo"),
-                        window.can_undo(false).then_some(Message::Undo(false)),
-                    ),
-                );
-                tools.insert(
-                    1,
-                    tool(
-                        Icon::Redo,
-                        fl!("pdf-redo"),
-                        window.can_undo(true).then_some(Message::Undo(true)),
-                    ),
-                );
-                tools.push(tool(
-                    Icon::Check,
-                    fl!("markup-note-done"),
-                    Message::Edit(false),
-                ));
-            } else if window.is_readable() {
-                tools.push(tool(Icon::Edit, fl!("menu-edit"), Message::Edit(true)));
-            }
-            self.bar(false, tools)
-        };
-        // The editor follows fingers by itself, and stays clear of the keyboard.
-        let page: Element<'_, Message> = if editing {
-            container(page)
-                .padding(Padding::ZERO.bottom(self.insets.bottom))
-                .into()
-        } else {
-            Gestures::new(page, Message::Gesture)
-                .through(Through::Everything)
-                .into()
-        };
-        match failed {
-            Some(failed) => self.under_bar(bar, column![not_saved(failed), page]),
-            None => self.under_bar(bar, page),
-        }
-    }
-
-    fn under_bar<'a>(
-        &self,
-        bar: Vec<Element<'a, Message>>,
-        content: impl Into<Element<'a, Message>>,
-    ) -> Element<'a, Message> {
-        column![phone::top(bar, self.insets), content.into()].into()
-    }
-
-    fn bar<'a>(
-        &'a self,
-        fits: bool,
-        tools: impl IntoIterator<Item = Element<'a, Message>>,
-    ) -> Vec<Element<'a, Message>> {
-        let back = tool(Icon::ArrowBack, fl!("menu-back"), Message::Close);
-        let mut bar = vec![back, title(self.name.as_str())];
-        if self.room.width >= NARROW {
-            let zoom = |glyph, label, step| tool(glyph, label, Message::Zoom(step));
-            bar.push(zoom(Icon::ZoomOut, fl!("pdf-zoom-out"), Step::Away));
-            bar.push(zoom(Icon::ZoomIn, fl!("pdf-zoom-in"), Step::Closer));
-            if fits {
-                bar.push(zoom(Icon::FitPage, fl!("pdf-fit-page"), Step::Whole));
-            }
-        }
-        bar.extend(tools);
-        if !self.is_editing() {
-            bar.push(tool(Icon::FolderOpen, fl!("action-open"), Message::Pick));
-        }
-        bar
-    }
 }
 
-fn moved(window: &mut ImageWindow, gesture: Gesture) -> Task<image_window::Message> {
-    match gesture {
-        Gesture::Scroll(by) => window.scroll_by(by.x, by.y),
-        Gesture::Pinch { factor, around, .. } => window.zoom_by(factor, (around.x, around.y)),
-        Gesture::DoubleTap(at) if window.is_fitted() => window.zoom_by(CLOSER, (at.x, at.y)),
-        Gesture::DoubleTap(_) => window.fit_whole(),
-        _ => Task::none(),
-    }
-}
-
-fn stem(path: &Path) -> String {
-    path.file_stem()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
+/// Whether the file can hold what is changed in the copy: not one from the photo library, or one the copy is in another format than.
+fn takes_edits(file: &File, copy: &Path) -> bool {
+    let address = file.path.to_string_lossy();
+    let library = file.path.starts_with(scramble_ui::system::files::copies())
+        || ["media/picker", "photopicker"]
+            .iter()
+            .any(|part| address.contains(part));
+    let converted = file.media_type.as_deref().is_some_and(|kind| {
+        (kind.starts_with("image/hei") || kind == "image/avif")
+            && copy.extension().is_some_and(|extension| extension == "png")
+    });
+    !library && !converted
 }
 
 /// Says that the edits are not in the file, and what can be done.

@@ -123,6 +123,20 @@ pub async fn hand_over(written: Vec<PathBuf>) -> Result<bool, String> {
     }
 }
 
+/// A file just written, once the person has it; an empty path if they declined.
+pub async fn handed_over(
+    written: impl Future<Output = Result<Result<PathBuf, String>, impl Sized>>,
+) -> Result<PathBuf, String> {
+    let stopped = |_| Err(crate::fl!("export-stopped"));
+    let path = written.await.unwrap_or_else(stopped)?;
+    if !ON_PHONE {
+        return Ok(path);
+    }
+    let name = path.file_name().map(PathBuf::from).unwrap_or_default();
+    let kept = hand_over(vec![path]).await?;
+    Ok(if kept { name } else { PathBuf::new() })
+}
+
 fn path(file: File) -> Result<PathBuf, String> {
     if ON_PHONE {
         phone::local(&file).map_err(|error| error.to_string())

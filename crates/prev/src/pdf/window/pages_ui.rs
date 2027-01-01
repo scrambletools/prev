@@ -534,9 +534,10 @@ impl PdfWindow {
             return base;
         }
         let count = self.redaction_count();
-        component::dialog(
+        ui::phone::ask(
             base,
-            Some(Icon::RemoveSelection),
+            self.touch.as_ref().map(super::touch::Touch::screen),
+            Icon::RemoveSelection,
             crate::fl!("pages-redact-title"),
             crate::fl!("pages-redact-body", count = count),
             vec![

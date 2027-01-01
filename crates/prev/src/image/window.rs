@@ -42,6 +42,9 @@ use crate::ui::{self, Icon, Type, icon, style};
 
 mod dnd;
 mod markup;
+mod touch;
+
+pub use touch::TouchMessage;
 
 const THUMBNAIL_SIZE: u32 = 480;
 const SIDEBAR_WIDTH: Width = Width::new(184.0, 140.0, 400.0);
@@ -386,6 +389,8 @@ pub enum Message {
     Markup(usize, pdf_window::Message),
     MarkupExported(usize, u64, Result<PathBuf, String>),
     Close(CloseChoice),
+    /// What fingers do on a phone or tablet.
+    Touch(TouchMessage),
     SidebarPressed(usize),
     SidebarMoved(iced::Point),
     SidebarReleased,
@@ -474,6 +479,12 @@ pub struct ImageWindow {
     /// Whether the pointer is over the sidebar, where an image annotation
     /// moved on the markup can be let go to join the images.
     pointer_over_sidebar: bool,
+    /// On a phone or tablet.
+    touch: Option<touch::Touch>,
+    read_only: bool,
+    writes: u64,
+    /// The writes and edits that the last export holds.
+    exported: (u64, u64),
 }
 
 /// Uploads `handle` to the GPU, then yields the allocation that keeps it
@@ -649,6 +660,10 @@ impl ImageWindow {
             sidebar_press: None,
             drag_started: false,
             pointer_over_sidebar: false,
+            touch: None,
+            read_only: false,
+            writes: 0,
+            exported: (0, 0),
         };
         let task = window.load_next();
         (window, task)
@@ -906,6 +921,7 @@ impl ImageWindow {
                 }
                 self.schedule()
             }
+            Message::Touch(message) => self.touch_update(message),
             Message::Canvas(event) => self.canvas_event(event),
             Message::Select(index) => self.select(index),
             Message::ToggleSidebar => {
@@ -959,6 +975,9 @@ impl ImageWindow {
                 }
             }
             Message::MarkupMade(index, scale, result) => self.markup_made(index, scale, result),
+            Message::Markup(_, pdf_window::Message::ToggleMarkupBar) if self.touch.is_some() => {
+                self.toggle_markup()
+            }
             Message::Markup(index, message) => self.markup_message(index, message),
             Message::MarkupExported(index, edits, result) => {
                 self.markup_exported(index, edits, result)
@@ -1036,6 +1055,7 @@ impl ImageWindow {
             Message::Saved(index, generation, result) => {
                 match result {
                     Ok(()) => {
+                        self.writes += 1;
                         if let Some(editor) = self
                             .shown_mut(index)
                             .and_then(|shown| shown.editor.as_mut())
@@ -1159,8 +1179,9 @@ impl ImageWindow {
                 metadata::remove_location(bytes).map_err(|error| error.describe())
             }),
             Message::MetadataSaved(result) => {
-                if let Err(error) = result {
-                    self.notice = Some(error);
+                match result {
+                    Ok(()) => self.writes += 1,
+                    Err(error) => self.notice = Some(error),
                 }
                 self.refresh_inspector()
             }
@@ -1186,6 +1207,7 @@ impl ImageWindow {
                     self.notice = Some(error);
                     return Task::none();
                 }
+                self.writes += 1;
                 // Reload from disk and start editing afresh.
                 self.items[self.current].state = ItemState::Waiting;
                 self.selection = None;
@@ -1301,10 +1323,15 @@ impl ImageWindow {
                 Task::none()
             }
             Message::Exported(result) => {
-                self.notice = Some(match result {
-                    Ok(path) => crate::fl!("export-done", path = path.display().to_string()),
-                    Err(error) => error,
-                });
+                match result {
+                    Ok(path) if path.as_os_str().is_empty() => return Task::none(),
+                    Ok(path) => {
+                        self.now_exported();
+                        let path = path.display().to_string();
+                        self.notice = Some(crate::fl!("export-done", path = path));
+                    }
+                    Err(error) => self.notice = Some(error),
+                }
                 Task::none()
             }
         }
@@ -1411,6 +1438,9 @@ impl ImageWindow {
                 width,
                 height,
             } => {
+                if self.is_held((width, height)) {
+                    return Task::none();
+                }
                 self.view = (x, y, width, height);
                 self.schedule()
             }
@@ -1809,6 +1839,9 @@ impl ImageWindow {
         ) {
             self.selection = None;
             self.selecting = false;
+            if self.touch.is_some() {
+                self.fit = Fit::Fit;
+            }
         }
         if matches!(
             edit,
@@ -1938,6 +1971,10 @@ impl ImageWindow {
             return Task::none();
         }
         let Some(save_format) = SaveFormat::for_saving(format, false) else {
+            // Closing asks instead.
+            if self.touch.is_some() {
+                return Task::none();
+            }
             let name = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -2065,13 +2102,11 @@ impl ImageWindow {
             } = pending;
             let scale = scale.unwrap_or(1.0);
             return Task::perform(
-                spawn(move || {
+                dialog::handed_over(spawn(move || {
                     let frame = svg.render(scale).map_err(|error| error.describe())?;
                     editor::export(&original, &frame, &path, format).map(|()| path)
-                }),
-                |result| {
-                    Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
-                },
+                })),
+                Message::Exported,
             );
         }
         let Some(frame) = self.shown().and_then(Shown::current_frame) else {
@@ -2088,10 +2123,10 @@ impl ImageWindow {
         let original = self.items[self.current].path.clone();
         let PendingExport { path, format, .. } = pending;
         Task::perform(
-            spawn(move || editor::export(&original, &frame, &path, format).map(|()| path)),
-            |result| {
-                Message::Exported(result.unwrap_or_else(|_| Err(crate::fl!("export-stopped"))))
-            },
+            dialog::handed_over(spawn(move || {
+                editor::export(&original, &frame, &path, format).map(|()| path)
+            })),
+            Message::Exported,
         )
     }
 
@@ -2294,6 +2329,9 @@ impl ImageWindow {
     /// The window, with `side` in the place of a panel on the right: the
     /// window's whole height, beside the bars, as the inspector is.
     pub fn view_with<'a>(&'a self, side: Option<Element<'a, Message>>) -> Element<'a, Message> {
+        if let Some(body) = self.touch_view() {
+            return body;
+        }
         let index = self.current;
         if let Some(parts) = self.markup_parts() {
             let wrap = markup::wrap(index);
@@ -2458,6 +2496,7 @@ impl ImageWindow {
                 on_size: Message::ExportSize,
                 on_cancel: Message::ExportCancel,
                 on_choose: Message::ExportChoose,
+                screen: self.touch.as_ref().map(touch::Touch::screen),
             },
         )
     }
