@@ -82,6 +82,7 @@ cat >"$app/Info.plist" <<EOF
     <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
     <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
     <key>UILaunchScreen</key><dict/>
+    <key>UIApplicationSupportsIndirectInputEvents</key><true/>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key><false/>

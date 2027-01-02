@@ -1,56 +1,17 @@
 use std::path::{Path, PathBuf};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use block2::RcBlock;
 use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{AllocAnyThread, MainThreadMarker, MainThreadOnly};
+use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{
-    NSArray, NSData, NSError, NSString, NSURL, NSURLBookmarkCreationOptions,
-    NSURLBookmarkResolutionOptions,
-};
+use objc2_foundation::{NSArray, NSError, NSString, NSURL};
 use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIPopoverArrowDirection, UIPrintInfo,
     UIPrintInfoOutputType, UIPrintInteractionController, UITraitEnvironment, UIUserInterfaceIdiom,
     UIViewController,
 };
-use scramble_system::files::File;
-
-pub fn keep_access(file: &File) -> Option<String> {
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&file.address()));
-    let bookmark = url
-        .bookmarkDataWithOptions_includingResourceValuesForKeys_relativeToURL_error(
-            NSURLBookmarkCreationOptions(0),
-            None,
-            None,
-        )
-        .ok()?;
-    Some(STANDARD.encode(bookmark.to_vec()))
-}
-
-pub fn regain(access: &str) -> Option<PathBuf> {
-    let bookmark = NSData::with_bytes(&STANDARD.decode(access).ok()?);
-    let mut stale = objc2::runtime::Bool::NO;
-    // SAFETY: the flag outlives the call.
-    let url = unsafe {
-        NSURL::initByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error(
-            NSURL::alloc(),
-            &bookmark,
-            NSURLBookmarkResolutionOptions(0),
-            None,
-            &mut stale,
-        )
-    }
-    .ok()?;
-    // SAFETY: a no only says that it needs no leave. prev holds it until it ends.
-    unsafe { url.startAccessingSecurityScopedResource() };
-    Some(url.path()?.to_string().into())
-}
-
-pub fn let_go(_: &str) {}
 
 /// Runs `show` with what the app shows in front.
 fn in_front(show: impl FnOnce(&UIViewController, MainThreadMarker) + Send + 'static) {

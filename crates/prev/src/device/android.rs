@@ -7,39 +7,7 @@ use scramble_system::android::jni::objects::{JObject, JValue};
 use scramble_system::files::File;
 
 const READ: i32 = 1;
-const WRITE: i32 = 2;
 const NO_ACTIVITY: &str = "Android shows prev no more";
-
-/// Calls a method of the resolver's that takes an address and what may be done with it.
-fn permission(method: &str, address: &str, flags: i32) -> bool {
-    let asked = java::with_context(|env, context| {
-        let to_resolver = "()Landroid/content/ContentResolver;";
-        let resolver = env.call_method(context, "getContentResolver", to_resolver, &[])?;
-        let resolver = resolver.l()?;
-        let address = java::uri(env, address)?;
-        let what = [JValue::Object(&address), JValue::Int(flags)];
-        let asked = java::attempt(env, |env| {
-            env.call_method(&resolver, method, "(Landroid/net/Uri;I)V", &what)
-        });
-        Ok(asked.is_some())
-    });
-    asked == Some(true)
-}
-
-pub fn keep_access(file: &File) -> Option<String> {
-    let address = file.address();
-    let keeps = |flags| permission("takePersistableUriPermission", &address, flags);
-    (address.starts_with("content://") && (keeps(READ | WRITE) || keeps(READ)))
-        .then(|| address.into_owned())
-}
-
-pub fn regain(access: &str) -> Option<PathBuf> {
-    Some(access.into())
-}
-
-pub fn let_go(access: &str) {
-    permission("releasePersistableUriPermission", access, READ | WRITE);
-}
 
 /// The address at which `SharedFile` gives the file to another app.
 fn shared<'a>(

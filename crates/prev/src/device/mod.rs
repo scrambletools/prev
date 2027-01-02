@@ -9,22 +9,38 @@ mod platform;
 use std::path::{Path, PathBuf};
 
 use scramble_system::files::File;
+use scramble_system::sandbox;
 
 use crate::dialog::phone;
 
 /// What lets prev open the file again after it starts anew; `None` where the system gives it only for now.
 pub fn keep_access(file: &File) -> Option<String> {
-    platform::keep_access(file)
+    let address = file.address();
+    if cfg!(target_os = "ios") {
+        prev_store::sandbox::bookmark(Path::new(&*address))
+    } else if cfg!(target_os = "android") {
+        let lent = address.starts_with("content://");
+        let access = lent.then(|| sandbox::bookmark(Path::new(&*address)))??;
+        String::from_utf8(access).ok()
+    } else {
+        Some(address.into_owned())
+    }
 }
 
 /// Takes up access to a file again, which may have moved since.
 pub fn regain(access: &str) -> Option<PathBuf> {
-    platform::regain(access)
+    if cfg!(target_os = "ios") {
+        prev_store::sandbox::regain(access)
+    } else if cfg!(target_os = "android") {
+        sandbox::regain(access.as_bytes())
+    } else {
+        Some(access.into())
+    }
 }
 
 /// Lets go of what [`keep_access`] kept.
 pub fn let_go(access: &str) {
-    platform::let_go(access);
+    sandbox::let_go(access.as_bytes());
 }
 
 /// Hands a copy of the file to another app the person chooses.
