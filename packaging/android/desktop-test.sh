@@ -83,9 +83,10 @@ give() {
     id=$(adb shell "content query --user $user --uri content://media/external/file --projection _id:_display_name" |
         sed -n "s/.*_id=\([0-9]*\), _display_name=$1\r*$/\1/p" | tail -1)
     [ -n "$id" ] || { echo "Android does not list $1" >&2; exit 1; }
-    adb shell am start --user "$user" -W -a android.intent.action.VIEW -t "$2" \
+    # Only a shell of that user may hand on its files.
+    adb shell "su ${user}02000 am start --user $user -W -a android.intent.action.VIEW -t $2 \
         --grant-read-uri-permission --grant-write-uri-permission --grant-persistable-uri-permission \
-        -d "content://$user@media/external/file/$id" -n "$app/run.prev.MainActivity" | grep -iE "error|exception|denied" || true
+        -d content://media/external/file/$id -n $app/run.prev.MainActivity" 2>&1 | grep -iE "error|exception|denied|su:" | head -5 || true
     sleep "$wait"
     sleep "$wait"
 }
@@ -162,6 +163,17 @@ shot 12-recent
 click "Annual-report.pdf"
 finds "a recent file opened" ".*Inspector.*"
 shot 13-recent-opened
+
+stop
+launch
+keys $ctrl 43
+finds "the system's dialog for files" "Evening-sail.jpg"
+shot 14-dialog
+click "Evening-sail.jpg"
+[ -n "$(place "(Open|OPEN|Select|SELECT)")" ] && click "(Open|OPEN|Select|SELECT)"
+sleep "$wait"
+shot 15-chosen
+finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
 
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
