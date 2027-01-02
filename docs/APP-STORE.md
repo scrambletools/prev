@@ -132,7 +132,7 @@ Two things are left to prev's owner, for every version:
 
 1. **Approve it for Apple's review**, in the publishing repository. The
    prepared version can be looked at in App Store Connect first.
-2. **Release it.** Apple holds a version that passed as "Pending Developer
+2. **Release it**, which is a yes of its own. Apple holds a version that passed as "Pending Developer
    Release", and says so by mail, until the owner presses **Release This
    Version** on its page in App Store Connect.
 

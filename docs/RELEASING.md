@@ -87,8 +87,9 @@ Builds without it are development builds.
    source checksum filled in, beside its `prev.install`. Check the draft, and publish it only once the
    workflow has finished and every file is attached: Omarchy's bot ignores
    drafts, but may take a published release at once.
-   Publishing it makes the version public, and Omarchy's bot takes it from
-   there, so prev's owner has to approve publishing that version first.
+   Publishing it makes the version public, and Omarchy's bot, once Omarchy
+   has prev, takes it from there, so prev's owner has to say yes to
+   publishing that very version first. Saying so in a chat is enough.
    Publish it with `gh release edit vX.Y.Z --draft=false --latest`,
    as yourself rather than from a workflow, whose publishing starts no
    other workflow. Publishing rebuilds prev.run, whose pages show the
@@ -96,9 +97,13 @@ Builds without it are development builds.
    row for each kind of package it has, and a row with none left out.
    The pages and the README need a change only for what the files' names
    don't say, such as a new macOS minimum or a new kind of package.
+
+   Never replace, add or remove a file of a published release: winget,
+   Homebrew, Omarchy and prev's updater check the files' checksums. Put a
+   mistake right in a new version.
 6. Every release also goes to the stores. Publishing is enough for prev.run's
-   downloads, Homebrew and Omarchy. winget, the Microsoft Store and the Mac
-   App Store are sent through the publishing repository (see
+   downloads and Homebrew, and for Omarchy once it has prev. winget and the app
+   stores are sent through the publishing repository (see
    [Sending to the stores](#sending-to-the-stores)). Check that each has it.
 7. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
@@ -113,17 +118,27 @@ stores take as artifacts. Scramble Tools' publishing repository,
 uploads them, and submits them once prev's owner approves that version
 there. Its README has the steps.
 
+What needs the owner's yes:
+
+- **Test builds** that pass the publishing repository's check go to internal
+  testers without a new one.
+- **Store review and winget** need the owner's code, given in the publishing
+  repository for that version.
+- **Going live** after a store's review needs another yes. Google Play puts an
+  app's first version out as soon as it passes, so there that yes comes
+  before the review.
+
 | Store | What it takes from here |
 |---|---|
 | Mac App Store | `app-store-package`, of the workflow App Store |
-| iPhone and iPad | `app-store-package-ios`, of the workflow iOS trial, for internal testers only so far |
-| Google Play | `google-play-package`, of the workflow Google Play package |
+| iPhone and iPad | `app-store-package-ios`, of the workflow iOS trial, so far only for internal testers |
+| Google Play | `google-play-package`, of the workflow Google Play package, run by hand: on main for internal testers, on the version's tag for a release |
 | Microsoft Store | `microsoft-store-package`, of the workflow Release |
 | winget | The release's two MSIs, once it is published |
 
-Most are kept for only a day. Omarchy's bot and the Homebrew tap follow the
-releases here, so approving a release's publishing, in step 5, approves it
-for them too.
+Most are kept for only a day. The Homebrew tap follows the releases here, so
+the yes to publishing a release, in step 5, counts for it too, and for
+Omarchy once it has prev.
 
 ## Pull requests from others
 
@@ -150,16 +165,13 @@ and reviewers take over. The description, file types and other details are
 carried over from the version winget has, so when they change, such as with
 a new file type, edit the manifests in that pull request.
 
-Once, when 3.0.0 is submitted: winget still has the license of 2.6.0. Change
-`License` to `GPL-3.0-or-later` in that pull request, and `LicenseUrl` if
-the manifest has one, then delete this paragraph.
-
 **Omarchy**: its package repository, `omacom/omarchy-pkgs`, gets prev as
 `prev-bin`, made from the release's x86_64 and aarch64 `-linux.tar.gz`, once
 the pull request that adds it is merged. From then on the package's `.omarchy/package.json` watches prev's GitHub releases, so
 Omarchy's bot finds a new one within hours, updates the version and
 checksums, and merges it once its build passes; nothing is sent from here.
-It needs a pull request there by hand only when the packaging changes,
+The pull request that adds prev needs the owner's yes. After it, one is
+needed only when the packaging changes,
 such as a new dependency, a renamed tarball, a moved repository or a new
 license, as the bot leaves every other line of the recipe alone.
 
@@ -246,7 +258,7 @@ which holds up nothing else.
 
 The store's prev is `run.prev`; the trial to install by hand is
 `run.prev.trial`, so a phone can hold both. The workflow Google Play package
-is run by hand, tries the bundle in an emulator and keeps
+is run by hand, for a release on its tag, tries the bundle in an emulator and keeps
 `google-play-package`, signed with prev's upload key, for a day. Its number
 in Google Play is the run's number. Google Play signs what people install
 with a key of its own. Nothing is uploaded from here.
@@ -316,7 +328,8 @@ and `APPLE_API_KEY`, the API key's .p8 file, both base64 encoded. Until
 job checks that the app, every library and the disk image are signed by
 it, that the app and the disk image are notarized with their tickets
 stapled, and that Gatekeeper accepts both, and the install test asks
-Gatekeeper again. A Homebrew cask can follow.
+Gatekeeper again. The Homebrew cask in `scrambletools/homebrew-tap` installs
+this disk image, and moves to a new release within a day.
 
 ## Raspberry Pi
 

@@ -77,8 +77,6 @@ Planned or considered, but not in prev today:
 - **The Microsoft Store**: each release builds its MSIX package, which goes
   there once prev has a listing. See
   [RELEASING.md](RELEASING.md#microsoft-store).
-- **A Homebrew cask**, now that macOS releases are signed and
-  notarized. See [RELEASING.md](RELEASING.md#macos-signing).
 - The items above, roughly in the order listed.
 
 ## Architecture
