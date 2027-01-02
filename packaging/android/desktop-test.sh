@@ -166,6 +166,7 @@ shot 10-window-again
 
 give Evening-sail.jpg image/jpeg
 window :window1 open "an image in a window"
+finds "the image in it" ".*Crop.*"
 shot 11-image
 keys $ctrl 51
 window :window1 closed "closing the image"
@@ -206,46 +207,83 @@ read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
-    adb shell settings put --user "$user" system mouse_pointer_acceleration_enabled 0
     adb shell log -t prev-test dragging
-    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) >"$results/drag.json" <<'PYTHON'
-import json, sys
+    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON'
+import json, struct, subprocess, sys, time
 
-x, y, to_x, to_y = map(int, sys.argv[1:])
-say = lambda **what: print(json.dumps({"id": 1, **what}))
-wait = lambda time: say(command="delay", duration=time)
-inject = lambda *events: say(command="inject", events=[*events, "EV_SYN", "SYN_REPORT", 0])
-move = lambda x, y: inject("EV_REL", "REL_X", x, "EV_REL", "REL_Y", y)
-button = lambda down: inject("EV_KEY", "BTN_LEFT", down)
+x, y, to_x, to_y = map(int, sys.argv[1:5])
+mouse = subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=subprocess.PIPE, text=True)
+
+def say(**what):
+    mouse.stdin.write(json.dumps({"id": 1, **what}) + "\n")
+    mouse.stdin.flush()
+
+def inject(*events):
+    say(command="inject", events=[*events, "EV_SYN", "SYN_REPORT", 0])
+
+def button(down):
+    inject("EV_KEY", "BTN_LEFT", down)
+    time.sleep(0.5)
+
+STEP = 10
+
+# In equal steps, which Android makes equally long.
+def move(x, y):
+    steps = max(abs(x), abs(y)) // STEP + 1
+    done = (0, 0)
+    for step in range(1, steps + 1):
+        now = (round(x * step / steps), round(y * step / steps))
+        inject("EV_REL", "REL_X", now[0] - done[0], "EV_REL", "REL_Y", now[1] - done[1])
+        done = now
+        time.sleep(0.02)
+    time.sleep(1)
+
+def screen():
+    data = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, check=True).stdout
+    width, height = struct.unpack("<II", data[:8])
+    return width, data[len(data) - width * height * 4:]
+
+def corner():
+    for _ in range(3):
+        inject("EV_REL", "REL_X", -4000, "EV_REL", "REL_Y", -4000)
+        time.sleep(0.2)
+    time.sleep(1)
+
 sets = {"UI_SET_EVBIT": ["EV_KEY", "EV_REL"], "UI_SET_KEYBIT": ["BTN_LEFT", "BTN_RIGHT"], "UI_SET_RELBIT": ["REL_X", "REL_Y"]}
 say(command="register", name="Mouse", vid=0x18d1, pid=0x1234, bus="usb",
     configuration=[{"type": kind, "data": codes} for kind, codes in sets.items()])
-wait(3000)
-for _ in range(3):
-    move(-4000, -4000)
-    wait(200)
-move(x, y)
-wait(1000)
-for down in (1, 0):
-    button(down)
-    wait(300)
-wait(1000)
+time.sleep(5)
+corner()
+width, before = screen()
+move(150, 150)
+_, after = screen()
+changed = []
+for row in range(80, 1000):
+    start = row * width * 4
+    if before[start:start + 2000] != after[start:start + 2000]:
+        changed += [(column, row) for column in range(500)
+                    if before[start + column * 4:start + column * 4 + 4] != after[start + column * 4:start + column * 4 + 4]]
+if not changed:
+    sys.exit("the pointer is not seen")
+left, top = min(place[0] for place in changed), min(place[1] for place in changed)
+scale = (left + top) / 300
+print("the pointer came to", left, top, "so", scale, "for each unit")
+corner()
+move(round(x / scale), round(y / scale))
 button(1)
-wait(300)
-for step in range(20):
-    move((to_x - x) // 20, (to_y - y) // 20)
-    wait(100)
-wait(5000)
 button(0)
-wait(3000)
+time.sleep(1)
+button(1)
+move(round((to_x - x) / scale), round((to_y - y) / scale))
+with open(sys.argv[5], "wb") as picture:
+    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=picture, check=True)
+time.sleep(3)
+button(0)
+time.sleep(3)
+mouse.stdin.close()
+mouse.wait()
 PYTHON
-    adb shell uinput - <"$results/drag.json" &
-    sleep 11
-    shot 14-dragged
-    wait $!
     sleep "$wait"
-    dumped=$(adb shell dumpsys input | grep -iE "pointer.*(x=|position)|acceleration" | head -5)
-    echo "$dumped"
     adb shell log -t prev-test dragged
     shot 14-dropped
     adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null
