@@ -167,16 +167,20 @@ class Scenes:
         self.results = results
         results.mkdir(parents=True, exist_ok=True)
 
-    def take(self, name):
+    def take(self, name, drawn=0.005):
+        """Waits for a screen that is steady and not blank, which takes few bytes for its pixels."""
         before = None
-        for _ in range(8):
+        for _ in range(30 if drawn else 1):
             time.sleep(2)
             if before is None:
                 list(nodes())
             picture = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
-            if picture == before:
+            full = len(picture) > device.width * device.height * drawn
+            if full and picture == before:
                 break
             before = picture
+        if not full:
+            raise LookupError(f"{name} stayed blank")
         (self.results / f"{name}.png").write_bytes(picture)
 
     def give(self, name):
@@ -348,7 +352,7 @@ def main():
                     said = shell("logcat -d -b main,system,crash | grep -E 'FATAL|panicked|Killing|Force|died|ANR|WIN DEATH' | tail -12", check=False)
                     print(said, flush=True)
                     if not left:
-                        scenes.take(f"failed-{scene.__name__}")
+                        scenes.take(f"failed-{scene.__name__}", drawn=0)
                         failed = True
         print(f"{language}: {len(list(scenes.results.glob('*.png')))} pictures", flush=True)
     sys.exit(failed)
