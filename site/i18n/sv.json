@@ -546,5 +546,11 @@
  "53a23e5282c0": "Exportknappens meny öppen över årsredovisningen, med Exportera… och Skriv ut…",
  "9ad2178efe75": "Vårens planteringsplan med &quot;tre helger i april&quot; markerat och formateringsfältet ovanför: fet, kursiv, genomstruken, kod, oformaterad text och länk, Brödtext, de tre listtyperna, citat och kodblock",
  "c89744ba17f1": "Planteringsplanen med sin Markdown-källkod till vänster och dokumentet till höger, där en rad för bädd 17 har skrivits in i källkodens tabell och redan visas i dokumentet",
- "a8b0e8e91748": "En droppbevattningstimers inställningsfil med zonen Potatis markerad i Vims visuella radläge, VISUELL RAD under texten och markören på rad 23"
+ "a8b0e8e91748": "En droppbevattningstimers inställningsfil med zonen Potatis markerad i Vims visuella radläge, VISUELL RAD under texten och markören på rad 23",
+ "505e519ef4fb": "Leverantören av en modell som du lägger till hanterar det den tar emot enligt sin egen integritetspolicy. Om du tar bort modellen i Inställningar slutar prev att skicka något till den. Be leverantören att radera det den redan har.",
+ "abaa44347aa1": "prev sparar dina inställningar, signaturer, listan över senaste filer och kopior av filer du har redigerat på din enhet och skickar dem ingenstans. Om du säkerhetskopierar enheten kan de följa med i kopian. Du kan stänga av listan över senaste filer i Inställningar.",
+ "6b4260976d9e": "På en dator kan du låta ett annat program, till exempel en kodningsagent, arbeta med prev. prev frågar dig innan programmet ansluter första gången. Därefter kan programmet läsa filerna du har öppna i prev och öppna andra filer på datorn. I App Store-versionen kan det bara öppna filer som du själv redan har öppnat i prev. Vart det skickar det som det läser är upp till programmet.",
+ "be99d0c1f6bc": "Om du har fått prev från en appbutik sköter butiken betalning och uppdateringar, och prev söker inte efter uppdateringar själv.",
+ "f6fb1e69296c": "Har du frågor om integritet? Skriv till <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Integritet</a1>"
 }

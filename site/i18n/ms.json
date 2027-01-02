@@ -546,5 +546,11 @@
  "53a23e5282c0": "Menu butang eksport dibuka di atas laporan tahunan, dengan Eksport… dan Cetak…",
  "9ad2178efe75": "Pelan tanaman musim bunga dengan &quot;tiga hujung minggu pada bulan April&quot; dipilih dan bar format di atasnya: tebal, condong, garis lorek, kod, teks biasa dan pautan, Teks badan, tiga jenis senarai, petikan dan blok kod",
  "c89744ba17f1": "Pelan tanaman dengan sumber Markdown di kiri dan dokumen di kanan, baris untuk batas 17 ditaip ke dalam jadual sumber dan sudah dipaparkan dalam dokumen",
- "a8b0e8e91748": "Fail tetapan pemasa pengairan titis dengan zon Kentang dipilih dalam mod Visual Line Vim, VISUAL LINE di bawah teks dan kursor pada baris 23"
+ "a8b0e8e91748": "Fail tetapan pemasa pengairan titis dengan zon Kentang dipilih dalam mod Visual Line Vim, VISUAL LINE di bawah teks dan kursor pada baris 23",
+ "505e519ef4fb": "Penyedia model yang anda tambah mengendalikan apa yang diterimanya mengikut dasar privasinya sendiri. Jika anda mengalih keluar model itu dalam Tetapan, prev berhenti menghantar apa-apa kepadanya. Untuk memadamkan apa yang sudah ada pada penyedia, mintalah daripada penyedia itu.",
+ "abaa44347aa1": "prev menyimpan tetapan, tandatangan, senarai fail terkini dan salinan fail yang anda sunting pada peranti anda, dan tidak menghantarnya ke mana-mana. Jika anda membuat sandaran peranti, sandaran itu boleh mengandunginya. Anda boleh mematikan senarai fail terkini dalam Tetapan.",
+ "6b4260976d9e": "Pada komputer, anda boleh membenarkan program lain, seperti ejen pengekodan, bekerja dengan prev. prev bertanya kepada anda sebelum program itu bersambung buat kali pertama. Selepas itu, program tersebut boleh membaca fail yang anda buka dalam prev dan membuka fail lain pada komputer anda. Dalam versi App Store, program itu hanya boleh membuka fail yang anda sendiri pernah buka dalam prev. Ke mana ia menghantar apa yang dibacanya bergantung pada program itu.",
+ "be99d0c1f6bc": "Jika anda mendapatkan prev dari gedung aplikasi, gedung itu menguruskan bayaran dan kemas kini, dan prev tidak menyemak kemas kini sendiri.",
+ "f6fb1e69296c": "Ada soalan tentang privasi? Tulis kepada <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privasi</a1>"
 }

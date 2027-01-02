@@ -546,5 +546,11 @@
  "53a23e5282c0": "El menú del botón de exportar abierto sobre el informe anual, con Exportar… e Imprimir…",
  "9ad2178efe75": "El plan de plantación de primavera con «tres fines de semana de abril» seleccionado y la barra de formato encima: negrita, cursiva, tachado, código, texto sin formato y enlace, Texto normal, los tres tipos de lista, cita y bloque de código",
  "c89744ba17f1": "El plan de plantación con su código fuente Markdown a la izquierda y el documento a la derecha, una fila para el bancal 17 escrita en la tabla del código fuente y ya mostrada en el documento",
- "a8b0e8e91748": "El archivo de configuración de un temporizador de riego por goteo con la zona de las patatas seleccionada en el modo Línea visual de Vim, LÍNEA VISUAL debajo del texto y el cursor en la línea 23"
+ "a8b0e8e91748": "El archivo de configuración de un temporizador de riego por goteo con la zona de las patatas seleccionada en el modo Línea visual de Vim, LÍNEA VISUAL debajo del texto y el cursor en la línea 23",
+ "505e519ef4fb": "El proveedor de un modelo que añades trata lo que recibe según su propia política de privacidad. Si eliminas el modelo en Ajustes, prev deja de enviarle datos. Para borrar lo que el proveedor ya tiene, pídeselo a él.",
+ "abaa44347aa1": "prev guarda en tu dispositivo tus ajustes, tus firmas, la lista de archivos recientes y copias de los archivos que has editado, y no los envía a ningún sitio. Si haces una copia de seguridad del dispositivo, puede incluirlos. Puedes desactivar la lista de archivos recientes en Ajustes.",
+ "6b4260976d9e": "En un ordenador puedes permitir que otro programa, como un agente de programación, trabaje con prev. prev te pregunta antes de que se conecte por primera vez. Después, el programa puede leer los archivos que tienes abiertos en prev y abrir otros del ordenador. En la versión de la App Store solo puede abrir archivos que ya hayas abierto tú en prev. A dónde envía lo que lee depende de ese programa.",
+ "be99d0c1f6bc": "Si has obtenido prev en una tienda de aplicaciones, la tienda se encarga del pago y de las actualizaciones, y prev no busca actualizaciones por su cuenta.",
+ "f6fb1e69296c": "¿Tienes preguntas sobre privacidad? Escribe a <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privacidad</a1>"
 }

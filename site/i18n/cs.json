@@ -546,5 +546,11 @@
  "53a23e5282c0": "Nabídka tlačítka exportu otevřená nad výroční zprávou, s položkami Exportovat… a Tisknout…",
  "9ad2178efe75": "Jarní plán výsadby s vybraným textem &quot;tři víkendy v dubnu&quot; a lištou formátování nad ním: tučné, kurzíva, přeškrtnutí, kód, prostý text a odkaz, Běžný text, tři druhy seznamů, citace a blok kódu",
  "c89744ba17f1": "Plán výsadby se zdrojovým textem Markdown vlevo a dokumentem vpravo, s řádkem pro záhon 17, který byl napsán do tabulky ve zdrojovém textu a už se zobrazuje v dokumentu",
- "a8b0e8e91748": "Soubor s nastavením časovače kapkové závlahy se zónou Brambory vybranou v režimu Visual Line editoru Vim, s VISUAL LINE pod textem a kurzorem na řádku 23"
+ "a8b0e8e91748": "Soubor s nastavením časovače kapkové závlahy se zónou Brambory vybranou v režimu Visual Line editoru Vim, s VISUAL LINE pod textem a kurzorem na řádku 23",
+ "505e519ef4fb": "Poskytovatel modelu, který přidáte, nakládá s tím, co obdrží, podle vlastních zásad ochrany soukromí. Když model v Nastavení odeberete, prev mu přestane cokoli posílat. O smazání toho, co už poskytovatel má, požádejte jeho.",
+ "abaa44347aa1": "prev uchovává vaše nastavení, podpisy, seznam nedávných souborů a kopie souborů, které jste upravili, ve vašem zařízení a nikam je neposílá. Pokud zařízení zálohujete, mohou být součástí zálohy. Seznam nedávných souborů můžete vypnout v Nastavení.",
+ "6b4260976d9e": "Na počítači můžete dovolit jinému programu, například programovacímu agentovi, aby s prev pracoval. Než se program poprvé připojí, prev se vás zeptá. Potom může číst soubory, které máte v prev otevřené, a otevírat další soubory v počítači. Ve verzi z App Storu může otevírat jen soubory, které jste už v prev sami otevřeli. Kam pošle to, co přečte, záleží na tom programu.",
+ "be99d0c1f6bc": "Pokud máte prev z obchodu s aplikacemi, platbu i aktualizace zajišťuje obchod a prev sám aktualizace nevyhledává.",
+ "f6fb1e69296c": "Máte otázky k soukromí? Napište na <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Ochrana soukromí</a1>"
 }

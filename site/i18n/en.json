@@ -383,9 +383,9 @@
   "page": "index.html",
   "text": "Signing runs only in the release workflow, which signs in to Azure without a stored secret. Everyone on the team signs in to GitHub and Azure with two-factor authentication."
  },
- "cf01481f626d": {
+ "502db3dd820c": {
   "page": "index.html",
-  "text": "Privacy"
+  "text": "<a1>Privacy</a1>"
  },
  "4cd94cd5727f": {
   "page": "index.html",
@@ -2239,6 +2239,30 @@
   "page": "specs.html",
   "text": "prev's specifications: the systems and processors it runs on, the file formats it opens and exports, its languages and input, the software it is built on, and its performance.",
   "attribute": true
+ },
+ "cf01481f626d": {
+  "page": "privacy.html",
+  "text": "Privacy"
+ },
+ "505e519ef4fb": {
+  "page": "privacy.html",
+  "text": "The provider of a model you add handles what it receives under its own privacy policy. If you remove the model in Settings, prev stops sending it anything. To delete what the provider already has, ask the provider."
+ },
+ "abaa44347aa1": {
+  "page": "privacy.html",
+  "text": "prev keeps your settings, signatures, list of recent files and copies of files you edited on your device, and doesn't send them anywhere. If you back up your device, the backup can include them. You can turn off the list of recent files in Settings."
+ },
+ "6b4260976d9e": {
+  "page": "privacy.html",
+  "text": "On a computer, you can let another program, such as a coding agent, work with prev. prev asks you before it connects for the first time. After that, the program can read the files you have open in prev and open other files on your computer. In the App Store version, it can only open files you have already opened in prev yourself. Where it sends what it reads is up to that program."
+ },
+ "be99d0c1f6bc": {
+  "page": "privacy.html",
+  "text": "If you got prev from an app store, the store handles your payment and updates, and prev doesn't check for updates itself."
+ },
+ "f6fb1e69296c": {
+  "page": "privacy.html",
+  "text": "Questions about privacy? Write to <a1>help@scramble.tools</a1>."
  },
  "extra:policy-note": {
   "page": "index.html",

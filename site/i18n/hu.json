@@ -546,5 +546,11 @@
  "53a23e5282c0": "Az exportálás gomb menüje az éves jelentés fölött nyitva, az Exportálás… és a Nyomtatás… paranccsal",
  "9ad2178efe75": "A tavaszi ültetési terv, benne kijelölve a &quot;három hétvége áprilisban&quot; szöveg, fölötte a formázósáv: félkövér, dőlt, áthúzott, kód, egyszerű szöveg és hivatkozás, Szövegtörzs, a háromféle lista, idézet és kódblokk",
  "c89744ba17f1": "Az ültetési terv a Markdown-forrással bal oldalon és a dokumentummal jobb oldalon, a forrás táblázatába begépelt sorral a 17-es ágyáshoz, amely már a dokumentumban is látszik",
- "a8b0e8e91748": "Egy csepegtető öntözőrendszer időzítőjének beállításfájlja, benne a Burgonya zóna kijelölve a Vim Visual Line módjában, a szöveg alatt VISUAL LINE, a kurzor a 23. sorban"
+ "a8b0e8e91748": "Egy csepegtető öntözőrendszer időzítőjének beállításfájlja, benne a Burgonya zóna kijelölve a Vim Visual Line módjában, a szöveg alatt VISUAL LINE, a kurzor a 23. sorban",
+ "505e519ef4fb": "A hozzáadott modell szolgáltatója a saját adatvédelmi szabályzata szerint kezeli, amit megkap. Ha a Beállításokban eltávolítja a modellt, a prev többé semmit nem küld neki. A szolgáltatónál már meglévő adatok törlését a szolgáltatótól kérje.",
+ "abaa44347aa1": "A prev az Ön eszközén tárolja a beállításait, az aláírásait, a legutóbbi fájlok listáját és a szerkesztett fájlok másolatait, és sehova nem küldi el őket. Ha biztonsági mentést készít az eszközéről, az ezeket is tartalmazhatja. A legutóbbi fájlok listáját a Beállításokban kapcsolhatja ki.",
+ "6b4260976d9e": "Számítógépen engedélyezheti, hogy egy másik program, például egy kódoló ügynök, együttműködjön a prevvel. A prev megkérdezi Önt, mielőtt a program először csatlakozik. Ezután a program olvashatja a prevben megnyitott fájljait, és más fájlokat is megnyithat a számítógépén. Az App Store-os változatban csak olyan fájlokat nyithat meg, amelyeket Ön már megnyitott a prevben. Hogy hová küldi, amit elolvas, az a programtól függ.",
+ "be99d0c1f6bc": "Ha a prevet alkalmazásboltból szerezte be, a fizetést és a frissítéseket a bolt intézi, és a prev maga nem keres frissítéseket.",
+ "f6fb1e69296c": "Kérdése van az adatvédelemről? Írjon a <a1>help@scramble.tools</a1> címre.",
+ "502db3dd820c": "<a1>Adatvédelem</a1>"
 }

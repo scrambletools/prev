@@ -546,5 +546,11 @@
  "53a23e5282c0": "Menu przycisku eksportu otwarte nad raportem rocznym, z poleceniami „Eksportuj…” i „Drukuj…”",
  "9ad2178efe75": "Wiosenny plan nasadzeń z zaznaczonym fragmentem „trzy weekendy w kwietniu” i paskiem formatowania nad nim: pogrubienie, kursywa, przekreślenie, kod, zwykły tekst i link, „Tekst główny”, trzy rodzaje list, cytat i blok kodu",
  "c89744ba17f1": "Plan nasadzeń ze źródłem Markdown po lewej i dokumentem po prawej, z wierszem dla grządki 17 wpisanym do tabeli w źródle i już widocznym w dokumencie",
- "a8b0e8e91748": "Plik ustawień sterownika nawadniania kropelkowego ze strefą „Ziemniaki” zaznaczoną w wizualnym trybie liniowym edytora Vim, napisem WIZUALNY LINIOWY pod tekstem i kursorem w wierszu 23"
+ "a8b0e8e91748": "Plik ustawień sterownika nawadniania kropelkowego ze strefą „Ziemniaki” zaznaczoną w wizualnym trybie liniowym edytora Vim, napisem WIZUALNY LINIOWY pod tekstem i kursorem w wierszu 23",
+ "505e519ef4fb": "Dostawca dodanego przez Ciebie modelu przetwarza to, co otrzymuje, zgodnie z własną polityką prywatności. Jeśli usuniesz model w Ustawieniach, prev przestanie mu cokolwiek wysyłać. Aby usunąć to, co dostawca już ma, zwróć się do niego.",
+ "abaa44347aa1": "prev przechowuje Twoje ustawienia, podpisy, listę ostatnich plików i kopie edytowanych plików na Twoim urządzeniu i nigdzie ich nie wysyła. Jeśli tworzysz kopię zapasową urządzenia, mogą się w niej znaleźć. Listę ostatnich plików możesz wyłączyć w Ustawieniach.",
+ "6b4260976d9e": "Na komputerze możesz pozwolić innemu programowi, na przykład agentowi programistycznemu, pracować z prev. Zanim program połączy się po raz pierwszy, prev zapyta Cię o zgodę. Potem program może czytać pliki otwarte w prev i otwierać inne pliki na komputerze. W wersji z App Store może otwierać tylko pliki, które już wcześniej zostały przez Ciebie otwarte w prev. To od tego programu zależy, dokąd wysyła to, co czyta.",
+ "be99d0c1f6bc": "Jeśli masz prev ze sklepu z aplikacjami, płatnością i aktualizacjami zajmuje się sklep, a prev sam nie sprawdza aktualizacji.",
+ "f6fb1e69296c": "Masz pytania o prywatność? Napisz na adres <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Prywatność</a1>"
 }

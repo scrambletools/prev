@@ -546,5 +546,11 @@
  "53a23e5282c0": "Das Menü der Export-Taste, geöffnet über dem Jahresbericht, mit „Exportieren …“ und „Drucken …“",
  "9ad2178efe75": "Der Frühjahrs-Pflanzplan, in dem „drei Wochenenden im April“ ausgewählt ist, mit der Formatleiste darüber: fett, kursiv, durchgestrichen, Code, reiner Text und Link, Fließtext, die drei Listenarten, Zitat und Codeblock",
  "c89744ba17f1": "Der Pflanzplan mit seinem Markdown-Quelltext links und dem Dokument rechts, dazu eine Zeile für Beet 17, die in die Tabelle des Quelltexts getippt wurde und schon im Dokument erscheint",
- "a8b0e8e91748": "Die Einstellungsdatei eines Tropfbewässerungs-Timers, in der die Zone „Kartoffeln“ im visuellen Zeilenmodus von Vim ausgewählt ist, mit VISUELL ZEILE unter dem Text und dem Cursor in Zeile 23"
+ "a8b0e8e91748": "Die Einstellungsdatei eines Tropfbewässerungs-Timers, in der die Zone „Kartoffeln“ im visuellen Zeilenmodus von Vim ausgewählt ist, mit VISUELL ZEILE unter dem Text und dem Cursor in Zeile 23",
+ "505e519ef4fb": "Der Anbieter eines von Ihnen hinzugefügten Modells verarbeitet, was er erhält, nach seiner eigenen Datenschutzerklärung. Wenn Sie das Modell in den Einstellungen entfernen, sendet prev ihm nichts mehr. Wenn gelöscht werden soll, was der Anbieter bereits hat, wenden Sie sich an ihn.",
+ "abaa44347aa1": "prev speichert Ihre Einstellungen, Unterschriften, die Liste der zuletzt geöffneten Dateien und Kopien von Dateien, die Sie bearbeitet haben, auf Ihrem Gerät und sendet sie nirgendwohin. Wenn Sie Ihr Gerät sichern, können sie im Backup enthalten sein. Die Liste der zuletzt geöffneten Dateien können Sie in den Einstellungen ausschalten.",
+ "6b4260976d9e": "Auf einem Computer können Sie ein anderes Programm, etwa einen Coding-Agenten, mit prev arbeiten lassen. prev fragt Sie, bevor es sich zum ersten Mal verbindet. Danach kann das Programm die Dateien lesen, die Sie in prev geöffnet haben, und andere Dateien auf Ihrem Computer öffnen. In der Version aus dem App Store kann es nur Dateien öffnen, die Sie selbst schon einmal in prev geöffnet haben. Wohin es sendet, was es liest, entscheidet dieses Programm.",
+ "be99d0c1f6bc": "Wenn Sie prev aus einem App-Store haben, kümmert sich der Store um Bezahlung und Updates, und prev sucht nicht selbst nach Updates.",
+ "f6fb1e69296c": "Fragen zum Datenschutz? Schreiben Sie an <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Datenschutz</a1>"
 }

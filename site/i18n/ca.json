@@ -546,5 +546,11 @@
  "53a23e5282c0": "El menú del botó d’exportar obert sobre l’informe anual, amb Exporta… i Imprimeix…",
  "9ad2178efe75": "El pla de plantació de primavera amb «tres caps de setmana d’abril» seleccionat i la barra de format a sobre: negreta, cursiva, ratllat, codi, text sense format i enllaç, Text normal, els tres tipus de llista, cita i bloc de codi",
  "c89744ba17f1": "El pla de plantació amb el codi font Markdown a l’esquerra i el document a la dreta, una fila per al bancal 17 escrita a la taula del codi font i ja mostrada al document",
- "a8b0e8e91748": "El fitxer de configuració d’un programador de reg per degoteig amb la zona de les patates seleccionada en el mode Visual línia del Vim, VISUAL LÍNIA sota el text i el cursor a la línia 23"
+ "a8b0e8e91748": "El fitxer de configuració d’un programador de reg per degoteig amb la zona de les patates seleccionada en el mode Visual línia del Vim, VISUAL LÍNIA sota el text i el cursor a la línia 23",
+ "505e519ef4fb": "El proveïdor d’un model que afegeixes tracta el que rep segons la seva pròpia política de privacitat. Si elimines el model a Configuració, prev deixa d’enviar-li res. Per esborrar el que el proveïdor ja té, demana-l’hi.",
+ "abaa44347aa1": "prev desa al teu dispositiu la configuració, les signatures, la llista de fitxers recents i còpies dels fitxers que has editat, i no els envia enlloc. Si fas una còpia de seguretat del dispositiu, els pot incloure. Pots desactivar la llista de fitxers recents a Configuració.",
+ "6b4260976d9e": "En un ordinador pots permetre que un altre programa, com ara un agent de programació, treballi amb prev. prev t’ho pregunta abans que s’hi connecti per primera vegada. Després, el programa pot llegir els fitxers que tens oberts a prev i obrir-ne d’altres de l’ordinador. A la versió de l’App Store només pot obrir fitxers que ja hagis obert tu mateix a prev. On envia el que llegeix depèn d’aquest programa.",
+ "be99d0c1f6bc": "Si has obtingut prev en una botiga d’aplicacions, la botiga gestiona el pagament i les actualitzacions, i prev no cerca actualitzacions pel seu compte.",
+ "f6fb1e69296c": "Tens preguntes sobre la privacitat? Escriu a <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privadesa</a1>"
 }

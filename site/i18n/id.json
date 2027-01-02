@@ -546,5 +546,11 @@
  "53a23e5282c0": "Menu tombol ekspor terbuka di atas laporan tahunan, dengan Ekspor… dan Cetak…",
  "9ad2178efe75": "Rencana tanam musim semi dengan &quot;tiga akhir pekan di bulan April&quot; dipilih dan bilah format di atasnya: tebal, miring, coret, kode, teks biasa, dan tautan, Teks isi, tiga jenis daftar, kutipan, dan blok kode",
  "c89744ba17f1": "Rencana tanam dengan sumber Markdown-nya di kiri dan dokumen di kanan, baris untuk bedeng 17 diketik ke tabel di sumber dan sudah tampil di dokumen",
- "a8b0e8e91748": "Berkas pengaturan pengatur waktu irigasi tetes dengan zona Kentang dipilih dalam mode Visual Line Vim, VISUAL LINE di bawah teks, dan kursor di baris 23"
+ "a8b0e8e91748": "Berkas pengaturan pengatur waktu irigasi tetes dengan zona Kentang dipilih dalam mode Visual Line Vim, VISUAL LINE di bawah teks, dan kursor di baris 23",
+ "505e519ef4fb": "Penyedia model yang Anda tambahkan menangani apa yang diterimanya menurut kebijakan privasinya sendiri. Jika Anda menghapus model itu di Pengaturan, prev berhenti mengirimkan apa pun kepadanya. Untuk menghapus apa yang sudah ada pada penyedia, mintalah kepada penyedia tersebut.",
+ "abaa44347aa1": "prev menyimpan pengaturan, tanda tangan, daftar file terbaru, dan salinan berkas yang Anda sunting di perangkat Anda, dan tidak mengirimkannya ke mana pun. Jika Anda mencadangkan perangkat, cadangannya dapat memuat semua itu. Daftar file terbaru dapat dimatikan di Pengaturan.",
+ "6b4260976d9e": "Di komputer, Anda dapat mengizinkan program lain, seperti agen pengodean, bekerja dengan prev. prev bertanya kepada Anda sebelum program itu terhubung untuk pertama kali. Setelah itu, program tersebut dapat membaca berkas yang terbuka di prev dan membuka berkas lain di komputer Anda. Pada versi App Store, program itu hanya dapat membuka berkas yang pernah Anda buka sendiri di prev. Ke mana ia mengirimkan apa yang dibacanya bergantung pada program itu.",
+ "be99d0c1f6bc": "Jika Anda mendapatkan prev dari toko aplikasi, toko itu yang mengurus pembayaran dan pembaruan, dan prev tidak memeriksa pembaruan sendiri.",
+ "f6fb1e69296c": "Ada pertanyaan tentang privasi? Tulis ke <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privasi</a1>"
 }

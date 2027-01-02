@@ -546,5 +546,11 @@
  "53a23e5282c0": "Vientipainikkeen valikko auki vuosikertomuksen päällä, vaihtoehtoina Vie… ja Tulosta…",
  "9ad2178efe75": "Kevään istutussuunnitelma, jossa &quot;kolme viikonloppua huhtikuussa&quot; on valittuna ja sen yläpuolella muotoilupalkki: lihavointi, kursivointi, yliviivaus, koodi, pelkkä teksti ja linkki, Leipäteksti, kolme luettelotyyppiä, lainaus ja koodilohko",
  "c89744ba17f1": "Istutussuunnitelma, Markdown-lähdekoodi vasemmalla ja asiakirja oikealla; lähdekoodin taulukkoon kirjoitettu rivi penkille 17 näkyy jo asiakirjassa",
- "a8b0e8e91748": "Tippukastelun ajastimen asetustiedosto, jossa Perunat-vyöhyke on valittuna Vimin rivivalintatilassa, VALINTARIVI tekstin alla ja kohdistin rivillä 23"
+ "a8b0e8e91748": "Tippukastelun ajastimen asetustiedosto, jossa Perunat-vyöhyke on valittuna Vimin rivivalintatilassa, VALINTARIVI tekstin alla ja kohdistin rivillä 23",
+ "505e519ef4fb": "Lisäämäsi mallin palveluntarjoaja käsittelee saamiaan tietoja oman tietosuojakäytäntönsä mukaan. Jos poistat mallin Asetuksista, prev lakkaa lähettämästä sille mitään. Jos haluat poistaa sen, mitä palveluntarjoajalla jo on, pyydä sitä palveluntarjoajalta.",
+ "abaa44347aa1": "prev säilyttää asetuksesi, allekirjoituksesi, viimeisimpien tiedostojen luettelon ja kopiot muokkaamistasi tiedostoista laitteellasi eikä lähetä niitä minnekään. Jos varmuuskopioit laitteesi, ne voivat olla mukana varmuuskopiossa. Voit poistaa viimeisimpien tiedostojen luettelon käytöstä Asetuksissa.",
+ "6b4260976d9e": "Tietokoneella voit antaa toisen ohjelman, kuten koodausagentin, työskennellä previn kanssa. prev kysyy sinulta ennen kuin ohjelma muodostaa yhteyden ensimmäisen kerran. Sen jälkeen ohjelma voi lukea tiedostoja, jotka ovat auki previssä, ja avata muita tiedostoja tietokoneellasi. App Store -versiossa se voi avata vain tiedostoja, jotka olet itse jo avannut previssä. Ohjelmasta riippuu, minne se lähettää lukemansa.",
+ "be99d0c1f6bc": "Jos hankit previn sovelluskaupasta, kauppa hoitaa maksun ja päivitykset, eikä prev etsi päivityksiä itse.",
+ "f6fb1e69296c": "Kysyttävää tietosuojasta? Kirjoita osoitteeseen <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Tietosuoja</a1>"
 }

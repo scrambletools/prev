@@ -546,5 +546,11 @@
  "53a23e5282c0": "Menu của nút xuất mở trên báo cáo thường niên, với Xuất… và In…",
  "9ad2178efe75": "Kế hoạch trồng cây mùa xuân với &quot;ba cuối tuần trong tháng Tư&quot; được chọn và thanh định dạng phía trên: in đậm, in nghiêng, gạch ngang, mã, văn bản thuần và liên kết, Văn bản thường, ba loại danh sách, trích dẫn và khối mã",
  "c89744ba17f1": "Kế hoạch trồng cây với mã nguồn Markdown ở bên trái và tài liệu ở bên phải, một hàng cho luống 17 được gõ vào bảng trong mã nguồn và đã hiện trong tài liệu",
- "a8b0e8e91748": "Tệp cài đặt của một bộ hẹn giờ tưới nhỏ giọt với vùng Khoai tây được chọn ở chế độ Visual Line của Vim, DÒNG VISUAL bên dưới văn bản và con trỏ ở dòng 23"
+ "a8b0e8e91748": "Tệp cài đặt của một bộ hẹn giờ tưới nhỏ giọt với vùng Khoai tây được chọn ở chế độ Visual Line của Vim, DÒNG VISUAL bên dưới văn bản và con trỏ ở dòng 23",
+ "505e519ef4fb": "Nhà cung cấp của mô hình bạn thêm xử lý những gì họ nhận được theo chính sách quyền riêng tư của riêng họ. Nếu bạn xóa mô hình trong Cài đặt, prev ngừng gửi mọi thứ đến mô hình đó. Để xóa những gì nhà cung cấp đã có, hãy yêu cầu nhà cung cấp.",
+ "abaa44347aa1": "prev lưu cài đặt, chữ ký, danh sách tệp gần đây và bản sao các tệp bạn đã chỉnh sửa trên thiết bị của bạn và không gửi chúng đi đâu. Nếu bạn sao lưu thiết bị, bản sao lưu có thể chứa chúng. Bạn có thể tắt danh sách tệp gần đây trong Cài đặt.",
+ "6b4260976d9e": "Trên máy tính, bạn có thể cho phép một chương trình khác, chẳng hạn như một tác nhân lập trình, làm việc với prev. prev hỏi bạn trước khi chương trình đó kết nối lần đầu. Sau đó, chương trình có thể đọc các tệp bạn đang mở trong prev và mở các tệp khác trên máy tính. Trong phiên bản App Store, chương trình chỉ có thể mở những tệp mà chính bạn đã từng mở trong prev. Chương trình gửi những gì nó đọc đi đâu là tùy vào chương trình đó.",
+ "be99d0c1f6bc": "Nếu bạn tải prev từ một cửa hàng ứng dụng, cửa hàng sẽ lo việc thanh toán và cập nhật, còn prev không tự kiểm tra bản cập nhật.",
+ "f6fb1e69296c": "Có câu hỏi về quyền riêng tư? Hãy viết đến <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Quyền riêng tư</a1>"
 }

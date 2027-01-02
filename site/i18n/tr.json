@@ -546,5 +546,11 @@
  "53a23e5282c0": "Faaliyet raporunun üzerinde açık duran, Dışa Aktar… ve Yazdır… içeren dışa aktarma düğmesi menüsü",
  "9ad2178efe75": "“Nisanda üç hafta sonu” seçili, üstünde biçim çubuğu olan bahar dikim planı: kalın, italik, üstü çizili, kod, düz metin ve bağlantı, Gövde metni, üç liste türü, alıntı ve kod bloğu",
  "c89744ba17f1": "Solda Markdown kaynağı, sağda belgesiyle dikim planı; kaynağın tablosuna 17 numaralı tarh için yazılmış ve belgede şimdiden görünen bir satır",
- "a8b0e8e91748": "Bir damla sulama zamanlayıcısının ayar dosyası: patates bölgesi Vim'in Görsel Satır modunda seçili, metnin altında GÖRSEL SATIR, imleç 23. satırda"
+ "a8b0e8e91748": "Bir damla sulama zamanlayıcısının ayar dosyası: patates bölgesi Vim'in Görsel Satır modunda seçili, metnin altında GÖRSEL SATIR, imleç 23. satırda",
+ "505e519ef4fb": "Eklediğiniz bir modelin sağlayıcısı, aldıklarını kendi gizlilik politikasına göre işler. Modeli Ayarlar'dan kaldırırsanız prev ona artık hiçbir şey göndermez. Sağlayıcıda zaten bulunanları sildirmek için sağlayıcıya başvurun.",
+ "abaa44347aa1": "prev ayarlarınızı, imzalarınızı, son dosyalar listesini ve düzenlediğiniz dosyaların kopyalarını cihazınızda tutar ve hiçbir yere göndermez. Cihazınızı yedeklerseniz yedekte bunlar da bulunabilir. Son dosyalar listesini Ayarlar'dan kapatabilirsiniz.",
+ "6b4260976d9e": "Bilgisayarda, kodlama aracısı gibi başka bir programın prev ile çalışmasına izin verebilirsiniz. Program ilk kez bağlanmadan önce prev size sorar. Bundan sonra program, prev'de açık olan dosyalarınızı okuyabilir ve bilgisayarınızdaki başka dosyaları açabilir. App Store sürümünde yalnızca sizin prev'de daha önce açtığınız dosyaları açabilir. Okuduklarını nereye göndereceği o programa bağlıdır.",
+ "be99d0c1f6bc": "prev'i bir uygulama mağazasından aldıysanız ödemeyi ve güncellemeleri mağaza yürütür, prev güncellemeleri kendisi denetlemez.",
+ "f6fb1e69296c": "Gizlilikle ilgili sorunuz mu var? <a1>help@scramble.tools</a1> adresine yazın.",
+ "502db3dd820c": "<a1>Gizlilik</a1>"
 }

@@ -546,5 +546,11 @@
  "53a23e5282c0": "Het menu van de exportknop open boven het jaarverslag, met Exporteren… en Afdrukken…",
  "9ad2178efe75": "Het voorjaarsplantschema met ‘drie weekenden in april’ geselecteerd en de opmaakbalk erboven: vet, cursief, doorhalen, code, tekst zonder opmaak en link, Platte tekst, de drie soorten lijsten, citaat en codeblok",
  "c89744ba17f1": "Het plantschema met de Markdown-brontekst links en het document rechts, met een rij voor bed 17 die in de tabel van de brontekst is getypt en al in het document staat",
- "a8b0e8e91748": "Het instellingenbestand van een druppelbewateringstimer met de zone ‘Aardappelen’ geselecteerd in de visuele regelmodus van Vim, VISUELE REGEL onder de tekst en de cursor op regel 23"
+ "a8b0e8e91748": "Het instellingenbestand van een druppelbewateringstimer met de zone ‘Aardappelen’ geselecteerd in de visuele regelmodus van Vim, VISUELE REGEL onder de tekst en de cursor op regel 23",
+ "505e519ef4fb": "De aanbieder van een model dat je toevoegt, verwerkt wat hij ontvangt volgens zijn eigen privacybeleid. Als je het model in Instellingen verwijdert, stuurt prev er niets meer naartoe. Vraag de aanbieder om te wissen wat hij al heeft.",
+ "abaa44347aa1": "prev bewaart je instellingen, handtekeningen, lijst met recente bestanden en kopieën van bestanden die je hebt bewerkt op je apparaat en stuurt ze nergens heen. Als je een back-up van je apparaat maakt, kunnen ze daarin zitten. Je kunt de lijst met recente bestanden uitzetten in Instellingen.",
+ "6b4260976d9e": "Op een computer kun je een ander programma, zoals een programmeeragent, met prev laten werken. prev vraagt het je voordat het programma voor het eerst verbinding maakt. Daarna kan het programma de bestanden lezen die je in prev open hebt en andere bestanden op je computer openen. In de App Store-versie kan het alleen bestanden openen die je zelf al eens in prev hebt geopend. Waar het naartoe stuurt wat het leest, bepaalt dat programma.",
+ "be99d0c1f6bc": "Als je prev uit een appwinkel hebt, regelt de winkel je betaling en updates, en zoekt prev niet zelf naar updates.",
+ "f6fb1e69296c": "Vragen over privacy? Schrijf naar <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privacy</a1>"
 }

@@ -546,5 +546,11 @@
  "53a23e5282c0": "Menyen til eksportknappen åpen over årsrapporten, med Eksporter… og Skriv ut…",
  "9ad2178efe75": "Vårens planteplan med &quot;tre helger i april&quot; markert og formateringslinjen over: fet, kursiv, gjennomstreking, kode, ren tekst og lenke, Brødtekst, de tre listetypene, sitat og kodeblokk",
  "c89744ba17f1": "Planteplanen med Markdown-kildekoden til venstre og dokumentet til høyre, der en rad for bed 17 er skrevet inn i tabellen i kildekoden og allerede vises i dokumentet",
- "a8b0e8e91748": "Innstillingsfilen til en dryppvanningstimer med sonen Poteter markert i Vims visuelle linjemodus, VISUELL LINJE under teksten og markøren på linje 23"
+ "a8b0e8e91748": "Innstillingsfilen til en dryppvanningstimer med sonen Poteter markert i Vims visuelle linjemodus, VISUELL LINJE under teksten og markøren på linje 23",
+ "505e519ef4fb": "Leverandøren av en modell du legger til, behandler det den mottar etter sine egne personvernregler. Hvis du fjerner modellen i Innstillinger, slutter prev å sende noe til den. Be leverandøren om å slette det den allerede har.",
+ "abaa44347aa1": "prev lagrer innstillingene dine, signaturene, listen over nylige filer og kopier av filer du har redigert, på enheten din og sender dem ikke noe sted. Hvis du sikkerhetskopierer enheten, kan de bli med i kopien. Du kan slå av listen over nylige filer i Innstillinger.",
+ "6b4260976d9e": "På en datamaskin kan du la et annet program, for eksempel en kodeagent, arbeide med prev. prev spør deg før programmet kobler seg til for første gang. Etter det kan programmet lese filene du har åpne i prev, og åpne andre filer på datamaskinen. I App Store-versjonen kan det bare åpne filer du allerede har åpnet i prev selv. Hvor det sender det det leser, er opp til programmet.",
+ "be99d0c1f6bc": "Hvis du har fått prev fra en appbutikk, tar butikken seg av betaling og oppdateringer, og prev ser ikke etter oppdateringer selv.",
+ "f6fb1e69296c": "Har du spørsmål om personvern? Skriv til <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Personvern</a1>"
 }

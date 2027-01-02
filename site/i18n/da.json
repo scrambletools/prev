@@ -546,5 +546,11 @@
  "53a23e5282c0": "Eksportknappens menu åben over årsrapporten med Eksporter… og Udskriv…",
  "9ad2178efe75": "Forårets plantningsplan med “tre weekender i april” markeret og formateringslinjen over den: fed, kursiv, gennemstregning, kode, almindelig tekst og link, Brødtekst, de tre slags lister, citat og kodeblok",
  "c89744ba17f1": "Plantningsplanen med dens Markdown-kildetekst til venstre og dokumentet til højre, hvor en række for bed 17 er skrevet ind i kildetekstens tabel og allerede vises i dokumentet",
- "a8b0e8e91748": "En drypvandingstimers indstillingsfil med zonen “Kartofler” markeret i Vims visuelle linjetilstand, VISUEL LINJE under teksten og markøren på linje 23"
+ "a8b0e8e91748": "En drypvandingstimers indstillingsfil med zonen “Kartofler” markeret i Vims visuelle linjetilstand, VISUEL LINJE under teksten og markøren på linje 23",
+ "505e519ef4fb": "Udbyderen af en model, du tilføjer, behandler det, den modtager, efter sin egen privatlivspolitik. Hvis du fjerner modellen i Indstillinger, holder prev op med at sende noget til den. Bed udbyderen om at slette det, den allerede har.",
+ "abaa44347aa1": "prev gemmer dine indstillinger, underskrifter, listen over seneste filer og kopier af filer, du har redigeret, på din enhed og sender dem ingen steder hen. Hvis du sikkerhedskopierer enheden, kan de være med i kopien. Du kan slå listen over seneste filer fra i Indstillinger.",
+ "6b4260976d9e": "På en computer kan du lade et andet program, for eksempel en kodeagent, arbejde med prev. prev spørger dig, før programmet opretter forbindelse første gang. Derefter kan det læse de filer, du har åbne i prev, og åbne andre filer på computeren. I App Store-versionen kan det kun åbne filer, du allerede selv har åbnet i prev. Det er op til programmet, hvor det sender det, det læser.",
+ "be99d0c1f6bc": "Hvis du har fået prev fra en appbutik, står butikken for betaling og opdateringer, og prev søger ikke selv efter opdateringer.",
+ "f6fb1e69296c": "Har du spørgsmål om privatliv? Skriv til <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privatliv</a1>"
 }

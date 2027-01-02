@@ -546,5 +546,11 @@
  "53a23e5282c0": "O menu do botão de exportar aberto sobre o relatório anual, com Exportar… e Imprimir…",
  "9ad2178efe75": "O plano de plantação da primavera com «três fins de semana em abril» selecionado e a barra de formatação por cima: negrito, itálico, riscado, código, texto simples e ligação, Texto normal, os três tipos de lista, citação e bloco de código",
  "c89744ba17f1": "O plano de plantação com o código-fonte Markdown à esquerda e o documento à direita, uma linha para o canteiro 17 escrita na tabela do código-fonte e já apresentada no documento",
- "a8b0e8e91748": "O ficheiro de definições de um temporizador de rega gota a gota com a zona das batatas selecionada no modo Visual Line do Vim, VISUAL LINE por baixo do texto e o cursor na linha 23"
+ "a8b0e8e91748": "O ficheiro de definições de um temporizador de rega gota a gota com a zona das batatas selecionada no modo Visual Line do Vim, VISUAL LINE por baixo do texto e o cursor na linha 23",
+ "505e519ef4fb": "O fornecedor de um modelo que adiciona trata o que recebe de acordo com a sua própria política de privacidade. Se remover o modelo nas Definições, o prev deixa de lhe enviar o que quer que seja. Para apagar o que o fornecedor já tem, peça-lhe a ele.",
+ "abaa44347aa1": "O prev guarda no seu dispositivo as definições, as assinaturas, a lista de ficheiros recentes e cópias dos ficheiros que editou, e não os envia para lado nenhum. Se fizer uma cópia de segurança do dispositivo, esta pode incluí-los. Pode desativar a lista de ficheiros recentes nas Definições.",
+ "6b4260976d9e": "Num computador, pode permitir que outro programa, como um agente de programação, trabalhe com o prev. O prev pergunta-lhe antes de o programa se ligar pela primeira vez. Depois disso, o programa pode ler os ficheiros que tem abertos no prev e abrir outros ficheiros do computador. Na versão da App Store, só pode abrir ficheiros que já tenha aberto no prev. Para onde envia o que lê depende desse programa.",
+ "be99d0c1f6bc": "Se obteve o prev numa loja de aplicações, a loja trata do pagamento e das atualizações, e o prev não procura atualizações por si próprio.",
+ "f6fb1e69296c": "Tem perguntas sobre privacidade? Escreva para <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privacidade</a1>"
 }

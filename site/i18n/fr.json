@@ -546,5 +546,11 @@
  "53a23e5282c0": "Le menu du bouton d’export ouvert par-dessus le rapport annuel, avec Exporter… et Imprimer…",
  "9ad2178efe75": "Le plan de plantation de printemps avec « trois week-ends en avril » sélectionné et la barre de mise en forme au-dessus : gras, italique, barré, code, texte brut et lien, Corps de texte, les trois types de liste, citation et bloc de code",
  "c89744ba17f1": "Le plan de plantation avec sa source Markdown à gauche et le document à droite, une ligne pour la planche 17 tapée dans le tableau de la source et déjà affichée dans le document",
- "a8b0e8e91748": "Le fichier de réglages d’un programmateur d’arrosage goutte-à-goutte avec la zone des pommes de terre sélectionnée en mode Visuel ligne de Vim, VISUEL LIGNE sous le texte et le curseur à la ligne 23"
+ "a8b0e8e91748": "Le fichier de réglages d’un programmateur d’arrosage goutte-à-goutte avec la zone des pommes de terre sélectionnée en mode Visuel ligne de Vim, VISUEL LIGNE sous le texte et le curseur à la ligne 23",
+ "505e519ef4fb": "Le fournisseur d’un modèle que vous ajoutez traite ce qu’il reçoit selon sa propre politique de confidentialité. Si vous supprimez le modèle dans les Réglages, prev ne lui envoie plus rien. Pour faire effacer ce que le fournisseur possède déjà, adressez-vous à lui.",
+ "abaa44347aa1": "prev conserve sur votre appareil vos réglages, vos signatures, la liste des fichiers récents et des copies des fichiers que vous avez modifiés, et ne les envoie nulle part. Si vous sauvegardez votre appareil, la sauvegarde peut les contenir. Vous pouvez désactiver la liste des fichiers récents dans les Réglages.",
+ "6b4260976d9e": "Sur un ordinateur, vous pouvez laisser un autre programme, comme un agent de programmation, travailler avec prev. prev vous demande votre accord avant sa première connexion. Ensuite, le programme peut lire les fichiers ouverts dans prev et ouvrir d’autres fichiers de votre ordinateur. Dans la version de l’App Store, il ne peut ouvrir que des fichiers que vous avez déjà ouverts vous-même dans prev. C’est ce programme qui décide où il envoie ce qu’il lit.",
+ "be99d0c1f6bc": "Si vous avez obtenu prev dans une boutique d’applications, la boutique gère le paiement et les mises à jour, et prev ne recherche pas lui-même les mises à jour.",
+ "f6fb1e69296c": "Des questions sur la confidentialité ? Écrivez à <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Confidentialité</a1>"
 }

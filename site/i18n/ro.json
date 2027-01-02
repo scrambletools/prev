@@ -546,5 +546,11 @@
  "53a23e5282c0": "Meniul butonului de export deschis peste raportul anual, cu Exportă… și Tipărește…",
  "9ad2178efe75": "Planul de plantare de primăvară cu „trei weekenduri în aprilie” selectat și bara de formatare deasupra: aldin, cursiv, tăiat, cod, text simplu și link, Text normal, cele trei tipuri de listă, citat și bloc de cod",
  "c89744ba17f1": "Planul de plantare cu sursa Markdown în stânga și documentul în dreapta, un rând pentru stratul 17 tastat în tabelul din sursă și deja afișat în document",
- "a8b0e8e91748": "Fișierul de configurare al unui temporizator de irigare prin picurare, cu zona cartofilor selectată în modul Visual Line din Vim, VISUAL LINE sub text și cursorul pe rândul 23"
+ "a8b0e8e91748": "Fișierul de configurare al unui temporizator de irigare prin picurare, cu zona cartofilor selectată în modul Visual Line din Vim, VISUAL LINE sub text și cursorul pe rândul 23",
+ "505e519ef4fb": "Furnizorul unui model pe care îl adaugi tratează ceea ce primește conform propriei politici de confidențialitate. Dacă elimini modelul din Configurări, prev nu îi mai trimite nimic. Pentru a șterge ce are deja furnizorul, cere-i-o lui.",
+ "abaa44347aa1": "prev păstrează pe dispozitivul tău configurările, semnăturile, lista de fișiere recente și copii ale fișierelor pe care le-ai editat și nu le trimite nicăieri. Dacă faci o copie de rezervă a dispozitivului, aceasta le poate include. Poți dezactiva lista de fișiere recente din Configurări.",
+ "6b4260976d9e": "Pe un computer, poți permite altui program, de exemplu unui agent de programare, să lucreze cu prev. prev te întreabă înainte ca programul să se conecteze prima dată. Apoi programul poate citi fișierele pe care le ai deschise în prev și poate deschide alte fișiere de pe computer. În versiunea din App Store poate deschide doar fișiere pe care le-ai deschis deja chiar tu în prev. Unde trimite ceea ce citește depinde de acel program.",
+ "be99d0c1f6bc": "Dacă ai luat prev dintr-un magazin de aplicații, magazinul se ocupă de plată și de actualizări, iar prev nu caută singur actualizări.",
+ "f6fb1e69296c": "Ai întrebări despre confidențialitate? Scrie la <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Confidențialitate</a1>"
 }

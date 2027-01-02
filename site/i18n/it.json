@@ -546,5 +546,11 @@
  "53a23e5282c0": "Il menu del pulsante di esportazione aperto sopra il rapporto annuale, con Esporta… e Stampa…",
  "9ad2178efe75": "Il piano di semina primaverile con «tre fine settimana di aprile» selezionato e sopra la barra di formattazione: grassetto, corsivo, barrato, codice, testo normale e link, Testo normale, i tre tipi di elenco, citazione e blocco di codice",
  "c89744ba17f1": "Il piano di semina con il sorgente Markdown a sinistra e il documento a destra, una riga per l’aiuola 17 digitata nella tabella del sorgente e già mostrata nel documento",
- "a8b0e8e91748": "Il file di impostazioni di un timer per l’irrigazione a goccia con la zona delle patate selezionata nella modalità Visuale riga di Vim, VISUALE RIGA sotto il testo e il cursore alla riga 23"
+ "a8b0e8e91748": "Il file di impostazioni di un timer per l’irrigazione a goccia con la zona delle patate selezionata nella modalità Visuale riga di Vim, VISUALE RIGA sotto il testo e il cursore alla riga 23",
+ "505e519ef4fb": "Il fornitore di un modello che aggiungi tratta ciò che riceve secondo la propria informativa sulla privacy. Se rimuovi il modello in Impostazioni, prev smette di inviargli dati. Per eliminare ciò che il fornitore ha già, rivolgiti a lui.",
+ "abaa44347aa1": "prev conserva sul tuo dispositivo le impostazioni, le firme, l’elenco dei file recenti e copie dei file che hai modificato, e non li invia da nessuna parte. Se fai un backup del dispositivo, può includerli. Puoi disattivare l’elenco dei file recenti in Impostazioni.",
+ "6b4260976d9e": "Su un computer puoi permettere a un altro programma, come un agente di programmazione, di lavorare con prev. prev te lo chiede prima che si colleghi per la prima volta. Da quel momento il programma può leggere i file che hai aperto in prev e aprire altri file sul computer. Nella versione dell’App Store può aprire solo file che hai già aperto tu in prev. Dove invia ciò che legge dipende da quel programma.",
+ "be99d0c1f6bc": "Se hai ottenuto prev da uno store di app, lo store gestisce il pagamento e gli aggiornamenti, e prev non cerca aggiornamenti da solo.",
+ "f6fb1e69296c": "Domande sulla privacy? Scrivi a <a1>help@scramble.tools</a1>.",
+ "502db3dd820c": "<a1>Privacy</a1>"
 }
