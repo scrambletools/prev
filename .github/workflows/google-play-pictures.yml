@@ -6,17 +6,58 @@ on:
       run:
         description: The run of Google Play package whose bundle is shown
         required: true
+      languages:
+        description: Folders of i18n, or all
+        default: en
+      devices:
+        description: Some of phone, seven-inch and ten-inch
+        default: phone seven-inch ten-inch
+      log:
+        description: Show each picture in the log, not only an overview
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
 
 jobs:
-  pictures:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          LANGUAGES: ${{ inputs.languages }}
+          DEVICES: ${{ inputs.devices }}
+        run: |
+          python3 - >>"$GITHUB_OUTPUT" <<'PYTHON'
+          import json, os
+          languages = os.environ["LANGUAGES"].split()
+          if languages == ["all"]:
+              languages = sorted(os.listdir("i18n"))
+          parts = [languages[at : at + 10] for at in range(0, len(languages), 10)]
+          print("jobs=" + json.dumps([
+              {"device": device, "part": number, "languages": " ".join(part)}
+              for device in os.environ["DEVICES"].split() for number, part in enumerate(parts, 1)
+          ]))
+          PYTHON
+
+  pictures:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.device }} ${{ matrix.part }}
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
+      DEVICE: ${{ matrix.device }}
+      LANGUAGES: ${{ matrix.languages }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -33,12 +74,23 @@ jobs:
           yes | "$sdk/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null || true
           export ANDROID_AVD_HOME=$HOME/.android/avd
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$sdk/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          case $DEVICE in
+              phone) model=pixel_7 screen="1080 1920 420" ;;
+              seven-inch) model=pixel_7 screen="1080 1920 288" ;;
+              ten-inch) model=pixel_tablet screen="2560 1440 320" ;;
+          esac
+          echo no | "$sdk/avdmanager" create avd -n "$DEVICE" -k "$IMAGE" -d $model
+          read -r width height density <<<"$screen"
+          config=$ANDROID_AVD_HOME/$DEVICE.avd/config.ini
+          sed -i '/^hw.lcd/d; /^skin/d; /^hw.ramSize/d' "$config"
+          printf '%s\n' hw.lcd.width=$width hw.lcd.height=$height hw.lcd.density=$density skin.name=${width}x$height \
+              skin.path=${width}x$height hw.ramSize=4096 >>"$config"
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+          nohup "$ANDROID_HOME/emulator/emulator" -avd "$DEVICE" -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu swiftshader_indirect >emulator.log 2>&1 &
       - name: Take them
         run: |
+          sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
           curl -fsSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar"
           echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  bundletool.jar" | sha256sum -c
           keytool -genkeypair -keystore test.jks -storepass testing -alias test -keyalg RSA -validity 30 -dname CN=test
@@ -47,9 +99,24 @@ jobs:
           unzip -q prev.apks universal.apk
           timeout 400 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
           sleep 20
-          packaging/android/screenshots.sh universal.apk pictures
-          for file in pictures/*.png; do echo "picture: $(basename "$file")"; base64 -w 4000 "$file"; echo "end"; done
-      - uses: actions/upload-artifact@v4
+          # shellcheck disable=SC2086
+          packaging/android/screenshots.py universal.apk pictures $LANGUAGES
+      - if: always()
+        env:
+          EACH: ${{ inputs.log && '1' || '' }}
+        run: |
+          identify pictures/*/*.png | cut -d' ' -f1-3 | head -12
+          for folder in pictures/*/; do
+              montage "$folder"*.png -resize 460x460 -geometry +4+4 -tile 4x -quality 75 "$(basename "$folder").jpg"
+              echo "picture: $(basename "$folder").jpg"; base64 -w 4000 "$(basename "$folder").jpg"; echo "end"
+          done
+          [ -z "$EACH" ] || for file in pictures/*/*.png; do
+              echo "picture: $(tr / - <<<"${file#pictures/}")"; base64 -w 4000 "$file"; echo "end"
+          done
+          tail -5 emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: google-play-pictures
+          name: google-play-pictures-${{ matrix.device }}-${{ matrix.part }}
           path: pictures
+          retention-days: 14
