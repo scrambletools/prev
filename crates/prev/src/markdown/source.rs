@@ -90,6 +90,10 @@ pub struct Source {
     saving: Option<u64>,
     /// The last save failed; the next change tries again.
     failed: bool,
+    /// Counts the saves started.
+    saves: u64,
+    /// The file was read while a save could change it, so it is read again after the save.
+    read_early: bool,
     /// The text prev last wrote, to tell its own writes from changes made elsewhere.
     pub written: Option<String>,
     /// The file as it was is kept for Revert To.
@@ -104,6 +108,12 @@ pub struct Source {
     matched: Option<(u64, String)>,
 }
 
+pub enum Early {
+    No,
+    ReadAgain,
+    UntilSaved,
+}
+
 impl Source {
     pub fn new(text: &str, vim: bool) -> Self {
         let mut editor = SourceEditor::new(text);
@@ -114,6 +124,8 @@ impl Source {
             writer: Writer::default(),
             saving: None,
             failed: false,
+            saves: 0,
+            read_early: false,
             written: None,
             kept: false,
             changed_at: Instant::now(),
@@ -126,6 +138,26 @@ impl Source {
 
     pub fn unsaved(&self) -> bool {
         self.editor.revision() != self.saved
+    }
+
+    pub fn saves(&self) -> u64 {
+        self.saves
+    }
+
+    /// Whether a text read since `saves` may be older than the save that came after it.
+    pub fn is_early(&mut self, saves: u64) -> Early {
+        if self.saving.is_some() {
+            self.read_early = true;
+            Early::UntilSaved
+        } else if self.saves != saves {
+            Early::ReadAgain
+        } else {
+            Early::No
+        }
+    }
+
+    pub fn take_read_early(&mut self) -> bool {
+        self.saving.is_none() && std::mem::take(&mut self.read_early)
     }
 
     /// Takes in the file's text read again, which matches the editor's.
@@ -177,6 +209,7 @@ impl Source {
         let text = self.editor.text();
         let revision = self.editor.revision();
         self.saving = Some(revision);
+        self.saves += 1;
         self.written = Some(text.clone());
         (text, revision, !self.kept)
     }

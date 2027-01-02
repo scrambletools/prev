@@ -205,15 +205,47 @@ shot 14-files
 read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
-    # A finger's drag, as this mouse presses no button that the Files app knows.
+    # The Files app drags only with a button pressed, which `input mouse` does not say.
+    adb shell settings put --user "$user" system mouse_pointer_acceleration_enabled 0
     adb shell log -t prev-test dragging
-    adb shell input touchscreen swipe "$x" "$y" "$x" "$y" 1500
-    sleep "$wait"
-    adb shell input touchscreen draganddrop "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) 4000 &
-    sleep 3
+    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) >"$results/drag.json" <<'PYTHON'
+import json, sys
+
+x, y, to_x, to_y = map(int, sys.argv[1:])
+say = lambda **what: print(json.dumps({"id": 1, **what}))
+wait = lambda time: say(command="delay", duration=time)
+inject = lambda *events: say(command="inject", events=[*events, "EV_SYN", "SYN_REPORT", 0])
+move = lambda x, y: inject("EV_REL", "REL_X", x, "EV_REL", "REL_Y", y)
+button = lambda down: inject("EV_KEY", "BTN_LEFT", down)
+sets = {"UI_SET_EVBIT": ["EV_KEY", "EV_REL"], "UI_SET_KEYBIT": ["BTN_LEFT", "BTN_RIGHT"], "UI_SET_RELBIT": ["REL_X", "REL_Y"]}
+say(command="register", name="Mouse", vid=0x18d1, pid=0x1234, bus="usb",
+    configuration=[{"type": kind, "data": codes} for kind, codes in sets.items()])
+wait(3000)
+for _ in range(3):
+    move(-4000, -4000)
+    wait(200)
+move(x, y)
+wait(1000)
+for down in (1, 0):
+    button(down)
+    wait(300)
+wait(1000)
+button(1)
+wait(300)
+for step in range(20):
+    move((to_x - x) // 20, (to_y - y) // 20)
+    wait(100)
+wait(5000)
+button(0)
+wait(3000)
+PYTHON
+    adb shell uinput - <"$results/drag.json" &
+    sleep 11
     shot 14-dragged
     wait $!
     sleep "$wait"
+    dumped=$(adb shell dumpsys input | grep -iE "pointer.*(x=|position)|acceleration" | head -5)
+    echo "$dumped"
     adb shell log -t prev-test dragged
     shot 14-dropped
     adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null

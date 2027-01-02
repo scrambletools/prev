@@ -31,6 +31,18 @@ pub fn labelled_field<'a, Message: Clone + 'a>(
     .into()
 }
 
+/// `page` with a notice along its bottom, where the page keeps its focus as the notice comes and goes.
+pub fn noticed<'a, Message: Clone + 'a>(
+    page: impl Into<Element<'a, Message>>,
+    notice: Option<&'a str>,
+    on_dismiss: Message,
+) -> Element<'a, Message> {
+    match notice {
+        Some(notice) => component::snackbar(page, notice, on_dismiss),
+        None => widget::stack![page.into(), widget::space()].into(),
+    }
+}
+
 /// The open button a window's toolbar starts with.
 pub fn open_file<'a, Message: Clone + 'a>(message: Message) -> Element<'a, Message> {
     component::tool(Icon::FolderOpen, crate::fl!("action-open"), Some(message))

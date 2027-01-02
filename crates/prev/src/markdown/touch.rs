@@ -814,10 +814,7 @@ impl MarkdownWindow {
             .width(Fill)
             .height(Fill)
             .style(style::surface);
-        let page: Element<'_, Message> = match &self.notice {
-            Some(notice) => component::snackbar(page, notice, Message::DismissNotice),
-            None => page.into(),
-        };
+        let page = ui::noticed(page, self.notice.as_deref(), Message::DismissNotice);
         Some(match self.export.as_ref().filter(|choice| choice.open) {
             Some(choice) => self.export_dialog(page, choice),
             None => page,
@@ -1245,7 +1242,9 @@ mod tests {
             MarkdownWindow::open_to_read(path, Kind::Markdown, Editing::default());
         let _ = window.set_room(size, Padding::ZERO);
         let mut stage = Stage::new(window, size);
-        let loaded = stage.play.update(Message::Loaded(Ok(markdown.to_owned())));
+        let loaded = stage
+            .play
+            .update(Message::Loaded(0, Ok(markdown.to_owned())));
         stage.run(vec![loaded]);
         stage.send(Vec::new());
         (stage, dir)

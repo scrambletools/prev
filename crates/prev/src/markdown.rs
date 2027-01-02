@@ -70,7 +70,8 @@ pub enum Kind {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Loaded(Result<String, String>),
+    /// The file's text, and how many saves had started before it was read.
+    Loaded(u64, Result<String, String>),
     /// The document is scrolled this far down, from 0 to 1.
     Scrolled(f32),
     FileChanged,
@@ -840,8 +841,10 @@ impl MarkdownWindow {
         } else {
             (self.kind == Kind::Text).then_some(source::LARGEST)
         };
-        Task::perform(read(self.path.clone(), largest), |result| {
-            Message::Loaded(result.unwrap_or_else(|_| Err(crate::fl!("markdown-reading-stopped"))))
+        let saves = self.source.as_ref().map_or(0, source::Source::saves);
+        Task::perform(read(self.path.clone(), largest), move |result| {
+            let stopped = |_| Err(crate::fl!("markdown-reading-stopped"));
+            Message::Loaded(saves, result.unwrap_or_else(stopped))
         })
     }
 
@@ -920,8 +923,8 @@ impl MarkdownWindow {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Loaded(Ok(text)) => self.loaded(text),
-            Message::Loaded(Err(error)) => {
+            Message::Loaded(saves, Ok(text)) => self.loaded(text, saves),
+            Message::Loaded(_, Err(error)) => {
                 self.error = Some(error);
                 Task::none()
             }
@@ -1055,11 +1058,18 @@ impl MarkdownWindow {
                 if let Some(source) = &mut self.source {
                     source.saved(revision, &result);
                 }
+                let saved = result.is_ok();
                 match result {
                     Ok(()) => self.writes += 1,
                     Err(error) => self.notice = Some(error),
                 }
-                Task::batch([self.load_versions(), self.schedule()])
+                let early = saved
+                    && self
+                        .source
+                        .as_mut()
+                        .is_some_and(source::Source::take_read_early);
+                let again = if early { self.load() } else { Task::none() };
+                Task::batch([again, self.load_versions(), self.schedule()])
             }
             Message::Versions(versions) => {
                 self.versions = versions;
@@ -1317,7 +1327,7 @@ impl MarkdownWindow {
     }
 
     /// The file's text, read at first or again after it changed.
-    fn loaded(&mut self, text: String) -> Task<Message> {
+    fn loaded(&mut self, text: String, saves: u64) -> Task<Message> {
         let mut focus = Task::none();
         match &mut self.source {
             Some(source) => {
@@ -1325,6 +1335,11 @@ impl MarkdownWindow {
                 if own || text == source.editor.text() {
                     self.text = text;
                     return Task::none();
+                }
+                match source.is_early(saves) {
+                    source::Early::No => {}
+                    source::Early::ReadAgain => return self.load(),
+                    source::Early::UntilSaved => return Task::none(),
                 }
                 if source.unsaved() {
                     // The edits win over a change made elsewhere, which is kept for Revert To.
@@ -3220,10 +3235,7 @@ impl MarkdownWindow {
             .width(Fill)
             .height(Fill)
             .style(style::surface);
-        let page: Element<'_, Message> = match &self.notice {
-            Some(notice) => component::snackbar(page, notice, Message::DismissNotice),
-            None => page.into(),
-        };
+        let page = ui::noticed(page, self.notice.as_deref(), Message::DismissNotice);
         match self.export.as_ref().filter(|choice| choice.open) {
             Some(choice) => self.export_dialog(page, choice),
             None => page,
@@ -5222,7 +5234,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("notes.md");
         let (mut window, _) = MarkdownWindow::open(path, Kind::Markdown, Editing::default());
-        let _ = window.update(Message::Loaded(Ok("one\n".to_owned())));
+        let _ = window.update(Message::Loaded(0, Ok("one\n".to_owned())));
         let _ = window.update(Message::ToggleSource);
         let typed = |window: &mut MarkdownWindow, character| {
             let _ = window.update(Message::Source(source_editor::Message::Action(
@@ -5252,5 +5264,35 @@ mod tests {
         let _ = window.drawn(third, 3, drawing("stale words here\n"));
         assert_eq!(window.counts, (1, 1));
         assert_eq!(window.drawing, None);
+    }
+
+    #[test]
+    fn a_text_read_before_the_last_save_is_no_change_made_elsewhere() {
+        use iced::widget::text_editor::{Action, Edit};
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("notes.txt");
+        let (mut window, _) = MarkdownWindow::open(path, Kind::Text, Editing::default());
+        let _ = window.update(Message::Loaded(0, Ok("one".to_owned())));
+        let typed = |window: &mut MarkdownWindow, character| {
+            let _ = window.update(Message::Source(source_editor::Message::Action(
+                Action::Edit(Edit::Insert(character)),
+            )));
+            let source = window.source.as_mut().unwrap();
+            let (_, revision, _) = source.start_save();
+            revision
+        };
+        let first = typed(&mut window, 'a');
+        let _ = window.update(Message::Saved(first, Ok(())));
+        let second = typed(&mut window, 'b');
+        let text = |window: &MarkdownWindow| window.source.as_ref().unwrap().editor.text();
+
+        let _ = window.update(Message::Loaded(2, Ok("aone".to_owned())));
+        assert_eq!((window.notice(), text(&window).as_str()), (None, "abone"));
+        let _ = window.update(Message::Saved(second, Ok(())));
+        let _ = window.update(Message::Loaded(1, Ok("aone".to_owned())));
+        assert_eq!((window.notice(), text(&window).as_str()), (None, "abone"));
+
+        let _ = window.update(Message::Loaded(2, Ok("other".to_owned())));
+        assert_eq!(text(&window), "other");
     }
 }
