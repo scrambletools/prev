@@ -94,9 +94,11 @@ Builds without it are development builds.
    The button publishes with a person's token, which should start
    `.github/workflows/site.yml`. Check that it did with the first release
    published this way, as GitHub starts no workflow for a release published
-   with a workflow's own token; if not, run it by hand. It rebuilds prev.run, whose pages show the
-   latest release's number and whose download table lists its files: a
-   row for each kind of package it has, and a row with none left out.
+   with a workflow's own token; if not, run it by hand. It rebuilds prev.run,
+   whose pages show the latest release's number and whose download table
+   lists its files: a row for each kind of package it has, and a row with
+   none left out. A kind the table has no row for, such as the Android APK,
+   is not shown until `site/index.html` and `scripts/site-i18n.py` have one.
    The pages and the README need a change only for what the files' names
    don't say, such as a new macOS minimum or a new kind of package.
 
