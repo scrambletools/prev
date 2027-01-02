@@ -10,7 +10,7 @@ on:
         description: Folders of i18n, or all
         default: en
       devices:
-        description: Some of phone, seven-inch, ten-inch and desktop
+        description: Some of phone, seven-inch, ten-inch, desktop and desktop-4k
         default: phone seven-inch ten-inch desktop
       log:
         description: Show each picture in the log, not only an overview
@@ -55,7 +55,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     name: ${{ matrix.device }} ${{ matrix.part }}
     env:
-      IMAGE: system-images;${{ matrix.device == 'desktop' && 'android-37.1;android-desktop' || 'android-36;google_apis' }};x86_64
+      IMAGE: system-images;${{ startsWith(matrix.device, 'desktop') && 'android-37.1;android-desktop' || 'android-36;google_apis' }};x86_64
       DEVICE: ${{ matrix.device }}
       LANGUAGES: ${{ matrix.languages }}
     steps:
@@ -79,6 +79,7 @@ jobs:
               phone) model=pixel_7 screen="2160 3840 840" ;;
               seven-inch) model=pixel_7 screen="2160 3840 576" ;;
               desktop) model=desktop_medium screen="7680 4320 800" ;;
+              desktop-4k) model=desktop_medium screen="3840 2160 400" ;;
               ten-inch) model=pixel_tablet screen="4320 7680 864" ;;
           esac
           echo no | "$sdk/avdmanager" create avd -n "$DEVICE" -k "$IMAGE" -d $model
@@ -86,7 +87,7 @@ jobs:
           config=$ANDROID_AVD_HOME/$DEVICE.avd/config.ini
           sed -i '/^hw.lcd/d; /^skin/d; /^hw.ramSize/d; /^disk.dataPartition.size/d' "$config"
           extra=(-gpu swiftshader_indirect)
-          if [ "$DEVICE" = desktop ]; then
+          if [[ $DEVICE = desktop* ]]; then
               sed -i '/^hw.screen=/d; /^hw.keyboard=/d' "$config"
               printf 'hw.screen=no-touch\nhw.keyboard=yes\n' >>"$config"
               extra=(-gpu software -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator,Vulkan)

@@ -141,7 +141,8 @@ def speak(language):
         booted()
         time.sleep(15)
         shell("wm dismiss-keyguard", check=False)
-    shell("settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1")
+    # Without the dialogs Android ends an app that is slow to answer, and prev is slow on a large screen here.
+    shell(f"settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs {int(not device.desktop)}")
     # Android looks at that setting only when its configuration changes.
     for night in ("yes", "no"):
         shell(f"cmd uimode night {night}")
@@ -172,10 +173,10 @@ class Scenes:
         before = None
         for _ in range(30 if drawn else 1):
             time.sleep(2)
-            if before is None:
+            if before is None or device.desktop:
                 list(nodes())
             picture = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
-            full = len(picture) > device.width * device.height * drawn
+            full = len(picture) > device.width * device.height * drawn and not (drawn and device.desktop and not window())
             if full and picture == before:
                 break
             before = picture
@@ -218,7 +219,11 @@ class Scenes:
                 if box[2] - box[0] > device.width * 95 // 100:
                     break
                 shell("input keycombination 117 70")
-                time.sleep(8)
+                for _ in range(12):
+                    time.sleep(3)
+                    list(nodes())
+                    if window() != box:
+                        break
             tap(device.width // 2, device.height * 92 // 100)
 
     def slide(self, key, share):
