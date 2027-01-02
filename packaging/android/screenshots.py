@@ -75,6 +75,12 @@ def nodes():
         time.sleep(2)
 
 
+def window():
+    """Where prev's window is, or None while it has none."""
+    found = re.search(rf"{APP}/\S+ bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\].*visible=true", shell("am stack list"))
+    return found and tuple(map(int, found.groups()))
+
+
 def bare(name):
     return re.sub("[\u2066-\u2069\u200e\u200f]", "", name).strip()
 
@@ -184,12 +190,15 @@ class Scenes:
                 break
             time.sleep(5)
         number = found[-1]
-        device.start(
-            f"-a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission",
-            "--grant-write-uri-permission --grant-persistable-uri-permission",
-            f"-d content://media/external/file/{number}",
-        )
-        time.sleep(8)
+        for _ in range(4 if device.desktop else 1):
+            device.start(
+                f"-a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission",
+                "--grant-write-uri-permission --grant-persistable-uri-permission",
+                f"-d content://media/external/file/{number}",
+            )
+            time.sleep(8)
+            if window():
+                break
         tidy()
         self.fill()
 
@@ -197,8 +206,11 @@ class Scenes:
         """A computer's window takes the whole screen, with the mouse over it so that the toolbar stays."""
         if device.desktop:
             for _ in range(5):
-                edges = [edge for _, box in nodes() for edge in (box[0], box[2])]
-                if edges and max(edges) - min(edges) > device.width * 95 // 100:
+                box = window()
+                if not box:
+                    raise LookupError("prev has no window: " + shell("am stack list"))
+                tap((box[0] + box[2]) // 2, box[1] + 16 * device.density // 160)
+                if box[2] - box[0] > device.width * 95 // 100:
                     break
                 shell("input keycombination 117 70")
                 time.sleep(8)
@@ -230,12 +242,15 @@ class Scenes:
         if device.wide:
             self.press("app-toolbar-more")
             self.press("pdf-tab-pages")
-        self.pages(0.7 if device.wide else 1)
+        else:
+            self.pages(1)
         self.take("2-read")
 
     def markup(self):
         self.give("Annual-report.pdf")
         self.press("pdf-markup")
+        if device.desktop:
+            tap(device.width * 95 // 100, device.height // 2)
         self.take("5-markup")
 
     def dark(self):
@@ -244,6 +259,7 @@ class Scenes:
         self.give("Garden-report.pdf")
         if device.desktop:
             press("The harvest")
+            shell(f"input mouse scroll {device.width // 2} {device.height // 2} --axis VSCROLL,1")
         else:
             self.pages(2)
         self.take("6-dark")
@@ -278,6 +294,8 @@ class Scenes:
 
     def markdown(self):
         self.give("Planting-plan.md")
+        if device.desktop:
+            shell("input keycombination 113 70; input keycombination 113 70; input keycombination 113 70; input keycombination 113 70")
         self.take("4-markdown")
 
 
@@ -312,6 +330,7 @@ def main():
         scenes = Scenes(language, results / language)
         for scene in (scenes.form, scenes.read, scenes.photo, scenes.markdown, scenes.markup, scenes.dark):
             try:
+                shell("cmd uimode night no")
                 scene()
             except LookupError as problem:
                 print(f"{language}, {scene.__name__}: {problem}", flush=True)
