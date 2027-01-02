@@ -32,11 +32,16 @@ take() {
         --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 \
         || xcrun simctl status_bar "$id" override --time 10:00 --batteryState charged --batteryLevel 100
     xcrun simctl install "$id" "$app"
-    xcrun simctl launch "$id" run.prev
-    sleep 10
-    xcrun simctl terminate "$id" run.prev
     data=$(xcrun simctl get_app_container "$id" run.prev data)
-    settings=$(find "$data" -name 'prev*.toml' | head -1)
+    xcrun simctl launch "$id" run.prev
+    settings=
+    for _ in $(seq 60); do
+        sleep 5
+        settings=$(find "$data" -name 'prev*.toml' | head -1)
+        [ -z "$settings" ] || break
+    done
+    [ -n "$settings" ] || { echo "$name: prev wrote no settings" >&2; exit 1; }
+    xcrun simctl terminate "$id" run.prev
     echo "$name keeps its settings in ${settings#"$data"}"
     for language in "$@"; do
         store=$language
