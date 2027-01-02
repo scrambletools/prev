@@ -69,7 +69,7 @@ runs() { adb shell pidof "$app$1" >/dev/null; }
 # Waits until the process of a window runs, or no longer does.
 window() {
     local now
-    for _ in 1 2 3 4 5 6; do
+    for _ in $(seq 1 15); do
         if runs "$1"; then now=open; else now=closed; fi
         [ "$now" = "$2" ] && { ok "$3"; return; }
         sleep "$wait"
@@ -160,7 +160,10 @@ shot 08-first-window
 
 key 141
 # Android explains it once, over the window.
-[ -n "$(place "Got it")" ] && click "Got it"
+for _ in 1 2 3 4 5; do
+    [ -n "$(place "Got it")" ] && { click "Got it"; break; }
+    sleep "$wait"
+done
 finds "the window in full screen" ".*Inspector.*"
 shot 09-full-screen
 key 141
@@ -200,17 +203,25 @@ shot 14-closed
 
 stop
 launch
+beside() {
+    local task
+    task=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: [^ ]*$1[^ ]*" | head -1 | sed 's/taskId=\([0-9]*\).*/\1/')
+    adb shell am task resize "${task:-0}" "$2" 200 "$3" 1900 || true
+    sleep "$wait"
+}
+beside "$app" 100 1700
 read -r x1 y1 x2 y2 <<<"$(frame)"
 adb shell am start --user "$user" -W -a android.intent.action.VIEW -t vnd.android.document/root \
     -d content://com.android.providers.downloads.documents/root/downloads >/dev/null || true
 sleep "$wait"
+beside documentsui 1800 3600
 shot 14-files
 read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
     adb shell log -t prev-test dragging
-    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
+    python3 - "$x" "$y" $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
 import json, struct, subprocess, sys, tempfile, time
 
 x, y, to_x, to_y = map(int, sys.argv[1:5])
@@ -243,15 +254,16 @@ class Mouse:
         self.inject("EV_KEY", "BTN_LEFT", down)
         self.wait(500)
 
-    # In equal steps, which Android makes equally long.
+    # In strokes as long as the one that is measured, as Android moves it farther the longer it goes on.
     def move(self, x, y):
-        steps = max(abs(x), abs(y)) // 10 + 1
+        strokes = -(-max(abs(x), abs(y)) // 150)
+        steps = strokes * 15
         done = (0, 0)
         for step in range(1, steps + 1):
             now = (round(x * step / steps), round(y * step / steps))
             self.by(now[0] - done[0], now[1] - done[1])
             done = now
-            self.wait(20)
+            self.wait(20 if step % 15 else 500)
         self.wait(1000)
 
     def start(self):
