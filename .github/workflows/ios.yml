@@ -19,6 +19,10 @@ on:
         description: Keep the signed package for a day
         type: boolean
         default: false
+      intel:
+        description: Try it on an Intel Mac, when GitHub is short of the others
+        type: boolean
+        default: false
       next:
         description: Try the simulators with Xcode 27 instead of 26
         type: boolean
@@ -37,13 +41,13 @@ env:
 jobs:
   simulator:
     if: inputs.simulator
-    runs-on: ${{ inputs.next && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 90
+    runs-on: ${{ inputs.next && 'xcode-27' || inputs.intel && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim
+          targets: ${{ inputs.intel && 'x86_64-apple-ios' || 'aarch64-apple-ios-sim' }}
       - uses: Swatinem/rust-cache@v2
       - run: xcodebuild -version && xcrun simctl list devices available
       - run: packaging/ios/bundle.sh --simulator
