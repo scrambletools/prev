@@ -62,7 +62,13 @@ def nodes():
         shell("rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml", check=False)
         text = adb("exec-out", "cat", "/sdcard/screen.xml", check=False)
         if text.startswith("<?xml"):
-            for node in xml.fromstring(text).iter("node"):
+            shown = list(xml.fromstring(text).iter("node"))
+            wait = next((node for node in shown if node.get("resource-id") == "android:id/aerr_wait"), None)
+            if wait is not None:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", wait.get("bounds")))
+                tap((x1 + x2) // 2, (y1 + y2) // 2, 10)
+                continue
+            for node in shown:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 yield {node.get("text"), node.get("content-desc")} - {""}, (x1, y1, x2, y2)
             return
@@ -161,6 +167,8 @@ class Scenes:
         before = None
         for _ in range(8):
             time.sleep(2)
+            if before is None:
+                list(nodes())
             picture = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
             if picture == before:
                 break
@@ -188,8 +196,12 @@ class Scenes:
     def fill(self):
         """A computer's window takes the whole screen, with the mouse over it so that the toolbar stays."""
         if device.desktop:
-            shell("input keycombination 117 70")
-            time.sleep(4)
+            for _ in range(5):
+                edges = [edge for _, box in nodes() for edge in (box[0], box[2])]
+                if edges and max(edges) - min(edges) > device.width * 95 // 100:
+                    break
+                shell("input keycombination 117 70")
+                time.sleep(8)
             tap(device.width // 2, device.height * 92 // 100)
 
     def slide(self, key, share):
@@ -211,11 +223,14 @@ class Scenes:
     def read(self):
         self.give("Garden-report.pdf")
         if device.desktop:
+            press("A letter to our members")
             self.split("Plot-application.pdf")
-        elif device.wide:
+            self.take("2-read")
+            return
+        if device.wide:
             self.press("app-toolbar-more")
             self.press("pdf-tab-pages")
-        self.pages(0.7 if device.wide and not device.desktop else 1)
+        self.pages(0.7 if device.wide else 1)
         self.take("2-read")
 
     def markup(self):
@@ -227,7 +242,10 @@ class Scenes:
         shell(f"am force-stop {APP}; cmd uimode night yes")
         settle('appearance = "dark"\npage-colors = "dark"\n')
         self.give("Garden-report.pdf")
-        self.pages(2)
+        if device.desktop:
+            press("The harvest")
+        else:
+            self.pages(2)
         self.take("6-dark")
         shell(f"am force-stop {APP}; cmd uimode night no")
         settle()
@@ -241,11 +259,6 @@ class Scenes:
 
     def pages(self, count):
         """Goes on by pages as wide as the screen, without a fling."""
-        if device.desktop:
-            for _ in range(count):
-                shell("input keyevent 93")
-                time.sleep(2)
-            return
         left = round(count * device.width * 792 / 612)
         x, low, high = device.width * 2 // 3, device.height * 4 // 5, device.height // 4
         while left > 0:
@@ -271,9 +284,16 @@ class Scenes:
 def main():
     global device
     apk, results, languages = sys.argv[1], Path(sys.argv[2]), sys.argv[3:]
-    adb("root")
-    time.sleep(3)
-    booted()
+    for _ in range(10):
+        booted()
+        adb("root", check=False)
+        time.sleep(5)
+        if shell("id -u", check=False).strip() == "0":
+            break
+    for _ in range(30):
+        if shell("settings get global device_name", check=False).strip():
+            break
+        time.sleep(5)
     device = Device()
     print(f"user {device.user}, {'a computer' if device.desktop else 'a phone or tablet'}", flush=True)
     adb("install", "-r", apk)

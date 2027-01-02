@@ -63,7 +63,8 @@ menu() { tap $((width - $(px 110))) $((top + $(px "$1"))); }
 left() { tap "$(px "$1")" $((top + $(px 28))); }
 alive() { adb shell pidof "$app" >/dev/null || {
     echo "prev is not running after $1" >&2
-    grep -E "(ActivityManager|lowmemorykiller|libc|DEBUG).*$app|FATAL|panicked" "$results/log.txt" | tail -20 >&2
+    sleep 5
+    grep -iE "(ActivityManager|ActivityTaskManager|lowmemorykiller|libc|DEBUG).*$app|lmkd|FATAL|panicked" "$results/log.txt" | cut -c1-240 | tail -40 >&2
     exit 1
 }; }
 launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; measure; }
