@@ -11,6 +11,10 @@ on:
       languages:
         description: Languages of i18n/, with spaces between them
         default: en
+      intel:
+        description: Take the Mac's on an Intel Mac, when GitHub is short of the others
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,15 +26,15 @@ env:
 jobs:
   mac:
     if: inputs.devices != 'iPhone and iPad'
-    runs-on: macos-15
+    runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: app-store-arm64
-      - run: PREV_PRODUCTION=1 packaging/macos/bundle.sh --app-store --arch arm64 --out target/store
+          key: app-store-${{ inputs.intel && 'x86_64' || 'arm64' }}
+      - run: PREV_PRODUCTION=1 packaging/macos/bundle.sh --app-store --arch ${{ inputs.intel && 'x86_64' || 'arm64' }} --out target/store
       - name: Pictures
         run: |
           clang -fobjc-arc -framework Cocoa -framework CoreGraphics -o display packaging/app-store/display.m
