@@ -395,6 +395,7 @@ RELEASE_FILES = {
     "msi": r"prev-{v}-(?P<arch>[^-]+)\.msi",
     "zip": r"prev-{v}-(?P<arch>[^-]+)-windows\.zip",
     "dmg": r"prev-{v}-(?P<arch>[^-]+)\.dmg",
+    "apk": r"prev-{v}-(?P<arch>android)\.apk",
     "deb": r"prev_{v}-1_(?P<arch>[^.]+)\.deb",
     "rpm": r"prev-{v}-1\.(?P<arch>[^.]+)\.rpm",
     "pacman": r"prev-{v}-1-(?P<arch>[^-.]+)\.pkg\.tar\.zst",
@@ -404,7 +405,8 @@ RELEASE_FILES = {
 }
 # What each processor is called, and in what order, in a row of each kind.
 PROCESSORS = {"x64": "x64", "x86_64": "x86_64", "amd64": "x86_64",
-              "arm64": "ARM64", "aarch64": "ARM64", "riscv64": "RISC-V"}
+              "arm64": "ARM64", "aarch64": "ARM64", "riscv64": "RISC-V",
+              "android": "ARM64, x86_64"}
 MAC_PROCESSORS = {"arm64": "Apple Silicon", "x86_64": "Intel"}
 PROCESSOR_ORDER = ["x64", "x86_64", "amd64", "arm64", "aarch64", "riscv64"]
 MAC_ORDER = ["arm64", "x86_64"]

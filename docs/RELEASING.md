@@ -97,8 +97,8 @@ Builds without it are development builds.
    with a workflow's own token; if not, run it by hand. It rebuilds prev.run,
    whose pages show the latest release's number and whose download table
    lists its files: a row for each kind of package it has, and a row with
-   none left out. A kind the table has no row for, such as the Android APK,
-   is not shown until `site/index.html` and `scripts/site-i18n.py` have one.
+   none left out. A new kind needs a row in `site/index.html` and a pattern in
+   `scripts/site-i18n.py`.
    The pages and the README need a change only for what the files' names
    don't say, such as a new macOS minimum or a new kind of package.
 
@@ -122,15 +122,18 @@ This has not been done with a real release yet.
 2. Run the workflow Google Play package on the tag,
    `gh workflow run google-play.yml --ref vX.Y.Z`. The run's number is the
    bundle's version code, so it is higher than every earlier test build's.
-3. Within a day, while that run keeps the signed bundle, have the publishing
-   repository upload it to Google Play's internal testing. Its run keeps the
+   Make no other Android test build until the release is published, or the
+   test build's code would be the higher one.
+3. Send the policy project the version and both runs, Release and Google Play
+   package, the same day: the signed bundle is kept for only 1 day. It uploads
+   the bundle to Google Play's internal testing, and that upload's run keeps the
    APK that Google signed as `android-apk` for 7 days.
 4. Add that APK to the draft as `prev-X.Y.Z-android.apk`, and its line to
    `SHA256SUMS`, leaving the other lines as they are. `update.json` and its
    signature stay as they are: they name only the files prev updates itself
    with, and neither they nor the updater read `SHA256SUMS`.
-5. Send the policy project the version and the Release run. It checks that
-   the run succeeded and that the draft has every file, and marks the draft
+5. Tell the policy project that the APK is in. It checks that the Release run
+   succeeded and that the draft has every file, and marks the draft
    ready for the button. From then on nothing in the draft may change, its
    text included.
 
