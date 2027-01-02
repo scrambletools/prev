@@ -208,55 +208,71 @@ echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
     adb shell log -t prev-test dragging
-    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON'
-import json, struct, subprocess, sys, time
+    python3 - "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
+import json, struct, subprocess, sys, tempfile, time
 
 x, y, to_x, to_y = map(int, sys.argv[1:5])
-mouse = subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=subprocess.PIPE, text=True)
+SETS = {"UI_SET_EVBIT": ["EV_KEY", "EV_REL"], "UI_SET_KEYBIT": ["BTN_LEFT", "BTN_RIGHT"], "UI_SET_RELBIT": ["REL_X", "REL_Y"]}
 
-def say(**what):
-    mouse.stdin.write(json.dumps({"id": 1, **what}) + "\n")
-    mouse.stdin.flush()
+# Android reads all that the mouse does before it starts.
+class Mouse:
+    def __init__(self):
+        self.said = []
+        self.say(command="register", name="Mouse", vid=0x18d1, pid=0x1234, bus="usb",
+                 configuration=[{"type": kind, "data": codes} for kind, codes in SETS.items()])
+        self.wait(5000)
+        for _ in range(3):
+            self.by(-4000, -4000)
+            self.wait(200)
 
-def inject(*events):
-    say(command="inject", events=[*events, "EV_SYN", "SYN_REPORT", 0])
+    def say(self, **what):
+        self.said.append(json.dumps({"id": 1, **what}))
 
-def button(down):
-    inject("EV_KEY", "BTN_LEFT", down)
-    time.sleep(0.5)
+    def wait(self, time):
+        self.say(command="delay", duration=time)
 
-STEP = 10
+    def inject(self, *events):
+        self.say(command="inject", events=[*events, "EV_SYN", "SYN_REPORT", 0])
 
-# In equal steps, which Android makes equally long.
-def move(x, y):
-    steps = max(abs(x), abs(y)) // STEP + 1
-    done = (0, 0)
-    for step in range(1, steps + 1):
-        now = (round(x * step / steps), round(y * step / steps))
-        inject("EV_REL", "REL_X", now[0] - done[0], "EV_REL", "REL_Y", now[1] - done[1])
-        done = now
-        time.sleep(0.02)
-    time.sleep(1)
+    def by(self, x, y):
+        self.inject("EV_REL", "REL_X", x, "EV_REL", "REL_Y", y)
+
+    def button(self, down):
+        self.inject("EV_KEY", "BTN_LEFT", down)
+        self.wait(500)
+
+    # In equal steps, which Android makes equally long.
+    def move(self, x, y):
+        steps = max(abs(x), abs(y)) // 10 + 1
+        done = (0, 0)
+        for step in range(1, steps + 1):
+            now = (round(x * step / steps), round(y * step / steps))
+            self.by(now[0] - done[0], now[1] - done[1])
+            done = now
+            self.wait(20)
+        self.wait(1000)
+
+    def start(self):
+        lines = tempfile.TemporaryFile("w+")
+        lines.write("\n".join(self.said))
+        lines.seek(0)
+        return subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=lines)
 
 def screen():
     data = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, check=True).stdout
     width, height = struct.unpack("<II", data[:8])
     return width, data[len(data) - width * height * 4:]
 
-def corner():
-    for _ in range(3):
-        inject("EV_REL", "REL_X", -4000, "EV_REL", "REL_Y", -4000)
-        time.sleep(0.2)
-    time.sleep(1)
-
-sets = {"UI_SET_EVBIT": ["EV_KEY", "EV_REL"], "UI_SET_KEYBIT": ["BTN_LEFT", "BTN_RIGHT"], "UI_SET_RELBIT": ["REL_X", "REL_Y"]}
-say(command="register", name="Mouse", vid=0x18d1, pid=0x1234, bus="usb",
-    configuration=[{"type": kind, "data": codes} for kind, codes in sets.items()])
-time.sleep(5)
-corner()
+mouse = Mouse()
+mouse.wait(10000)
+mouse.move(150, 150)
+mouse.wait(12000)
+runs = mouse.start()
+time.sleep(11)
 width, before = screen()
-move(150, 150)
+time.sleep(10)
 _, after = screen()
+runs.wait()
 changed = []
 for row in range(80, 1000):
     start = row * width * 4
@@ -268,20 +284,23 @@ if not changed:
 left, top = min(place[0] for place in changed), min(place[1] for place in changed)
 scale = (left + top) / 300
 print("the pointer came to", left, top, "so", scale, "for each unit")
-corner()
-move(round(x / scale), round(y / scale))
-button(1)
-button(0)
-time.sleep(1)
-button(1)
-move(round((to_x - x) / scale), round((to_y - y) / scale))
+
+mouse = Mouse()
+mouse.move(round(x / scale), round(y / scale))
+mouse.button(1)
+mouse.button(0)
+mouse.wait(2000)
+mouse.button(1)
+mouse.move(round((to_x - x) / scale), round((to_y - y) / scale))
+mouse.wait(8000)
+mouse.button(0)
+mouse.wait(4000)
+length = sum(json.loads(line).get("duration", 0) for line in mouse.said) / 1000
+runs = mouse.start()
+time.sleep(length - 7)
 with open(sys.argv[5], "wb") as picture:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=picture, check=True)
-time.sleep(3)
-button(0)
-time.sleep(3)
-mouse.stdin.close()
-mouse.wait()
+runs.wait()
 PYTHON
     sleep "$wait"
     adb shell log -t prev-test dragged
