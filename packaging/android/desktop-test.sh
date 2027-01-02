@@ -139,13 +139,15 @@ shot 05-second-window
 click ".*Edit source.*|.*[Ss]ource.*"
 shot 06-source
 adb shell log -t prev-test typing
-adb shell input text Typed
-sleep 5
-adb shell input text Again
-for _ in $(seq 1 30); do
-    sleep 2
-    echo "$(date +%T) $(head_of 14 Planting-plan.md | tr -d '\r\n')"
+# Until the keyboard app has started, keys go past it, and letters can get lost after that.
+sleep 20
+for word in Typed Again; do
+    adb shell input text $word
+    sleep 5
+done
+for _ in $(seq 1 15); do
     head_of 2000 Planting-plan.md | grep -q TypedAgain && break
+    sleep 2
 done
 adb shell log -t prev-test typed
 shot 07-typed
