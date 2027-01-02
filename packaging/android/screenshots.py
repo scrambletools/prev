@@ -119,13 +119,16 @@ def booted():
 
 
 def speak(language):
-    shell("setprop sys.boot_completed 0")
-    shell(f"setprop persist.sys.locale {REGIONS.get(language, language)}; stop; sleep 2; start")
-    time.sleep(10)
-    booted()
-    time.sleep(15)
-    shell("settings put global sysui_demo_allowed 1")
-    shell("wm dismiss-keyguard", check=False)
+    tag = REGIONS.get(language, language)
+    now = shell("getprop persist.sys.locale").strip() or shell("getprop ro.product.locale").strip()
+    if tag != now:
+        shell("setprop sys.boot_completed 0")
+        shell(f"setprop persist.sys.locale {tag}; stop; sleep 2; start")
+        time.sleep(10)
+        booted()
+        time.sleep(15)
+        shell("wm dismiss-keyguard", check=False)
+    shell("settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1")
 
 
 def settle():
