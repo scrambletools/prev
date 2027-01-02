@@ -341,6 +341,6 @@ grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
     grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -60 || true
     echo "pictures, in base64:"
-    2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
+    2>/dev/null montage "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000 || true
 fi
 exit $failed
