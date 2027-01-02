@@ -226,6 +226,12 @@ class Scenes:
                         break
             tap(device.width // 2, device.height * 92 // 100)
 
+    def wheel(self, notches, across=0.5):
+        """Scrolls a computer's page up, or down with a number below zero."""
+        for _ in range(abs(notches)):
+            shell(f"input mouse scroll {round(device.width * across)} {device.height // 2} --axis VSCROLL,{1 if notches > 0 else -1}")
+            time.sleep(0.5)
+
     def slide(self, key, share):
         """Puts the slider under a name at a share of its width."""
         for _ in range(12):
@@ -247,6 +253,8 @@ class Scenes:
 
     def form(self):
         self.give("Plot-application.pdf")
+        if device.desktop:
+            self.wheel(-16)
         self.take("1-form")
 
     def read(self):
@@ -254,6 +262,8 @@ class Scenes:
         if device.desktop:
             press("A letter to our members")
             self.split("Plot-application.pdf")
+            self.wheel(2, across=0.33)
+            self.wheel(-6, across=0.75)
             self.take("2-read")
             return
         if device.wide:
@@ -276,7 +286,7 @@ class Scenes:
         self.give("Garden-report.pdf")
         if device.desktop:
             press("The harvest")
-            shell(f"input mouse scroll {device.width // 2} {device.height // 2} --axis VSCROLL,1")
+            self.wheel(2)
         else:
             self.pages(2)
         self.take("6-dark")
@@ -306,13 +316,14 @@ class Scenes:
         self.press("image-adjust-color-tool")
         for key, share in PHOTO.items():
             self.slide(key, share)
-        self.take("3-photo")
+        self.take("3-photo", drawn=0.05 if device.desktop else 0.005)
         shell("cmd uimode night no")
 
     def markdown(self):
         self.give("Planting-plan.md")
         if device.desktop:
-            shell("input keycombination 113 70; input keycombination 113 70; input keycombination 113 70; input keycombination 113 70")
+            for _ in range(3):
+                self.press("pdf-zoom-in")
         self.take("4-markdown")
 
 
