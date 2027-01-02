@@ -64,6 +64,8 @@ All notable changes to prev. Versions follow
 - Text an input method is composing, such as Japanese, shows in its place
   in a PDF's text box, in the box's own font. Underlines show while typing
   too, and a pasted tab is as wide as on the page.
+- A centered or right-aligned line of a PDF's text box that wraps after
+  several spaces stays in its place while it is typed.
 - A PDF's text box no longer flashes white when it opens for typing, or shows
   its old text for a moment when the typing ends.
 - A settings file prev can't write, such as one kept read-only, is still

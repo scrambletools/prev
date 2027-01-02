@@ -1868,7 +1868,7 @@ mod tests {
     #[test]
     fn a_text_box_looks_the_same_typed_and_finished() {
         let text =
-            "The\tquick brown fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
+            "The\tquick brown    fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
         let boxes = [
             (Font::Helvetica, Align::Left, 1.7, true, false),
             (Font::Helvetica, Align::Left, 1.7, false, true),

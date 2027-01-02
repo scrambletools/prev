@@ -16,9 +16,9 @@ prev-pdf = { path = "crates/prev-pdf", version = "3.0.0" }
 prev-store = { path = "crates/prev-store", version = "3.0.0" }
 prev-tesseract = { path = "crates/prev-tesseract", version = "3.0.0" }
 # Material Design 3 for iced, shared by Scramble Tools apps.
-scramble-control = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6", version = "0.1.0" }
-scramble-system = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6", version = "0.1.0" }
-scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6", version = "0.1.0" }
+scramble-control = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618", version = "0.1.0" }
+scramble-system = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618", version = "0.1.0" }
+scramble-ui = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -33,10 +33,11 @@ strip = true
 
 # Patched copies that live with scramble-ui; see its vendor/PATCHES.md.
 [patch.crates-io]
-iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
-iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
-iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
-iced_winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
-smithay-clipboard = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
-winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "547065737dff6429deed4d4309f4be2501401cb6" }
+cosmic-text = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+iced_graphics = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+iced_wgpu = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+iced_widget = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+iced_winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+smithay-clipboard = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
+winit = { git = "https://github.com/scrambletools/scramble-ui", rev = "9de06ba59dd31e881fa0b35e3c2134e21025a618" }
 android-activity = { git = "https://github.com/Santuzius/android-activity", tag = "iced_android-v0.1.2" }

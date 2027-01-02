@@ -5,6 +5,7 @@ use iced::{Point, Size};
 use super::ends::{End, Ends, Touched};
 use super::*;
 use crate::ui::dropdown::{self, Entry};
+use crate::ui::mobile::{Enter, Field};
 use crate::ui::phone::{self, Find};
 use crate::ui::touch::{Gesture, Gestures, Through};
 
@@ -807,7 +808,7 @@ impl MarkdownWindow {
         };
         let page = iced::widget::column![
             phone::top(self.touch_bar(touch), insets),
-            container(page).height(Fill),
+            container(Field::new(page).enter(Enter::Line)).height(Fill),
             bottom
         ];
         let page = container(page)
