@@ -107,6 +107,16 @@ def speak(language):
     tidy()
 
 
+def settle():
+    folder = f"/data/data/{APP}/files/.config"
+    lines = 'system-accent = false\\naccent-color = \\"#757575\\"\\nauto-hide-toolbar = true\\n'
+    shell(
+        f"owner=$(stat -c %u:%g /data/data/{APP}); mkdir -p {folder}; printf '{lines}' > {folder}/prev.toml;"
+        f" cp {folder}/prev.toml {folder}/prev-dev.toml; chown -R $owner /data/data/{APP}/files;"
+        f" restorecon -R /data/data/{APP}/files; cat {folder}/prev.toml"
+    )
+
+
 class Scenes:
     def __init__(self, language, results):
         self.words = words(language)
@@ -114,8 +124,13 @@ class Scenes:
         results.mkdir(parents=True, exist_ok=True)
 
     def take(self, name):
-        time.sleep(1)
-        picture = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
+        before = None
+        for _ in range(8):
+            time.sleep(2)
+            picture = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
+            if picture == before:
+                break
+            before = picture
         (self.results / f"{name}.png").write_bytes(picture)
 
     def give(self, name):
@@ -138,17 +153,16 @@ class Scenes:
 
     def report(self):
         self.give("Annual-report.pdf")
-        self.press("app-toolbar-more")
-        self.press("pdf-tab-contents")
-        press("The harvest")
         self.take("2-report")
         self.press("pdf-markup")
         self.take("5-markup")
 
     def photo(self):
+        shell("cmd uimode night yes")
         self.give("Evening-sail.jpg")
         self.press("image-adjust-color-tool")
         self.take("3-photo")
+        shell("cmd uimode night no")
 
     def markdown(self):
         self.give("Planting-plan.md")
@@ -175,6 +189,7 @@ def main():
     for language in languages:
         speak(language)
         shell(f"pm clear {APP}")
+        settle()
         scenes = Scenes(language, results / language)
         for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, scenes.start):
             try:

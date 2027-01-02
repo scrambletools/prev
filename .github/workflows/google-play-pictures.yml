@@ -75,9 +75,9 @@ jobs:
           export ANDROID_AVD_HOME=$HOME/.android/avd
           mkdir -p "$ANDROID_AVD_HOME"
           case $DEVICE in
-              phone) model=pixel_7 screen="1080 1920 420" ;;
-              seven-inch) model=pixel_7 screen="1080 1920 288" ;;
-              ten-inch) model=pixel_tablet screen="2560 1440 320" ;;
+              phone) model=pixel_7 screen="2160 3840 840" ;;
+              seven-inch) model=pixel_7 screen="2160 3840 576" ;;
+              ten-inch) model=pixel_tablet screen="7680 4320 960" ;;
           esac
           echo no | "$sdk/avdmanager" create avd -n "$DEVICE" -k "$IMAGE" -d $model
           read -r width height density <<<"$screen"
@@ -105,12 +105,16 @@ jobs:
         env:
           EACH: ${{ inputs.log && '1' || '' }}
         run: |
-          identify pictures/*/*.png | cut -d' ' -f1-3 | head -12
+          for file in pictures/*/*.png; do
+              mogrify -alpha off "$file"
+              [ "$(stat -c %s "$file")" -lt 8000000 ] || { convert "$file" -quality 93 "${file%.png}.jpg"; rm "$file"; }
+          done
+          identify pictures/*/*.?pg pictures/*/*.png 2>/dev/null | cut -d' ' -f1-3 | head -12
           for folder in pictures/*/; do
-              montage "$folder"*.png -resize 460x460 -geometry +4+4 -tile 4x -quality 75 "$(basename "$folder").jpg"
+              montage "$folder"*.* -resize 460x460 -geometry +4+4 -tile 4x -quality 75 "$(basename "$folder").jpg"
               echo "picture: $(basename "$folder").jpg"; base64 -w 4000 "$(basename "$folder").jpg"; echo "end"
           done
-          [ -z "$EACH" ] || for file in pictures/*/*.png; do
+          [ -z "$EACH" ] || for file in pictures/*/*.*; do
               echo "picture: $(tr / - <<<"${file#pictures/}")"; base64 -w 4000 "$file"; echo "end"
           done
           tail -5 emulator.log
