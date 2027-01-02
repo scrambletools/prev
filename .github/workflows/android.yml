@@ -7,6 +7,11 @@ on:
         description: Show the pictures in the log too
         type: boolean
         default: false
+      only:
+        description: What to try
+        type: choice
+        options: [everything, phone, emulator, desktop]
+        default: everything
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ env:
 
 jobs:
   phone:
+    if: inputs.only == 'everything' || inputs.only == 'phone'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -43,6 +49,7 @@ jobs:
           path: target/android/*.apk
 
   emulator:
+    if: inputs.only == 'everything' || inputs.only == 'emulator'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -94,6 +101,7 @@ jobs:
             emulator.log
 
   desktop:
+    if: inputs.only == 'everything' || inputs.only == 'desktop'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:

@@ -11,7 +11,11 @@ app=${APP:-run.prev.trial}
 wait=${WAIT:-3}
 mkdir -p "$results"
 failed=0
+# The person's own user is not the first one here, and has files of its own.
+user=$(adb shell am get-current-user | tr -d '\r')
+downloads=/data/media/$user/Download
 
+root() { adb shell "su 0 sh -c '$1'"; }
 shot() { adb exec-out screencap -p >"$results/$1.png"; }
 ok() { echo "$1: ok"; }
 bad() {
@@ -64,26 +68,28 @@ key() { adb shell input keyevent "$@"; sleep "$wait"; }
 runs() { adb shell pidof "$app$1" >/dev/null; }
 # Waits until the process of a window runs, or no longer does.
 window() {
+    local now
     for _ in 1 2 3 4 5 6; do
-        if [ "$2" = open ] && runs "$1" || [ "$2" = closed ] && ! runs "$1"; then ok "$3"; return; fi
+        if runs "$1"; then now=open; else now=closed; fi
+        [ "$now" = "$2" ] && { ok "$3"; return; }
         sleep "$wait"
     done
     bad "$3: the window$1 is not $2"
 }
-launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
+launch() { adb shell am start --user "$user" -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
 stop() { adb shell am force-stop "$app"; sleep 1; }
 give() {
     local id
-    id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" |
+    id=$(adb shell "content query --user $user --uri content://media/external/file --projection _id:_display_name" |
         sed -n "s/.*_id=\([0-9]*\), _display_name=$1\r*$/\1/p" | tail -1)
     [ -n "$id" ] || { echo "Android does not list $1" >&2; exit 1; }
-    adb shell am start -W -a android.intent.action.VIEW -t "$2" \
+    adb shell am start --user "$user" -W -a android.intent.action.VIEW -t "$2" \
         --grant-read-uri-permission --grant-write-uri-permission --grant-persistable-uri-permission \
-        -d "content://media/external/file/$id" -n "$app/run.prev.MainActivity" >/dev/null
+        -d "content://$user@media/external/file/$id" -n "$app/run.prev.MainActivity" | grep -iE "error|exception|denied" || true
     sleep "$wait"
     sleep "$wait"
 }
-head_of() { adb shell head -c "$1" "/sdcard/Download/$2"; }
+head_of() { root "head -c $1 $downloads/$2"; }
 ctrl=113 shift=59
 
 adb shell pm list features | grep -E 'type.pc|freeform|touchscreen' || true
@@ -96,9 +102,10 @@ adb logcat >"$results/log.txt" &
 log=$!
 trap 'kill $log 2>/dev/null || true' EXIT
 for file in "Planting plan.md" "Evening sail.jpg" "Annual report.pdf"; do
-    adb push "$documents/$file" "/sdcard/Download/${file// /-}" >/dev/null
+    adb push "$documents/$file" "/data/local/tmp/${file// /-}" >/dev/null
+    root "mkdir -p $downloads && cp /data/local/tmp/${file// /-} $downloads/ && chown -R media_rw:media_rw $downloads && chmod 664 $downloads/${file// /-}"
 done
-adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null
+adb shell content call --user "$user" --uri content://media --method scan_volume --arg external_primary >/dev/null
 
 launch
 sleep 5
@@ -114,7 +121,7 @@ give Annual-report.pdf application/pdf
 finds "a PDF" "Annual-report.pdf|.*Inspector.*"
 shot 03-pdf
 keys $ctrl 48
-finds "a new tab" "New tab.*"
+finds "a new tab" "New Tab"
 shot 04-tabs
 finds "the recent file in it" "Annual-report.pdf"
 keys $ctrl 51

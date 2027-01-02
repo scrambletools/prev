@@ -1,6 +1,6 @@
 # prev on phones and tablets
 
-prev on iPhone, iPad and Android (`crates/prev-mobile`) aims to do what the desktop version does.
+prev on iPhones, iPads and Android phones and tablets (`crates/prev-mobile`) aims to do what the desktop version does.
 It hosts the same PDF, image and Markdown windows under a touch interface. What it leaves out, and why:
 
 | Left out | Why |
@@ -35,15 +35,23 @@ tablets. What differs comes from the systems:
 
 ## Computers that run Android
 
-Android laptops, such as Googlebooks, are desktop targets for the Android app too, so it has to work
-there with a keyboard, a mouse and windows of any size. Still to do, after the first test builds:
+Googlebooks, Chromebooks and other computers that run Android have a keyboard, a mouse and windows. The
+Android app asks Android which it is on when it starts (the feature `android.hardware.type.pc`), and on a
+computer runs the interface of the macOS, Windows and Linux versions (`crates/prev/src/app.rs`), with its
+tabs, Split View, menus, shortcuts, settings and drag and drop. Phones and tablets keep the touch
+interface. What differs from the other desktops comes from Android:
 
-- test with a keyboard and mouse, in a window that is resized, in the emulator's desktop windowing
-- a mouse, and the keys held with others: the desktop's shortcuts and zooming with Ctrl and the wheel
-  work in prev-mobile, but winit on Android passes on neither modifiers, nor the wheel, nor a mouse as
-  one. On an iPad only Cut, Copy, Paste and Select all arrive. That is for the shared kit to add
-- tabs and several windows
-- Split View
+| | On a computer that runs Android |
+| --- | --- |
+| Files | Android gives addresses, not paths. prev edits a copy and saves each change on to the file. Where Android refuses that, prev offers to save a copy, and keeps the tab until it is answered |
+| Windows | Each further window is a process of its own, eight at most. Files that don't fit in a window of their own open as tabs |
+| Merge All Windows | Not there, as a tab can't move between processes. Move Tab to New Window opens its file in the new one |
+| Printing, sharing, exporting | Android's own dialogs |
+| Settings | No default app, update check or storage places, and no control by agents, as on phones |
+| The assistant's tools for printing, exporting and files by path | Left out, as on phones |
+
+`packaging/android/desktop-test.sh` tries it in an emulator of such a computer, as a job of the workflow
+"Android trial".
 
 Tabs are worth adding on iPads and large tablets as well. Split View is less so there, as both systems
-can put two apps side by side. All of these need prev-mobile to keep more than one document open.
+can put two apps side by side. Both need prev-mobile to keep more than one document open.

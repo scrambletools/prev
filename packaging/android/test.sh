@@ -61,7 +61,11 @@ shows() {
 }
 menu() { tap $((width - $(px 110))) $((top + $(px "$1"))); }
 left() { tap "$(px "$1")" $((top + $(px 28))); }
-alive() { adb shell pidof "$app" >/dev/null || { echo "prev is not running after $1" >&2; exit 1; }; }
+alive() { adb shell pidof "$app" >/dev/null || {
+    echo "prev is not running after $1" >&2
+    grep -E "(ActivityManager|lowmemorykiller|libc|DEBUG).*$app|FATAL|panicked" "$results/log.txt" | tail -20 >&2
+    exit 1
+}; }
 launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; measure; }
 # The bar may grow once more after the start, and every tap on the toolbar counts from it.
 measure() {
