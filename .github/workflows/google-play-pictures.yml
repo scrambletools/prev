@@ -10,8 +10,8 @@ on:
         description: Folders of i18n, or all
         default: en
       devices:
-        description: Some of phone, seven-inch and ten-inch
-        default: phone seven-inch ten-inch
+        description: Some of phone, seven-inch, ten-inch and desktop
+        default: phone seven-inch ten-inch desktop
       log:
         description: Show each picture in the log, not only an overview
         type: boolean
@@ -55,7 +55,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     name: ${{ matrix.device }} ${{ matrix.part }}
     env:
-      IMAGE: system-images;android-36;google_apis;x86_64
+      IMAGE: system-images;${{ matrix.device == 'desktop' && 'android-37.1;android-desktop' || 'android-36;google_apis' }};x86_64
       DEVICE: ${{ matrix.device }}
       LANGUAGES: ${{ matrix.languages }}
     steps:
@@ -71,23 +71,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin
-          yes | "$sdk/sdkmanager" --install emulator platform-tools "$IMAGE" >/dev/null || true
+          yes | "$sdk/sdkmanager" --install emulator platform-tools >/dev/null || true
+          yes | "$sdk/sdkmanager" --channel=3 --install "$IMAGE" >/dev/null || true
           export ANDROID_AVD_HOME=$HOME/.android/avd
           mkdir -p "$ANDROID_AVD_HOME"
           case $DEVICE in
               phone) model=pixel_7 screen="2160 3840 840" ;;
               seven-inch) model=pixel_7 screen="2160 3840 576" ;;
-              ten-inch) model=pixel_tablet screen="7680 4320 960" ;;
+              desktop) model=desktop_medium screen="7680 4320 640" ;;
+              ten-inch) model=pixel_tablet screen="4320 7680 864" ;;
           esac
           echo no | "$sdk/avdmanager" create avd -n "$DEVICE" -k "$IMAGE" -d $model
           read -r width height density <<<"$screen"
           config=$ANDROID_AVD_HOME/$DEVICE.avd/config.ini
-          sed -i '/^hw.lcd/d; /^skin/d; /^hw.ramSize/d' "$config"
+          sed -i '/^hw.lcd/d; /^skin/d; /^hw.ramSize/d; /^disk.dataPartition.size/d' "$config"
+          extra=(-gpu swiftshader_indirect)
+          if [ "$DEVICE" = desktop ]; then
+              sed -i '/^hw.screen=/d; /^hw.keyboard=/d' "$config"
+              printf 'hw.screen=no-touch\nhw.keyboard=yes\n' >>"$config"
+              extra=(-gpu software -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator,Vulkan)
+          fi
           printf '%s\n' hw.lcd.width=$width hw.lcd.height=$height hw.lcd.density=$density skin.name=${width}x$height \
-              skin.path=${width}x$height hw.ramSize=4096 >>"$config"
+              skin.path=${width}x$height hw.ramSize=6144 disk.dataPartition.size=10G >>"$config"
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd "$DEVICE" -no-window -no-audio -no-boot-anim -no-snapshot \
-              -gpu swiftshader_indirect >emulator.log 2>&1 &
+              "${extra[@]}" >emulator.log 2>&1 &
       - name: Take them
         run: |
           sudo apt-get install -y --no-install-recommends imagemagick >/dev/null

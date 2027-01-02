@@ -30,6 +30,20 @@ def shell(command, check=True):
     return adb("shell", command, check=check)
 
 
+class Device:
+    """Whom Android's files and apps belong to, and whether it is a computer."""
+
+    def __init__(self):
+        self.desktop = "android.hardware.type.pc" in shell("pm list features")
+        self.user = int(shell("am get-current-user"))
+        self.downloads = f"/data/media/{self.user}/Download"
+        self.data = f"/data/user/{self.user}/{APP}"
+        self.pointer = "input mouse tap" if self.desktop else "input tap"
+
+    def start(self, *arguments):
+        shell(f"su {self.user * 100000 + 2000} am start --user {self.user} -W {' '.join(arguments)} -n {APP}/run.prev.MainActivity")
+
+
 def words(language):
     found = {}
     for tag in ("en", language):
@@ -55,11 +69,14 @@ def bare(name):
 
 
 def place(name):
-    return next((box for names, box in nodes() if name in map(bare, names)), None)
+    shown = [(bare(shown), box) for names, box in nodes() for shown in names]
+    return next((box for shown, box in shown if shown == name), None) or next(
+        (box for shown, box in shown if shown.startswith(f"{name} (")), None
+    )
 
 
 def tap(x, y, rest=3):
-    shell(f"input tap {x} {y}")
+    shell(f"{device.pointer} {x} {y}")
     time.sleep(rest)
 
 
@@ -104,16 +121,15 @@ def speak(language):
     time.sleep(15)
     shell("settings put global sysui_demo_allowed 1")
     shell("wm dismiss-keyguard", check=False)
-    tidy()
 
 
 def settle():
-    folder = f"/data/data/{APP}/files/.config"
+    folder = f"{device.data}/files/.config"
     lines = 'system-accent = false\\naccent-color = \\"#757575\\"\\nauto-hide-toolbar = true\\n'
     shell(
-        f"owner=$(stat -c %u:%g /data/data/{APP}); mkdir -p {folder}; printf '{lines}' > {folder}/prev.toml;"
-        f" cp {folder}/prev.toml {folder}/prev-dev.toml; chown -R $owner /data/data/{APP}/files;"
-        f" restorecon -R /data/data/{APP}/files; cat {folder}/prev.toml"
+        f"owner=$(stat -c %u:%g {device.data}); mkdir -p {folder}; printf '{lines}' > {folder}/prev.toml;"
+        f" cp {folder}/prev.toml {folder}/prev-dev.toml; chown -R $owner {device.data}/files;"
+        f" chcon -R $(stat -c %C {device.data}) {device.data}/files"
     )
 
 
@@ -135,14 +151,24 @@ class Scenes:
 
     def give(self, name):
         shell(f"am force-stop {APP}")
-        listed = shell("content query --uri content://media/external/file --projection _id:_display_name")
+        listed = shell(f"content query --user {device.user} --uri content://media/external/file --projection _id:_display_name")
         number = re.findall(rf"_id=(\d+), _display_name={re.escape(name)}\s", listed)[-1]
-        shell(
-            f"am start -W -a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission"
-            " --grant-write-uri-permission --grant-persistable-uri-permission"
-            f" -d content://media/external/file/{number} -n {APP}/run.prev.MainActivity"
+        device.start(
+            f"-a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission",
+            "--grant-write-uri-permission --grant-persistable-uri-permission",
+            f"-d content://media/external/file/{number}",
         )
         time.sleep(8)
+        tidy()
+        self.fill()
+
+    def fill(self):
+        """A computer's window takes the whole screen, with the mouse over it so that the toolbar stays."""
+        if device.desktop:
+            shell("input keycombination 117 70")
+            time.sleep(4)
+            width, height = map(int, re.findall(r"\d+", shell("wm size"))[:2])
+            tap(width // 2, height * 97 // 100 - 200)
 
     def press(self, key):
         press(self.words[key])
@@ -171,27 +197,48 @@ class Scenes:
         self.take("6-markdown-editing")
 
     def start(self):
-        shell(f"am force-stop {APP}; am start -W -n {APP}/run.prev.MainActivity")
+        shell(f"am force-stop {APP}")
+        device.start()
         time.sleep(5)
+        tidy()
+        self.fill()
         self.take("7-start")
+
+    def split(self):
+        self.give("Annual-report.pdf")
+        shell("input keycombination 113 48")
+        time.sleep(4)
+        press("Planting-plan.md")
+        shell("input keycombination 113 73")
+        time.sleep(4)
+        self.take("8-split")
 
 
 def main():
+    global device
     apk, results, languages = sys.argv[1], Path(sys.argv[2]), sys.argv[3:]
     adb("root")
     time.sleep(3)
     booted()
+    device = Device()
+    print(f"user {device.user}, {'a computer' if device.desktop else 'a phone or tablet'}", flush=True)
     adb("install", "-r", apk)
-    for file in [*DOCUMENTS.glob("*.*"), *DOCUMENTS.glob("prepared/*.pdf")]:
-        adb("push", str(file), f"/sdcard/Download/{file.name.replace(' ', '-')}")
-    shell("content call --uri content://media --method scan_volume --arg external_primary")
+    size, density = (re.findall(r"\d+", shell(f"wm {what}"))[:2] for what in ("size", "density"))
+    wide = min(map(int, size)) * 160 // int(density[0]) >= 700
+    picture = [] if device.desktop else [DOCUMENTS / "prepared" / ("tablet" if wide else "phone") / "Evening sail.jpg"]
+    shell(f"mkdir -p {device.downloads}")
+    for file in [*DOCUMENTS.glob("*.*"), *DOCUMENTS.glob("prepared/*.pdf"), *picture]:
+        adb("push", str(file), f"{device.downloads}/{file.name.replace(' ', '-')}")
+    shell(f"chown -R media_rw:media_rw {device.downloads}; chmod 664 {device.downloads}/*")
+    shell(f"content call --user {device.user} --uri content://media --method scan_volume --arg external_primary")
     failed = False
     for language in languages:
         speak(language)
-        shell(f"pm clear {APP}")
+        shell(f"pm clear --user {device.user} {APP}")
         settle()
         scenes = Scenes(language, results / language)
-        for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, scenes.start):
+        own = [scenes.split] if device.desktop else [scenes.start]
+        for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, *own):
             try:
                 scene()
             except LookupError as problem:
