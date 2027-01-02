@@ -2070,14 +2070,14 @@ impl Prev {
             let show = Message::Tabs(id, tab_strip::Gesture::Show(pane));
             keep::keep_beside(pane, self.tab_view(pane), show)
         };
-        let content = match self.not_kept(pane) {
-            Some((path, why)) => {
+        // Always in the tree, so that what is typed in keeps the focus.
+        let not_kept = self
+            .not_kept(pane)
+            .map_or_else(ui::phone::nothing, |(path, why)| {
                 let discard = Message::DiscardCopy(pane, path.clone());
-                let save = Message::SaveCopyAs(path);
-                iced::widget::column![ui::phone::not_saved(why, discard, save), content].into()
-            }
-            None => content,
-        };
+                ui::phone::not_saved(why, discard, Message::SaveCopyAs(path))
+            });
+        let content = iced::widget::column![not_kept, content];
         let notice = match self.tabs.get(&pane).and_then(|tab| tab.notice.as_ref()) {
             Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(pane)),
             None => full(),

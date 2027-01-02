@@ -17,12 +17,21 @@ pub fn fresh(kind: &str) -> io::Result<PathBuf> {
 }
 
 pub fn copies() -> PathBuf {
-    let window = crate::device::laptop::number();
+    copies_of(crate::device::laptop::number())
+}
+
+/// Android may empty its folder for caches at any time, also while a file in it is edited.
+pub fn kept() -> PathBuf {
+    let home = prev_store::paths::home().filter(|_| cfg!(target_os = "android"));
+    home.unwrap_or_else(std::env::temp_dir)
+}
+
+pub fn copies_of(window: u32) -> PathBuf {
     let name = match window {
         0 => "opened".to_owned(),
         _ => format!("opened-{window}"),
     };
-    std::env::temp_dir().join(name)
+    kept().join(name)
 }
 
 /// Copies the file to where prev can read it. Android has the decoders for HEIC and AVIF that prev does not carry.

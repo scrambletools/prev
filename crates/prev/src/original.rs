@@ -57,16 +57,14 @@ impl Original {
         if held.file.open().and_then(print).map_err(refused)? != held.known {
             return Err(Failure::Changed);
         }
-        write(&held.file, copy).map_err(refused)?;
-        held.known = new;
+        held.known = write(&held.file, copy).map_err(refused)?;
         Ok(())
     }
 
     /// Writes what `copy` holds to `file`, which is saved to from now on.
     pub fn move_to(&self, file: File, copy: &Path) -> io::Result<()> {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = print(std::fs::File::open(copy)?)?;
-        write(&file, copy)?;
+        let known = write(&file, copy)?;
         *held = Held { file, known };
         Ok(())
     }
@@ -157,13 +155,19 @@ pub fn once() -> PathBuf {
     PathBuf::from(format!("once/{}", now.unwrap_or_default().as_nanos()))
 }
 
-fn print(mut file: std::fs::File) -> io::Result<Print> {
+fn print(file: std::fs::File) -> io::Result<Print> {
+    passed_on(file, &mut io::sink())
+}
+
+/// Copies what `file` holds, and says what that was.
+fn passed_on(mut file: std::fs::File, to: &mut dyn Write) -> io::Result<Print> {
     let mut hasher = DefaultHasher::new();
     let (mut length, mut buffer) = (0, vec![0; 1 << 16]);
     loop {
         match file.read(&mut buffer)? {
             0 => return Ok((length, hasher.finish())),
             read => {
+                to.write_all(&buffer[..read])?;
                 // In one piece per byte, as reads come in any size.
                 buffer[..read]
                     .iter()
@@ -174,10 +178,13 @@ fn print(mut file: std::fs::File) -> io::Result<Print> {
     }
 }
 
-fn write(file: &File, copy: &Path) -> io::Result<()> {
+/// The copy may be written again meanwhile, so only what was read of it counts.
+fn write(file: &File, copy: &Path) -> io::Result<Print> {
+    let from = std::fs::File::open(copy)?;
     let mut to = file.write()?;
-    io::copy(&mut std::fs::File::open(copy)?, &mut to)?;
-    to.flush()
+    let written = passed_on(from, &mut to)?;
+    to.flush()?;
+    Ok(written)
 }
 
 #[cfg(test)]

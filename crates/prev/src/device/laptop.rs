@@ -1,7 +1,6 @@
 //! Android gives a process one window here, so each window more is an activity with a process of its own: `Window.java` and the manifest have them.
 
 use std::fs::File as Lock;
-use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use scramble_system::android as java;
@@ -9,6 +8,8 @@ use scramble_system::android::jni::JNIEnv;
 use scramble_system::android::jni::errors::Result as Java;
 use scramble_system::android::jni::objects::{JClass, JObject, JValue};
 use scramble_system::files::File;
+
+use crate::dialog::phone;
 
 /// The windows `Window.java` has beyond the first.
 const MORE: u32 = 7;
@@ -48,23 +49,33 @@ pub fn number() -> u32 {
     })
 }
 
-fn lock(number: u32) -> Option<Lock> {
-    let path: PathBuf = std::env::temp_dir().join(format!("window-{number}"));
-    let lock = Lock::create(path).ok()?;
-    lock.try_lock().ok()?;
-    Some(lock)
+fn lock_of(number: u32) -> Option<Lock> {
+    Lock::create(phone::kept().join(format!("window-{number}"))).ok()
+}
+
+/// None while a window has the number.
+fn free(number: u32) -> Option<Lock> {
+    lock_of(number).filter(|lock| lock.try_lock().is_ok())
 }
 
 /// Keeps this window's number from being given to another, as long as the process runs.
 pub fn claim() {
     static LOCK: OnceLock<Option<Lock>> = OnceLock::new();
-    LOCK.get_or_init(|| lock(number()));
+    LOCK.get_or_init(|| {
+        let own = lock_of(number()).filter(|lock| lock.lock().is_ok());
+        for other in (1..=MORE).filter(|other| *other != number()) {
+            if let Some(_free) = free(other) {
+                let _ = std::fs::remove_dir_all(phone::copies_of(other));
+            }
+        }
+        own
+    });
 }
 
 /// Opens another window with `files`, or an empty one. False if there are as many as can be.
 pub fn open_window(files: &[File]) -> bool {
     let Some(number) =
-        (1..=MORE).find(|number| *number != self::number() && lock(*number).is_some())
+        (1..=MORE).find(|number| *number != self::number() && free(*number).is_some())
     else {
         return false;
     };

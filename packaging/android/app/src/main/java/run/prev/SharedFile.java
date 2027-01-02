@@ -14,11 +14,11 @@ import java.io.IOException;
 
 /** Lets the app the person chose read the copy that prev shares. */
 public final class SharedFile extends ContentProvider {
-    /** Each window of prev's has a folder of its own in the cache. */
+    /** Each window of prev's has a folder of its own among prev's own files. */
     private static final String SHARED = "opened(-\\d+)?/shared-.*";
 
     static Uri address(Context context, String path, String type) throws IOException {
-        String whole = context.getCacheDir().getCanonicalPath();
+        String whole = context.getFilesDir().getCanonicalPath();
         String inside = new File(path).getCanonicalPath().substring(whole.length());
         return new Uri.Builder()
                 .scheme("content")
@@ -30,7 +30,7 @@ public final class SharedFile extends ContentProvider {
 
     private File file(Uri address) throws FileNotFoundException {
         try {
-            File folder = getContext().getCacheDir().getCanonicalFile();
+            File folder = getContext().getFilesDir().getCanonicalFile();
             File file = new File(folder, address.getPath()).getCanonicalFile();
             String whole = folder.getPath() + "/";
             String path = file.getPath();

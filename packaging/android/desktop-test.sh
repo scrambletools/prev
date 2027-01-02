@@ -90,6 +90,10 @@ give() {
     sleep "$wait"
     sleep "$wait"
 }
+# Left, top, right and bottom of the window in front, with its title bar.
+frame() {
+    look | grep -oE "package=\"$app\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed 's/.*bounds=//' | tr -c '0-9\n' ' '
+}
 head_of() { root "head -c $1 $downloads/$2"; }
 ctrl=113 shift=59
 
@@ -164,12 +168,46 @@ click "Annual-report.pdf"
 finds "a recent file opened" ".*Inspector.*"
 shot 13-recent-opened
 
+keys $ctrl 48
+click "Evening-sail.jpg"
+finds "an image in a tab" ".*Crop.*"
+keys $ctrl 73
+shot 14-split
+click "Tab options"
+click "Move Tab to New Window"
+window :window1 open "moving a tab to a window of its own"
+shot 14-moved
+read -r _ up right _ <<<"$(frame)"
+echo "the window's corner: ${right:-?} ${up:-?}"
+adb shell input mouse tap $((${right:-0} - 70)) $((${up:-0} + 46))
+window :window1 closed "the title bar's button to close"
+shot 14-closed
+
+stop
+launch
+read -r x1 y1 x2 y2 <<<"$(frame)"
+adb shell am start --user "$user" -W -a android.intent.action.VIEW -t vnd.android.document/root \
+    -d content://com.android.providers.downloads.documents/root/downloads >/dev/null || true
+sleep "$wait"
+shot 14-files
+read -r x y <<<"$(place "Evening-sail.jpg")"
+echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
+if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
+    adb shell input mouse draganddrop "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) 2500
+    sleep "$wait"
+    shot 14-dropped
+    adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null
+    finds "a file dragged in from another app" ".*Crop.*"
+fi
+
 stop
 launch
 keys $ctrl 43
 finds "the system's dialog for files" "Evening-sail.jpg"
 shot 14-dialog
-click "Evening-sail.jpg"
+read -r x y <<<"$(place "Evening-sail.jpg")"
+adb shell "input mouse tap ${x:-0} ${y:-0}; input mouse tap ${x:-0} ${y:-0}"
+sleep "$wait"
 [ -n "$(place "(Open|OPEN|Select|SELECT)")" ] && click "(Open|OPEN|Select|SELECT)"
 sleep "$wait"
 shot 15-chosen
@@ -178,6 +216,7 @@ finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
+    grep -iE "freeStorage|freecache|DeviceStorage|low on space" "$results/log.txt" | cut -c1-200 | tail -20 || true
     grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -150 || true
     echo "pictures, in base64:"
     2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
