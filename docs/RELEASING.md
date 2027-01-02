@@ -88,11 +88,13 @@ Builds without it are development builds.
    leave it a draft. Only prev's owner publishes it, with the Publish button
    on Scramble Tools' admin site and their code; a yes in a chat is not
    enough. Until that button works, no release is published.
-   It can be published only once the workflow has finished and every file is
-   attached: Omarchy's bot, once Omarchy has prev, ignores drafts but may
-   take a published release at once. GitHub starts no other workflow for a
-   release that a workflow publishes with its own token, and then prev.run
-   is not rebuilt. Publishing rebuilds prev.run, whose pages show the
+
+   Finish the draft first ([Finishing the draft](#finishing-the-draft)).
+
+   The button publishes with a person's token, which should start
+   `.github/workflows/site.yml`. Check that it did with the first release
+   published this way, as GitHub starts no workflow for a release published
+   with a workflow's own token; if not, run it by hand. It rebuilds prev.run, whose pages show the
    latest release's number and whose download table lists its files: a
    row for each kind of package it has, and a row with none left out.
    The pages and the README need a change only for what the files' names
@@ -108,6 +110,27 @@ Builds without it are development builds.
 7. The Flatpak is offered only as `prev-x86_64.flatpak` and
    `prev-aarch64.flatpak` on the release; prev is not published on
    Flathub.
+
+## Finishing the draft
+
+This has not been done with a real release yet.
+
+1. Wait for the Release run on the version's tag to succeed. The draft then
+   has every file but the Android one, and `SHA256SUMS`.
+2. Run the workflow Google Play package on the tag,
+   `gh workflow run google-play.yml --ref vX.Y.Z`. The run's number is the
+   bundle's version code, so it is higher than every earlier test build's.
+3. Within a day, while that run keeps the signed bundle, have the publishing
+   repository upload it to Google Play's internal testing. Its run keeps the
+   APK that Google signed as `android-apk` for 7 days.
+4. Add that APK to the draft as `prev-X.Y.Z-android.apk`, and its line to
+   `SHA256SUMS`, leaving the other lines as they are. `update.json` and its
+   signature stay as they are: they name only the files prev updates itself
+   with, and neither they nor the updater read `SHA256SUMS`.
+5. Send the policy project the version and the Release run. It checks that
+   the run succeeded and that the draft has every file, and marks the draft
+   ready for the button. From then on nothing in the draft may change, its
+   text included.
 
 ## Sending to the stores
 
