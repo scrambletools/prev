@@ -887,6 +887,7 @@ impl MarkdownWindow {
         let mut entries = vec![
             Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
                 .icon(Icon::SmartToy),
+            Entry::item(crate::fl!("settings-title"), Message::Settings).icon(Icon::Settings),
             Entry::divider(),
             Entry::item(crate::fl!("markdown-larger-text"), Message::ZoomIn).icon(Icon::ZoomIn),
             Entry::item(crate::fl!("markdown-smaller-text"), Message::ZoomOut).icon(Icon::ZoomOut),

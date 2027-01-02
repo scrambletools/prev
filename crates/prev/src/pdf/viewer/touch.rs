@@ -199,6 +199,26 @@ impl PdfViewer {
         self.schedule()
     }
 
+    /// Scrolls up as far as the selected annotation needs, as when a bar comes up under it.
+    pub fn show_selected(&mut self) -> Task<PdfMessage> {
+        let Some((page, rect)) = self
+            .selected_annotation()
+            .map(|(page, annotation)| (page, annotation.rect))
+        else {
+            return Task::none();
+        };
+        let Some((_, top)) = self.layout.to_document(page, Point::new(rect.x0, rect.y0)) else {
+            return Task::none();
+        };
+        let bottom = top + rect.height() * layout::points_to_pixels(self.layout.zoom);
+        let hidden = bottom + self.handle_pixels() - self.view.y - self.view.height;
+        if hidden > 0.0 {
+            let y = (self.view.y + hidden).min(top - 8.0).max(self.view.y);
+            self.scroll_to(self.view.x, y);
+        }
+        self.schedule()
+    }
+
     /// Puts what is being typed or drawn in the document; what was typed is in it at once.
     pub fn finish_editing(&mut self) -> Task<PdfMessage> {
         self.update(PdfMessage::Editing(EditMessage::Deselect))

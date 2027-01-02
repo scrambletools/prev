@@ -463,6 +463,7 @@ impl ImageWindow {
         let mut entries = vec![
             Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
                 .icon(Icon::SmartToy),
+            Entry::item(crate::fl!("settings-title"), Message::Settings).icon(Icon::Settings),
             Entry::item(
                 crate::fl!("image-inspector"),
                 Message::TogglePanel(Panel::Inspector),

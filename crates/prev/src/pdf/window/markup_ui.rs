@@ -314,11 +314,10 @@ impl PdfWindow {
                     // The bar offers to apply redaction marks.
                     return Task::batch([signatures, self.load_notes()]);
                 }
-                if !self.markup_bar {
-                    return self
-                        .viewer_update(PdfMessage::Editing(EditMessage::SetTool(Tool::Select)));
+                if self.touch.is_some() {
+                    return self.end_editing();
                 }
-                Task::none()
+                self.viewer_update(PdfMessage::Editing(EditMessage::SetTool(Tool::Select)))
             }
             Message::Menu(menu) => {
                 self.menu = if self.menu == menu { None } else { menu };
@@ -352,7 +351,8 @@ impl PdfWindow {
                     prev_pdf::geometry::Point::new(0.0, (annotation.rect.y0 - 72.0).max(0.0))
                 });
                 viewer.edit.selected = Some((page, id));
-                self.viewer_update(PdfMessage::GoTo { page, point })
+                let shown = self.viewer_update(PdfMessage::GoTo { page, point });
+                Task::batch([shown, self.offer_editing()])
             }
             Message::SignaturesLoaded(signatures) => {
                 self.signatures = signatures;

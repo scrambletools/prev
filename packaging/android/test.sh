@@ -161,9 +161,14 @@ changes "the markup tools" bar 70
 shot 06-markup
 adb shell input keyevent BACK
 sleep "$wait"
+bar 26
+changes "the settings over a document" menu 124
+shot 06-settings
+left 28
+sleep "$wait"
 changes "the menu" bar 26
 shot 06-menu
-shows "printing" printspooler menu 794
+shows "printing" printspooler menu 834
 shot 06-printing
 adb shell input keyevent BACK
 sleep "$wait"
@@ -185,6 +190,8 @@ changes "typing in the box" adb shell input text "Typed%sas%sit%swill%slook"
 shot 08-text-typed
 changes "finishing the box" left 28
 shot 08-text-finished
+changes "the tools for a tapped box" tap $((width * 60 / 100)) $((height * 685 / 1000))
+shot 08-text-tapped
 alive "typing in a box"
 alive "searching"
 adb shell input keyevent BACK
@@ -218,7 +225,7 @@ changes "opening an image" give Evening-sail.jpg image/jpeg
 shot 12-image
 bar 26
 shot 12-image-menu
-shows "sharing" "chooser\|resolver" menu 200
+shows "sharing" "chooser\|resolver" menu 240
 shot 12-sharing
 adb shell input keyevent BACK
 sleep "$wait"
@@ -261,8 +268,10 @@ changes "selecting text" adb shell input swipe $((width / 3)) "$word" $((width /
 shot 19-selected
 changes "highlighting" tap "$(px 82)" $((foot - $(px 28)))
 shot 20-highlighted
+left 28
+sleep "$wait"
 bar 26
-menu 714
+menu 754
 shot 21-export
 press PNG
 press "Export…"

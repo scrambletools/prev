@@ -50,6 +50,8 @@ pub(super) struct Touch {
     several: bool,
     /// Pages held to be moved, and whether they were.
     held: Option<(Vec<usize>, bool)>,
+    /// The edits made by the time the markup bar was closed.
+    closed_at: u64,
 }
 
 impl Touch {
@@ -84,6 +86,7 @@ impl PdfWindow {
             searching: false,
             several: false,
             held: None,
+            closed_at: 0,
         });
         (now.room, now.insets) = (room, insets);
         let across = room.width - insets.left - insets.right;
@@ -397,7 +400,40 @@ impl PdfWindow {
         Task::batch([
             self.viewer_update(PdfMessage::Press { x, y, clicks }),
             self.viewer_update(PdfMessage::Release { x, y }),
+            self.offer_editing(),
         ])
+    }
+
+    /// Notes that the markup bar closed, so that what was typed until then is not selected again.
+    pub(super) fn end_editing(&mut self) -> Task<Message> {
+        let task = self.viewer_update(PdfMessage::Editing(EditMessage::Deselect));
+        if let (Some(touch), State::Ready(viewer)) = (&mut self.touch, &self.state) {
+            touch.closed_at = viewer.sent();
+        }
+        task
+    }
+
+    /// An edit is selected once it is on the page.
+    pub(super) fn edit_arrived(&mut self) -> Task<Message> {
+        if let (Some(touch), State::Ready(viewer)) = (&self.touch, &mut self.state)
+            && !self.markup_bar
+            && viewer.sent() == touch.closed_at
+        {
+            viewer.edit.selected = None;
+        }
+        self.offer_editing()
+    }
+
+    /// Opens the markup bar for an annotation that was just selected.
+    pub(super) fn offer_editing(&mut self) -> Task<Message> {
+        let selected = self
+            .viewer()
+            .is_some_and(|viewer| viewer.edit.selected.is_some());
+        if self.touch.is_some() && selected && !self.markup_bar {
+            self.update(Message::ToggleMarkupBar)
+        } else {
+            Task::none()
+        }
     }
 
     fn stroked(&mut self, stroke: Stroke) -> Task<Message> {
@@ -853,10 +889,13 @@ impl PdfWindow {
             Entry::item(sidebar_title(which), message).icon(glyph)
         })
         .collect();
-        entries.insert(
-            0,
-            Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
-                .icon(Icon::SmartToy),
+        entries.splice(
+            0..0,
+            [
+                Entry::item(crate::fl!("assistant-title"), Message::ToggleAssistant)
+                    .icon(Icon::SmartToy),
+                Entry::item(crate::fl!("settings-title"), Message::Settings).icon(Icon::Settings),
+            ],
         );
         entries.push(Entry::divider());
         let bookmark = if marked {

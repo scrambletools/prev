@@ -192,6 +192,7 @@ pub enum Message {
     CloseWindow,
     /// Open or close the assistant panel, which the app keeps.
     ToggleAssistant,
+    Settings,
     /// A message from the app's panel in this window's side, which the
     /// app takes back.
     Side(crate::ui::Outside),
@@ -747,6 +748,8 @@ impl PdfWindow {
             } else if viewer.view.height != height_before {
                 task = Task::batch([task, viewer.show_typed().map(Message::Viewer)]);
             }
+        } else if self.touch.is_some() && viewer.view.height < height_before {
+            task = Task::batch([task, viewer.show_selected().map(Message::Viewer)]);
         }
         let mut focus = Vec::new();
         // Pressing a style's button took the focus from the text being typed.
@@ -953,6 +956,10 @@ impl PdfWindow {
                 self.state = State::Failed(error);
                 Task::none()
             }
+            Message::Viewer(message @ PdfMessage::Fresh(..)) => {
+                let task = self.viewer_update(message);
+                Task::batch([task, self.edit_arrived()])
+            }
             Message::Viewer(message) => self.viewer_update(message),
             Message::ShowSidebar(sidebar) => {
                 if sidebar != self.sidebar {
@@ -1147,6 +1154,7 @@ impl PdfWindow {
             | Message::ToggleFullscreen
             | Message::CloseWindow
             | Message::ToggleAssistant
+            | Message::Settings
             | Message::Side(_) => Task::none(),
             Message::ToggleInspector => self.toggle_inspector(),
             Message::MetadataLoaded(metadata) => {

@@ -109,6 +109,7 @@ pub enum Message {
     CloseWindow,
     /// Open or close the assistant panel, which the app keeps.
     ToggleAssistant,
+    Settings,
     /// A message from the app's panel in this window's side, which the
     /// app takes back.
     Side(crate::ui::Outside),
@@ -1195,6 +1196,7 @@ impl MarkdownWindow {
             | Message::ToggleFullscreen
             | Message::CloseWindow
             | Message::ToggleAssistant
+            | Message::Settings
             | Message::Side(_) => Task::none(),
             Message::Export => {
                 if self.items.is_empty() {

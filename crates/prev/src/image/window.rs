@@ -315,6 +315,7 @@ pub enum Message {
     CloseWindow,
     /// Open or close the assistant panel, which the app keeps.
     ToggleAssistant,
+    Settings,
     /// A message from the app's panel in this window's side, which the
     /// app takes back.
     Side(crate::ui::Outside),
@@ -872,6 +873,7 @@ impl ImageWindow {
             | Message::ToggleFullscreen
             | Message::CloseWindow
             | Message::ToggleAssistant
+            | Message::Settings
             | Message::Side(_) => Task::none(),
             Message::Loaded(index, result) => {
                 let near = index.abs_diff(self.current) <= KEEP_AROUND;

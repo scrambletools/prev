@@ -436,6 +436,13 @@ impl Mobile {
             {
                 self.toggle_assistant()
             }
+            Message::Pdf(turn, pdf_window::Message::Settings)
+            | Message::Image(turn, image_window::Message::Settings)
+            | Message::Text(turn, markdown::Message::Settings)
+                if turn == self.turn =>
+            {
+                self.shortcut(Action::Settings)
+            }
             Message::Released => {
                 self.view_pdf(|window| window.update(pdf_window::Message::ThumbnailsReleased))
             }
