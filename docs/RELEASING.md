@@ -84,15 +84,15 @@ Builds without it are development builds.
 5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow
    checks that the tag matches `Cargo.toml`, builds the packages and
    drafts a release with them, `SHA256SUMS`, and a `PKGBUILD` with the
-   source checksum filled in, beside its `prev.install`. Check the draft, and publish it only once the
-   workflow has finished and every file is attached: Omarchy's bot ignores
-   drafts, but may take a published release at once.
-   Publishing it makes the version public, and Omarchy's bot, once Omarchy
-   has prev, takes it from there, so prev's owner has to say yes to
-   publishing that very version first. Saying so in a chat is enough.
-   Publish it with `gh release edit vX.Y.Z --draft=false --latest`,
-   as yourself rather than from a workflow, whose publishing starts no
-   other workflow. Publishing rebuilds prev.run, whose pages show the
+   source checksum filled in, beside its `prev.install`. Check the draft, and
+   leave it a draft. Only prev's owner publishes it, with the Publish button
+   on Scramble Tools' admin site and their code; a yes in a chat is not
+   enough. Until that button works, no release is published.
+   It can be published only once the workflow has finished and every file is
+   attached: Omarchy's bot, once Omarchy has prev, ignores drafts but may
+   take a published release at once. GitHub starts no other workflow for a
+   release that a workflow publishes with its own token, and then prev.run
+   is not rebuilt. Publishing rebuilds prev.run, whose pages show the
    latest release's number and whose download table lists its files: a
    row for each kind of package it has, and a row with none left out.
    The pages and the README need a change only for what the files' names
@@ -120,8 +120,12 @@ there. Its README has the steps.
 
 What needs the owner's yes:
 
+- **Publishing a release here** takes the Publish button on the admin site
+  (step 5), with the same code as every other publishing decision there.
 - **Test builds** that pass the publishing repository's check go to internal
-  testers without a new one.
+  testers without a new one. A Google Play build is the exception when
+  changes to the listing wait in the Play Console and would go into review
+  with it: that build needs a yes first.
 - **Store review and winget** need the owner's code, given in the publishing
   repository for that version.
 - **Going live** after a store's review needs another yes. Google Play puts an
@@ -137,7 +141,7 @@ What needs the owner's yes:
 | winget | The release's two MSIs, once it is published |
 
 Most are kept for only a day. The Homebrew tap follows the releases here, so
-the yes to publishing a release, in step 5, counts for it too, and for
+publishing a release, in step 5, counts for it too, and for
 Omarchy once it has prev.
 
 ## Pull requests from others
