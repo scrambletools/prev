@@ -1,0 +1,85 @@
+name: App Store pictures
+
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: Which pictures to take
+        type: choice
+        options: [all, Mac, iPhone and iPad]
+        default: all
+      languages:
+        description: Languages of i18n/, with spaces between them
+        default: en
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  LANGUAGES: ${{ inputs.languages }}
+
+jobs:
+  mac:
+    if: inputs.devices != 'iPhone and iPad'
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app-store-arm64
+      - run: PREV_PRODUCTION=1 packaging/macos/bundle.sh --app-store --arch arm64 --out target/store
+      - name: Pictures
+        run: |
+          clang -fobjc-arc -framework Cocoa -framework CoreGraphics -o display packaging/app-store/display.m
+          clang -fobjc-arc -framework Cocoa -o pointer packaging/app-store/pointer.m
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
+          ./display "$PWD/packaging/app-store/background.png" & sleep 8
+          for language in $LANGUAGES; do
+            store=$language
+            [ "$language" != en ] || store=en-US
+            packaging/app-store/screenshots.py target/store/prev.app "shots/$language" "$language"
+            mkdir -p "pictures/$store"
+            for picture in "shots/$language"/*.png; do
+              sips -s format jpeg -s formatOptions best "$picture" --out "pictures/$store/$(basename "$picture" .png).jpg"
+            done
+          done
+          sips -g pixelWidth -g pixelHeight pictures/*/*.jpg
+          kill %1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-pictures
+          path: pictures
+          retention-days: 14
+
+  ios:
+    if: inputs.devices != 'Mac'
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/ios/bundle.sh --simulator
+      - run: brew install xcodegen
+      - run: packaging/ios/pictures.sh target/ios/prev.app pictures $LANGUAGES
+      - if: always()
+        run: mkdir -p logs && mv pictures/*.log logs/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-pictures-ios
+          path: pictures
+          retention-days: 14
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-pictures-ios-logs
+          path: logs
+          retention-days: 3

@@ -1,0 +1,19 @@
+name: PrevPictures
+options:
+  bundleIdPrefix: run.prev.pictures
+targets:
+  Pictures:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Pictures.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  Pictures:
+    build:
+      targets:
+        Pictures: [test]
+    test:
+      targets: [Pictures]

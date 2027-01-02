@@ -159,7 +159,11 @@ and RSA in protected and signed PDFs.
 
 ## Screenshots
 
-`packaging/app-store/screenshots.py` opens the documents beside it in prev
-and takes the store's screenshots, 2880x1800. The workflow App Store,
-run by hand with "Take the store's screenshots", takes them on a Mac and
-keeps them as an artifact.
+The workflow App Store pictures, run by hand, takes them at the largest
+sizes Apple accepts and keeps them as `app-store-pictures` (Mac,
+`packaging/app-store/screenshots.py`) and `app-store-pictures-ios` (iPhone
+and iPad, `packaging/ios/pictures.sh`), a folder for each language. They
+show the documents in `packaging/app-store/documents`.
+
+The listing's texts are in `packaging/app-store/listing`, and the chosen
+pictures in `packaging/app-store/macos` and `packaging/app-store/ios`.

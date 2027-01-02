@@ -6,3 +6,4 @@ BUILD
 /pdfium/
 __pycache__/
 packaging/ios/tests/PrevTrial.xcodeproj/
+packaging/ios/pictures/PrevPictures.xcodeproj/

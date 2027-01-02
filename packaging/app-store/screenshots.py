@@ -3,8 +3,9 @@
 on a Mac nobody else uses:
 
     clang -fobjc-arc -framework Cocoa -o display packaging/app-store/display.m
+    clang -fobjc-arc -framework Cocoa -o pointer packaging/app-store/pointer.m
     ./display packaging/app-store/background.png &
-    packaging/app-store/screenshots.py target/store/prev.app OUT
+    packaging/app-store/screenshots.py target/store/prev.app OUT [LANGUAGE]
 
 `display` adds a screen as sharp as a MacBook's, which GitHub's Macs lack.
 Off a Mac, given prev's program, it shows the same on the X display, to
@@ -24,11 +25,12 @@ from agent import Agent, run, wait_for  # noqa: E402
 
 MAC = sys.platform == "darwin"
 app, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
+language = sys.argv[3] if len(sys.argv) > 3 else "en"
 program = app / "Contents/MacOS/prev" if MAC else app
 out.mkdir(parents=True, exist_ok=True)
 NAME = "screenshots"
 
-# Its own settings and a signature, in its container.
+# A signature, in its container; `start` writes the settings.
 run(program, "--version")
 if MAC:
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -39,9 +41,6 @@ else:
     settings = Path.home() / ".config/prev-dev.toml"
     signatures = Path.home() / ".local/share/prev-dev/signatures"
 settings.parent.mkdir(parents=True, exist_ok=True)
-settings.write_text(
-    f'appearance = "light"\nsystem-accent = false\nallowed-agents = ["{NAME}"]\n[ask-before]\nsigning = false\n'
-)
 signatures.mkdir(parents=True, exist_ok=True)
 shutil.copy(HERE / "documents/signature.png", signatures / "1.png")
 (signatures / "index.toml").write_text('[[signature]]\nfile = "1.png"\ndescription = "Full name"\ncreated = 1\n')
@@ -50,18 +49,48 @@ folder = Path.home() / "Documents/Garden"
 shutil.rmtree(folder, ignore_errors=True)
 shutil.copytree(HERE / "documents", folder, ignore=shutil.ignore_patterns("signature.png"))
 
-if MAC:
-    subprocess.run(["open", "-a", str(app)], check=True)
-else:
-    subprocess.Popen([str(program)])
-time.sleep(4)
-agent = Agent(program, NAME)
+agent = None
+
+
+def start(appearance):
+    """Starts prev anew in this appearance."""
+    global agent
+    if agent:
+        agent.close()
+        subprocess.run(["pkill", "-x", "prev"])
+        time.sleep(3)
+    settings.write_text(
+        f"""appearance = "{appearance}"
+language = "{language}"
+system-accent = false
+accent-color = "#757575"
+auto-hide-toolbar = true
+overlay-transparency = 5.0
+allowed-agents = ["{NAME}"]
+[ask-before]
+signing = false
+"""
+    )
+    if MAC:
+        subprocess.run(["open", "-a", str(app)], check=True)
+    else:
+        subprocess.Popen([str(program)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(4)
+    agent = Agent(program, NAME)
 
 
 def call(tool, **arguments):
     worked, said = agent.call(tool, **arguments)
     if not worked:
         raise SystemExit(f"{tool} {arguments}: {said}")
+
+
+def point(x, y, *click):
+    if MAC:
+        subprocess.run(["./pointer", str(x), str(y), *click], check=True)
+    else:
+        subprocess.run(["xdotool", "mousemove", str(x), str(y), *(["click", "1"] if click else [])], check=True)
+    time.sleep(0.5)
 
 
 def show(name):
@@ -76,6 +105,9 @@ def show(name):
             call("close_window", window=other["window"])
     call("set_window", window=window, x=70, y=66, width=1300, height=794)
     time.sleep(1)
+    # The floating bar shows while the pointer is in the window.
+    point(20, 880)
+    point(724, 856)
     return window
 
 
@@ -89,6 +121,7 @@ def take(name):
     print(file, flush=True)
 
 
+start("light")
 show("Plot application.pdf")
 call("show_panel", panel="markup_bar")
 for name, value in [
@@ -114,16 +147,12 @@ call("show_panel", panel="contents")
 call("highlight", page=2, text="Two years ago this ground was a parking lot.", color="#ffdb33")
 call("set_view_mode", mode="two_pages")
 call("set_zoom", fit="page")
-call("go_to_page", page=2)
+call("scroll_to", page=2, x=306, y=486)
 take("2-read")
 
-show("Evening sail.jpg")
-call("adjust_color", contrast=0.15, saturation=1.2, temperature=0.15)
-call("show_panel", panel="adjust_color")
-call("set_zoom", fit="page")
-take("3-adjust-photos")
-
 show("Planting plan.md")
+point(416, 114, "click")
+point(724, 856)
 take("4-markdown")
 
 show("Annual report.pdf")
@@ -137,6 +166,13 @@ call("add_note", page=3, x=520, y=120, text="Thank the food bank by name here.")
 call("set_zoom", percent=115)
 call("scroll_to", page=3, x=306, y=230)
 take("5-mark-up")
+
+start("dark")
+show("Evening sail.jpg")
+call("adjust_color", contrast=0.15, saturation=1.2, temperature=0.15)
+call("show_panel", panel="adjust_color")
+call("set_zoom", percent=51)
+take("3-adjust-photos")
 
 agent.close()
 shutil.rmtree(folder)
