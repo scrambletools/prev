@@ -78,7 +78,7 @@ jobs:
           case $DEVICE in
               phone) model=pixel_7 screen="2160 3840 840" ;;
               seven-inch) model=pixel_7 screen="2160 3840 576" ;;
-              desktop) model=desktop_medium screen="7680 4320 640" ;;
+              desktop) model=desktop_medium screen="7680 4320 800" ;;
               ten-inch) model=pixel_tablet screen="4320 7680 864" ;;
           esac
           echo no | "$sdk/avdmanager" create avd -n "$DEVICE" -k "$IMAGE" -d $model

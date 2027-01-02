@@ -101,6 +101,8 @@ def demo(command, *values):
 
 
 def tidy():
+    if device.desktop:
+        shell("settings put global auto_time 0; date 010910002027.00")
     demo("exit")
     demo("enter")
     demo("clock", "-e hhmm 1000")
@@ -130,6 +132,10 @@ def speak(language):
         time.sleep(15)
         shell("wm dismiss-keyguard", check=False)
     shell("settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1")
+    # Android looks at that setting only when its configuration changes.
+    for night in ("yes", "no"):
+        shell(f"cmd uimode night {night}")
+        time.sleep(5)
 
 
 def settle(more=""):
@@ -163,8 +169,13 @@ class Scenes:
 
     def give(self, name):
         shell(f"am force-stop {APP}")
-        listed = shell(f"content query --user {device.user} --uri content://media/external/file --projection _id:_display_name")
-        number = re.findall(rf"_id=(\d+), _display_name={re.escape(name)}\s", listed)[-1]
+        for _ in range(20):
+            listed = shell(f"content query --user {device.user} --uri content://media/external/file --projection _id:_display_name")
+            found = re.findall(rf"_id=(\d+), _display_name={re.escape(name)}\s", listed)
+            if found:
+                break
+            time.sleep(5)
+        number = found[-1]
         device.start(
             f"-a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission",
             "--grant-write-uri-permission --grant-persistable-uri-permission",
