@@ -504,7 +504,6 @@ settings-raw-font-note = کوڈ بلاک، سطر کے اندر کوڈ، ٹیک�
 settings-system-accent = سسٹم کا ایکسنٹ رنگ استعمال کریں
 settings-omarchy-note = رنگ “{ $theme }” کے ایکسنٹ رنگ سے بنائے جاتے ہیں۔
 settings-system-accent-note = رنگ سسٹم کے ایکسنٹ رنگ سے بنائے جاتے ہیں۔
-settings-system-accent-none = سسٹم میں کوئی ایکسنٹ رنگ نہیں ہے، اس لیے prev نیچے منتخب کیا گیا رنگ استعمال کرتا ہے۔
 settings-accent-chosen-note = رنگ نیچے منتخب کیے گئے رنگ سے بنائے جاتے ہیں۔
 settings-auto-hide = پوائنٹر ہٹنے پر ٹول بار چھپائیں
 settings-auto-hide-note = ٹول بار دستاویز کے اوپر تیرتا ہے اور جب پوائنٹر ونڈو سے باہر ہو تو کھسک کر ہٹ جاتا ہے۔

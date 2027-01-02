@@ -244,7 +244,7 @@ impl State {
         };
         let language = language.unwrap_or_else(system_language);
         let accent = system.accent(&look::wanted_look(settings));
-        let follows = system.look.accent.is_some().then(|| {
+        let follows = system.has_accent().then(|| {
             let note = match accent {
                 Accent::Picked => fl!("settings-accent-chosen-note"),
                 _ => fl!("settings-system-accent-note"),

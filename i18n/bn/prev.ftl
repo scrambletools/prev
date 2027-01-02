@@ -502,7 +502,6 @@ settings-raw-font-note = কোড ব্লক, ইনলাইন কোড, �
 settings-system-accent = সিস্টেমের অ্যাকসেন্ট রং ব্যবহার করুন
 settings-omarchy-note = রংগুলো “{ $theme }”-এর অ্যাকসেন্ট থেকে তৈরি।
 settings-system-accent-note = রংগুলো সিস্টেমের অ্যাকসেন্ট রং থেকে তৈরি।
-settings-system-accent-none = সিস্টেমে কোনো অ্যাকসেন্ট রং নেই, তাই prev নিচে বেছে নেওয়া রং ব্যবহার করে।
 settings-accent-chosen-note = রংগুলো নিচে বেছে নেওয়া রং থেকে তৈরি।
 settings-auto-hide = পয়েন্টার সরে গেলে টুলবার লুকান
 settings-auto-hide-note = টুলবার নথির উপরে ভেসে থাকে এবং পয়েন্টার উইন্ডোর বাইরে থাকলে সরে যায়।

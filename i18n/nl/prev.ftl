@@ -598,7 +598,6 @@ settings-system-accent = Accentkleur van het systeem gebruiken
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = De kleuren zijn afgeleid van het accent van ‘{ $theme }’.
 settings-system-accent-note = De kleuren zijn afgeleid van de accentkleur van het systeem.
-settings-system-accent-none = Het systeem heeft geen accentkleur, dus prev gebruikt de hieronder gekozen kleur.
 settings-accent-chosen-note = De kleuren zijn afgeleid van de hieronder gekozen kleur.
 settings-auto-hide = Knoppenbalk verbergen als de aanwijzer het venster verlaat
 settings-auto-hide-note = De knoppenbalk zweeft boven het document en schuift weg zolang de aanwijzer buiten het venster is.

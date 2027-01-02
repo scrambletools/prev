@@ -507,7 +507,6 @@ settings-raw-font-note = Blocs de codi, codi en línia, fitxers de text i el cod
 settings-system-accent = Utilitza el color d'accent del sistema
 settings-omarchy-note = Els colors es creen a partir de l'accent de «{ $theme }».
 settings-system-accent-note = Els colors es creen a partir del color d'accent del sistema.
-settings-system-accent-none = El sistema no té cap color d'accent, de manera que el prev utilitza el que s'ha triat a continuació.
 settings-accent-chosen-note = Els colors es creen a partir del color triat a continuació.
 settings-auto-hide = Amaga la barra d'eines quan el punter surt
 settings-auto-hide-note = La barra d'eines sura sobre el document i s'amaga mentre el punter és fora de la finestra.

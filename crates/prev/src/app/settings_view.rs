@@ -162,9 +162,16 @@ impl Prev {
         let accent_note = match accent {
             Accent::Picked => prev::fl!("settings-accent-chosen-note"),
             Accent::Omarchy(theme) => prev::fl!("settings-omarchy-note", theme = theme),
-            Accent::System => prev::fl!("settings-system-accent-note"),
-            Accent::Missing => prev::fl!("settings-system-accent-none"),
+            _ => prev::fl!("settings-system-accent-note"),
         };
+        let follows = self.system.has_accent().then(|| {
+            switch_row(
+                prev::fl!("settings-system-accent"),
+                accent_note,
+                self.settings.system_accent,
+                Message::SystemAccentToggled,
+            )
+        });
         let swatches = accent
             .is_picked()
             .then(|| accent_row(&[], chosen_accent(&self.settings), Message::AccentPicked));
@@ -184,12 +191,7 @@ impl Prev {
                 Message::AppearanceSelected,
             ),
             component::section(prev::fl!("settings-colors")),
-            switch_row(
-                prev::fl!("settings-system-accent"),
-                accent_note,
-                self.settings.system_accent,
-                Message::SystemAccentToggled,
-            ),
+            follows.unwrap_or_else(|| space().into()),
             swatches.unwrap_or_else(|| space().into()),
             component::section(prev::fl!("settings-fonts")),
             field_row(

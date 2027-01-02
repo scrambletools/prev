@@ -501,7 +501,6 @@ settings-raw-font-note = Kódblokkok, szövegközi kód, szövegfájlok és a Ma
 settings-system-accent = A rendszer kiemelőszínének használata
 settings-omarchy-note = A színek az Omarchy-téma („{ $theme }”) kiemelőszínéből készülnek.
 settings-system-accent-note = A színek a rendszer kiemelőszínéből készülnek.
-settings-system-accent-none = A rendszernek nincs kiemelőszíne, ezért a prev az alább kiválasztott színt használja.
 settings-accent-chosen-note = A színek az alább kiválasztott színből készülnek.
 settings-auto-hide = Az eszköztár elrejtése, amikor a mutató elhagyja az ablakot
 settings-auto-hide-note = Az eszköztár a dokumentum fölött lebeg, és eltűnik, amíg a mutató az ablakon kívül van.

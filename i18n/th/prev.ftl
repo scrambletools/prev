@@ -490,7 +490,6 @@ settings-raw-font-note = บล็อกโค้ด โค้ดในบรร
 settings-system-accent = ใช้สีเน้นของระบบ
 settings-omarchy-note = สีสร้างจากสีเน้นของ “{ $theme }”
 settings-system-accent-note = สีสร้างจากสีเน้นของระบบ
-settings-system-accent-none = ระบบไม่มีสีเน้น prev จึงใช้สีที่เลือกไว้ด้านล่าง
 settings-accent-chosen-note = สีสร้างจากสีที่เลือกไว้ด้านล่าง
 settings-auto-hide = ซ่อนแถบเครื่องมือเมื่อตัวชี้ออกไป
 settings-auto-hide-note = แถบเครื่องมือจะลอยอยู่เหนือเอกสารและเลื่อนหายไปเมื่อตัวชี้อยู่นอกหน้าต่าง

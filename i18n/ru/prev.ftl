@@ -623,7 +623,6 @@ settings-system-accent = Использовать акцентный цвет с
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Цвета строятся на основе акцентного цвета темы «{ $theme }».
 settings-system-accent-note = Цвета строятся на основе акцентного цвета системы.
-settings-system-accent-none = В системе нет акцентного цвета, поэтому prev использует цвет, выбранный ниже.
 settings-accent-chosen-note = Цвета строятся на основе цвета, выбранного ниже.
 settings-auto-hide = Скрывать панель инструментов, когда указатель вне окна
 settings-auto-hide-note = Панель инструментов располагается поверх документа и скрывается, пока указатель находится вне окна.

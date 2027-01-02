@@ -595,7 +595,6 @@ settings-system-accent = Brug systemets accentfarve
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Farverne er dannet ud fra accentfarven i “{ $theme }”.
 settings-system-accent-note = Farverne er dannet ud fra systemets accentfarve.
-settings-system-accent-none = Systemet har ingen accentfarve, så prev bruger den, der er valgt nedenfor.
 settings-accent-chosen-note = Farverne er dannet ud fra den farve, der er valgt nedenfor.
 settings-auto-hide = Skjul værktøjslinjen, når markøren forlader vinduet
 settings-auto-hide-note = Værktøjslinjen svæver over dokumentet og glider væk, mens markøren er uden for vinduet.

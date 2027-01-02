@@ -508,7 +508,6 @@ settings-raw-font-note = Blocos de código, código em linha, ficheiros de texto
 settings-system-accent = Utilizar a cor de destaque do sistema
 settings-omarchy-note = As cores são criadas a partir da cor de destaque de «{ $theme }».
 settings-system-accent-note = As cores são criadas a partir da cor de destaque do sistema.
-settings-system-accent-none = O sistema não tem cor de destaque, pelo que o prev utiliza a cor escolhida abaixo.
 settings-accent-chosen-note = As cores são criadas a partir da cor escolhida abaixo.
 settings-auto-hide = Ocultar a barra de ferramentas quando o ponteiro sai
 settings-auto-hide-note = A barra de ferramentas flutua sobre o documento e recolhe-se enquanto o ponteiro está fora da janela.

@@ -524,7 +524,6 @@ settings-raw-font-note = Bloky kódu, kód v textu, textové soubory a zdrojový
 settings-system-accent = Použít zvýrazňující barvu systému
 settings-omarchy-note = Barvy vycházejí ze zvýrazňující barvy motivu „{ $theme }“.
 settings-system-accent-note = Barvy vycházejí ze zvýrazňující barvy systému.
-settings-system-accent-none = Systém nemá žádnou zvýrazňující barvu, proto prev používá barvu vybranou níže.
 settings-accent-chosen-note = Barvy vycházejí z barvy vybrané níže.
 settings-auto-hide = Skrýt panel nástrojů, když ukazatel opustí okno
 settings-auto-hide-note = Panel nástrojů se vznáší nad dokumentem a zasune se, když je ukazatel mimo okno.

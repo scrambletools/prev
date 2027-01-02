@@ -498,7 +498,6 @@ settings-raw-font-note = Kodeblokker, kode i teksten, tekstfiler og Markdown-kil
 settings-system-accent = Bruk aksentfargen fra systemet
 settings-omarchy-note = Fargene bygger på aksentfargen i «{ $theme }».
 settings-system-accent-note = Fargene bygger på systemets aksentfarge.
-settings-system-accent-none = Systemet har ingen aksentfarge, så prev bruker den som er valgt nedenfor.
 settings-accent-chosen-note = Fargene bygger på fargen som er valgt nedenfor.
 settings-auto-hide = Skjul verktøylinjen når pekeren forlater vinduet
 settings-auto-hide-note = Verktøylinjen svever over dokumentet og glir bort mens pekeren er utenfor vinduet.

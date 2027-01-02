@@ -568,7 +568,6 @@ settings-system-accent = 使用系統強調色
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = 顏色是根據「{ $theme }」的強調色產生。
 settings-system-accent-note = 顏色是根據系統的強調色產生。
-settings-system-accent-none = 系統沒有強調色，因此 prev 會使用下方選擇的顏色。
 settings-accent-chosen-note = 顏色是根據下方選擇的顏色產生。
 settings-auto-hide = 指標離開時隱藏工具列
 settings-auto-hide-note = 工具列會浮在文件上方，指標移到視窗外時會滑出隱藏。

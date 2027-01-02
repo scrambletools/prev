@@ -491,7 +491,6 @@ settings-raw-font-note = Khối mã, mã trong dòng, tệp văn bản và mã n
 settings-system-accent = Dùng màu nhấn của hệ thống
 settings-omarchy-note = Màu sắc được tạo từ màu nhấn của “{ $theme }”.
 settings-system-accent-note = Màu sắc được tạo từ màu nhấn của hệ thống.
-settings-system-accent-none = Hệ thống không có màu nhấn nên prev dùng màu được chọn bên dưới.
 settings-accent-chosen-note = Màu sắc được tạo từ màu được chọn bên dưới.
 settings-auto-hide = Ẩn thanh công cụ khi con trỏ rời đi
 settings-auto-hide-note = Thanh công cụ nổi phía trên tài liệu và trượt đi khi con trỏ ở ngoài cửa sổ.

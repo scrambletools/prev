@@ -506,7 +506,6 @@ settings-raw-font-note = Vizuizi vya msimbo, msimbo ndani ya mstari, faili za ma
 settings-system-accent = Tumia rangi ya msisitizo ya mfumo
 settings-omarchy-note = Rangi zinatokana na rangi ya msisitizo ya “{ $theme }”.
 settings-system-accent-note = Rangi zinatokana na rangi ya msisitizo ya mfumo.
-settings-system-accent-none = Mfumo hauna rangi ya msisitizo, kwa hivyo prev inatumia rangi iliyochaguliwa hapa chini.
 settings-accent-chosen-note = Rangi zinatokana na rangi iliyochaguliwa hapa chini.
 settings-auto-hide = Ficha upau wa zana kielekezi kinapoondoka
 settings-auto-hide-note = Upau wa zana huelea juu ya hati na huteleza mbali wakati kielekezi kiko nje ya dirisha.

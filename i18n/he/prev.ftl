@@ -505,7 +505,6 @@ settings-raw-font-note = בלוקים של קוד, קוד בתוך הטקסט, �
 settings-system-accent = שימוש בצבע ההדגשה של המערכת
 settings-omarchy-note = הצבעים נבנים מצבע ההדגשה של "{ $theme }".
 settings-system-accent-note = הצבעים נבנים מצבע ההדגשה של המערכת.
-settings-system-accent-none = למערכת אין צבע הדגשה, ולכן prev משתמש בצבע שנבחר למטה.
 settings-accent-chosen-note = הצבעים נבנים מהצבע שנבחר למטה.
 settings-auto-hide = הסתרת סרגל הכלים כשהסמן יוצא
 settings-auto-hide-note = סרגל הכלים צף מעל המסמך ומחליק הצידה כשהסמן מחוץ לחלון.

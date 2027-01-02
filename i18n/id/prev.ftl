@@ -491,7 +491,6 @@ settings-raw-font-note = Blok kode, kode sebaris, berkas teks, dan sumber Markdo
 settings-system-accent = Gunakan warna aksen sistem
 settings-omarchy-note = Warna dibuat dari aksen “{ $theme }”.
 settings-system-accent-note = Warna dibuat dari warna aksen sistem.
-settings-system-accent-none = Sistem tidak memiliki warna aksen, sehingga prev memakai warna yang dipilih di bawah.
 settings-accent-chosen-note = Warna dibuat dari warna yang dipilih di bawah.
 settings-auto-hide = Sembunyikan bilah alat saat penunjuk keluar
 settings-auto-hide-note = Bilah alat melayang di atas dokumen dan bergeser menyingkir saat penunjuk berada di luar jendela.

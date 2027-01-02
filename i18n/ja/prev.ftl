@@ -568,7 +568,6 @@ settings-system-accent = システムのアクセントカラーを使用
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = 「{ $theme }」のアクセントからカラーを作成しています。
 settings-system-accent-note = システムのアクセントカラーからカラーを作成しています。
-settings-system-accent-none = システムにアクセントカラーがないため、prevは下で選択したカラーを使用しています。
 settings-accent-chosen-note = 下で選択したカラーからカラーを作成しています。
 settings-auto-hide = ポインタが離れたらツールバーを隠す
 settings-auto-hide-note = ツールバーは書類の上に浮かび、ポインタがウインドウの外にあるあいだはスライドして隠れます。

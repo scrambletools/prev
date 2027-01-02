@@ -595,7 +595,6 @@ settings-system-accent = Usar a cor de destaque do sistema
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = As cores são criadas a partir da cor de destaque de “{ $theme }”.
 settings-system-accent-note = As cores são criadas a partir da cor de destaque do sistema.
-settings-system-accent-none = O sistema não tem cor de destaque, então o prev usa a cor escolhida abaixo.
 settings-accent-chosen-note = As cores são criadas a partir da cor escolhida abaixo.
 settings-auto-hide = Ocultar a barra de ferramentas quando o ponteiro sair
 settings-auto-hide-note = A barra de ferramentas flutua sobre o documento e se recolhe enquanto o ponteiro está fora da janela.

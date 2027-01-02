@@ -595,7 +595,6 @@ settings-system-accent = Usar el color de acento del sistema
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Los colores se crean a partir del color de acento de “{ $theme }”.
 settings-system-accent-note = Los colores se crean a partir del color de acento del sistema.
-settings-system-accent-none = El sistema no tiene color de acento, así que prev usa el elegido abajo.
 settings-accent-chosen-note = Los colores se crean a partir del color elegido abajo.
 settings-auto-hide = Ocultar la barra de herramientas cuando el puntero salga
 settings-auto-hide-note = La barra de herramientas flota sobre el documento y se oculta deslizándose mientras el puntero está fuera de la ventana.

@@ -603,7 +603,6 @@ settings-system-accent = सिस्टम के एक्सेंट रं�
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = रंग “{ $theme }” के एक्सेंट से बनाए जाते हैं।
 settings-system-accent-note = रंग सिस्टम के एक्सेंट रंग से बनाए जाते हैं।
-settings-system-accent-none = सिस्टम में कोई एक्सेंट रंग नहीं है, इसलिए prev नीचे चुने गए रंग का उपयोग करता है।
 settings-accent-chosen-note = रंग नीचे चुने गए रंग से बनाए जाते हैं।
 settings-auto-hide = पॉइंटर हटने पर टूलबार छिपाएँ
 settings-auto-hide-note = टूलबार दस्तावेज़ के ऊपर तैरता है और पॉइंटर के विंडो से बाहर रहने पर खिसककर हट जाता है।

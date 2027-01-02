@@ -595,7 +595,6 @@ settings-system-accent = Sistem vurgu rengini kullan
 # $theme is the Omarchy theme's name.
 settings-omarchy-note = Renkler “{ $theme }” temasının vurgu renginden oluşturulur.
 settings-system-accent-note = Renkler sistemin vurgu renginden oluşturulur.
-settings-system-accent-none = Sistemin vurgu rengi yok, bu yüzden prev aşağıda seçilen rengi kullanıyor.
 settings-accent-chosen-note = Renkler aşağıda seçilen renkten oluşturulur.
 settings-auto-hide = İşaretçi ayrılınca araç çubuğunu gizle
 settings-auto-hide-note = Araç çubuğu belgenin üzerinde durur ve işaretçi pencerenin dışındayken kayarak gizlenir.
