@@ -1134,6 +1134,11 @@ impl PdfWindow {
                         .size(annotation.style.font_size * scale)
                         .line_height(iced::widget::text::LineHeight::Relative(LINE_HEIGHT))
                         .wrapping(iced::widget::text::Wrapping::WordOrGlyph)
+                        .align_x(match annotation.style.align {
+                            Align::Left => Horizontal::Left,
+                            Align::Center => Horizontal::Center,
+                            Align::Right => Horizontal::Right,
+                        })
                         .padding(EDITOR_PAD)
                         .height(Length::Shrink)
                         // As tall as the box, so a press anywhere in it is in the text.
@@ -1822,15 +1827,16 @@ mod tests {
         let text =
             "The quick brown fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
         let boxes = [
-            (Font::Helvetica, 1.7, true),
-            (Font::Times, 1.0, false),
-            (Font::Courier, 1.0, true),
+            (Font::Helvetica, Align::Left, 1.7, true),
+            (Font::Times, Align::Center, 1.0, false),
+            (Font::Courier, Align::Right, 1.0, true),
         ];
-        for (font, zoom, filled) in boxes {
+        for (font, align, zoom, filled) in boxes {
             let rect = Rect::new(60.0, 60.0, 230.0, 90.0);
             let mut annotation = Annotation::new(new_id(), Kind::FreeText, rect);
             annotation.contents = "Before".into();
             annotation.style.font = font;
+            annotation.style.align = align;
             annotation.style.font_size = 14.0;
             annotation.style.text_color = Rgb::new(1.0, 0.0, 0.0);
             annotation.style.color = filled.then_some(Rgb::new(1.0, 1.0, 0.7));
