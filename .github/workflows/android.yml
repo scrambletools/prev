@@ -132,8 +132,8 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n desktop -k "$IMAGE" -d desktop_medium
           config=$ANDROID_AVD_HOME/desktop.avd/config.ini
-          sed -i '/^hw.screen=/d; /^hw.keyboard=/d' "$config"
-          printf 'hw.screen=no-touch\nhw.keyboard=yes\n' >>"$config"
+          sed -i '/^hw.screen=/d; /^hw.keyboard=/d; /^disk.dataPartition.size=/d' "$config"
+          printf 'hw.screen=no-touch\nhw.keyboard=yes\ndisk.dataPartition.size=10G\n' >>"$config"
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd desktop -no-window -no-audio -no-boot-anim -no-snapshot \
               -gpu software -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator,Vulkan >emulator.log 2>&1 &

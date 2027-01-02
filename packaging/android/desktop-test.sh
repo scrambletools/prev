@@ -20,7 +20,7 @@ shot() { adb exec-out screencap -p >"$results/$1.png"; }
 ok() { echo "$1: ok"; }
 bad() {
     echo "$1" >&2
-    shot "failed-$(tr -c 'a-z0-9\n' - <<<"${1,,}" | cut -c1-40)"
+    shot "failed-$(tr -c 'a-z0-9' - <<<"${1,,}" | cut -c1-40)"
     failed=1
 }
 look() {
@@ -134,6 +134,7 @@ window "" open "closing the tab keeps the window"
 
 give Planting-plan.md text/markdown
 window :window1 open "a second window"
+finds "the Markdown in it" ".*Edit source.*|.*[Ss]ource.*"
 shot 05-second-window
 click ".*Edit source.*|.*[Ss]ource.*"
 shot 06-source
@@ -148,6 +149,9 @@ window "" open "the first window stays"
 shot 08-first-window
 
 key 141
+# Android explains it once, over the window.
+[ -n "$(place "Got it")" ] && click "Got it"
+finds "the window in full screen" ".*Inspector.*"
 shot 09-full-screen
 key 141
 shot 10-window-again
@@ -193,7 +197,14 @@ shot 14-files
 read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
-    adb shell input mouse draganddrop "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) 2500
+    adb shell input mouse tap "$x" "$y"
+    sleep "$wait"
+    adb shell input mouse motionevent DOWN "$x" "$y"
+    for step in 1 2 3 4 5 6 7 8; do
+        adb shell input mouse motionevent MOVE $((x + (x1 + 30 - x) * step / 8)) $((y + ((y1 + y2) / 2 - y) * step / 8))
+    done
+    shot 14-dragged
+    adb shell input mouse motionevent UP $((x1 + 30)) $(((y1 + y2) / 2))
     sleep "$wait"
     shot 14-dropped
     adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null
@@ -206,9 +217,8 @@ keys $ctrl 43
 finds "the system's dialog for files" "Evening-sail.jpg"
 shot 14-dialog
 read -r x y <<<"$(place "Evening-sail.jpg")"
-adb shell "input mouse tap ${x:-0} ${y:-0}; input mouse tap ${x:-0} ${y:-0}"
-sleep "$wait"
-[ -n "$(place "(Open|OPEN|Select|SELECT)")" ] && click "(Open|OPEN|Select|SELECT)"
+# A mouse would only select it, as two commands are too slow for a double click.
+adb shell input tap "${x:-0}" "${y:-0}"
 sleep "$wait"
 shot 15-chosen
 finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
@@ -216,7 +226,7 @@ finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
-    grep -iE "freeStorage|freecache|DeviceStorage|low on space" "$results/log.txt" | cut -c1-200 | tail -20 || true
+    grep -iE "DragState|DragDrop|drag and drop|Failed to free" "$results/log.txt" | cut -c1-240 | tail -30 || true
     grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -150 || true
     echo "pictures, in base64:"
     2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
