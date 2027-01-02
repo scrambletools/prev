@@ -138,9 +138,6 @@ finds "the Markdown in it" ".*Edit source.*|.*[Ss]ource.*"
 shot 05-second-window
 click ".*Edit source.*|.*[Ss]ource.*"
 shot 06-source
-adb shell log -t prev-test typing
-# Until the keyboard app has started, keys go past it, and letters can get lost after that.
-sleep 20
 for word in Typed Again; do
     adb shell input text $word
     sleep 5
@@ -149,7 +146,6 @@ for _ in $(seq 1 15); do
     head_of 2000 Planting-plan.md | grep -q TypedAgain && break
     sleep 2
 done
-adb shell log -t prev-test typed
 shot 07-typed
 start=$(head_of 2000 Planting-plan.md | tr -d '\r')
 if grep -q TypedAgain <<<"$start"; then ok saving; else bad "saving: the file starts with ${start:0:60}"; fi
@@ -222,7 +218,6 @@ read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
-    adb shell log -t prev-test dragging
     adb shell settings put --user "$user" system mouse_pointer_acceleration_enabled 0
     python3 - "$x" "$y" $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
 import json, re, subprocess, sys, tempfile, time
@@ -324,10 +319,9 @@ with open(sys.argv[5], "wb") as picture:
 runs.wait()
 PYTHON
     sleep "$wait"
-    adb shell log -t prev-test dragged
     shot 14-dropped
     adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null
-    finds "a file dragged in from another app" ".*Crop.*"
+    finds "a file dragged in from another app" "Adjust color"
 fi
 
 stop
@@ -345,10 +339,6 @@ finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
-    for part in typing/typed dragging/dragged; do
-        sed -n "/prev-test: ${part%/*}/,/prev-test: ${part#*/}/p" "$results/log.txt" | grep -iE "input|ime[^a-z]|drag|drop|keyboard|: prev|prev-test|latin" |
-            grep -v "RustStd\|	at " | cut -c1-230 | head -150
-    done || true
     grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -60 || true
     echo "pictures, in base64:"
     2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
