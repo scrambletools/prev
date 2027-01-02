@@ -142,7 +142,11 @@ adb shell log -t prev-test typing
 adb shell input text Typed
 sleep 5
 adb shell input text Again
-sleep 5
+for _ in $(seq 1 30); do
+    sleep 2
+    echo "$(date +%T) $(head_of 14 Planting-plan.md | tr -d '\r\n')"
+    head_of 2000 Planting-plan.md | grep -q TypedAgain && break
+done
 adb shell log -t prev-test typed
 shot 07-typed
 start=$(head_of 2000 Planting-plan.md | tr -d '\r')
@@ -203,6 +207,8 @@ echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # A finger's drag, as this mouse presses no button that the Files app knows.
     adb shell log -t prev-test dragging
+    adb shell input touchscreen swipe "$x" "$y" "$x" "$y" 1500
+    sleep "$wait"
     adb shell input touchscreen draganddrop "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) 4000 &
     sleep 3
     shot 14-dragged
@@ -230,7 +236,8 @@ sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/lo
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
     for part in typing/typed dragging/dragged; do
-        sed -n "/prev-test: ${part%/*}/,/prev-test: ${part#*/}/p" "$results/log.txt" | grep -v RustStd | cut -c1-200 | head -250
+        sed -n "/prev-test: ${part%/*}/,/prev-test: ${part#*/}/p" "$results/log.txt" | grep -iE "input|ime[^a-z]|drag|drop|keyboard|: prev|prev-test|latin" |
+            grep -v "RustStd\|	at " | cut -c1-230 | head -150
     done || true
     grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -60 || true
     echo "pictures, in base64:"
