@@ -168,7 +168,10 @@ left 28
 sleep "$wait"
 changes "the menu" bar 26
 shot 06-menu
-shows "printing" printspooler menu 834
+side=$((width - $(px 110)))
+adb shell input swipe "$side" $((height * 3 / 4)) "$side" $((height / 4)) 300
+sleep 1
+shows "printing" printspooler press "Print…"
 shot 06-printing
 adb shell input keyevent BACK
 sleep "$wait"
@@ -190,7 +193,7 @@ changes "typing in the box" adb shell input text "Typed%sas%sit%swill%slook"
 shot 08-text-typed
 changes "finishing the box" left 28
 shot 08-text-finished
-changes "the tools for a tapped box" tap $((width * 60 / 100)) $((height * 685 / 1000))
+changes "the tools for a tapped box" tap $((width * 66 / 100)) $((height * 337 / 1000))
 shot 08-text-tapped
 alive "typing in a box"
 alive "searching"
