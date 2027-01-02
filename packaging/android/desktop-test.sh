@@ -223,6 +223,7 @@ echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
     adb shell log -t prev-test dragging
+    adb shell settings put --user "$user" system mouse_pointer_acceleration_enabled 0
     python3 - "$x" "$y" $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
 import json, re, subprocess, sys, tempfile, time
 
@@ -258,15 +259,15 @@ class Mouse:
         self.inject("EV_KEY", "BTN_LEFT", down)
         self.wait(500)
 
-    def move(self, x, y):
-        strokes = -(-max(abs(x), abs(y)) // 150)
+    def move(self, x, y, step=10):
+        strokes = -(-max(abs(x), abs(y)) // (15 * step))
         steps = strokes * 15
         done = (0, 0)
-        for step in range(1, steps + 1):
-            now = (round(x * step / steps), round(y * step / steps))
+        for at in range(1, steps + 1):
+            now = (round(x * at / steps), round(y * at / steps))
             self.by(now[0] - done[0], now[1] - done[1])
             done = now
-            self.wait(20 if step % 15 else 500)
+            self.wait(20 if at % 15 else 500)
         self.wait(1000)
 
     def start(self):
@@ -310,13 +311,14 @@ mouse.button(1)
 mouse.button(0)
 mouse.wait(2000)
 mouse.button(1)
-mouse.move(round((to_x - x) / 2.4), round((to_y - y) / 2.4))
-mouse.wait(8000)
+mouse.move(round((to_x - x) / 2.04), round((to_y - y) / 2.04), 4)
+mouse.wait(12000)
 mouse.button(0)
 mouse.wait(4000)
 length = sum(json.loads(line).get("duration", 0) for line in mouse.said) / 1000
 runs = mouse.start()
 time.sleep(length - 7)
+print("the file is dragged to", *pointer())
 with open(sys.argv[5], "wb") as picture:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=picture, check=True)
 runs.wait()
