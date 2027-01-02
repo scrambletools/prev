@@ -98,7 +98,7 @@ def tap(x, y, rest=3):
 
 
 def press(name):
-    for _ in range(4):
+    for _ in range(12 if device.desktop else 4):
         box = place(name)
         if box:
             tap((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
@@ -113,8 +113,6 @@ def demo(command, *values):
 
 
 def tidy():
-    if device.desktop:
-        shell("settings put global auto_time 0; date 010910002027.00")
     demo("exit")
     demo("enter")
     demo("clock", "-e hhmm 1000")
@@ -190,6 +188,9 @@ class Scenes:
                 break
             time.sleep(5)
         number = found[-1]
+        if device.desktop:
+            shell("settings put global auto_time 0; date 010910002027.00; logcat -c")
+            time.sleep(3)
         for _ in range(4 if device.desktop else 1):
             device.start(
                 f"-a android.intent.action.VIEW -t {TYPES[Path(name).suffix]} --grant-read-uri-permission",
@@ -208,7 +209,7 @@ class Scenes:
             for _ in range(5):
                 box = window()
                 if not box:
-                    raise LookupError("prev has no window: " + shell("am stack list"))
+                    raise LookupError("prev has no window")
                 tap((box[0] + box[2]) // 2, box[1] + 16 * device.density // 160)
                 if box[2] - box[0] > device.width * 95 // 100:
                     break
@@ -218,8 +219,15 @@ class Scenes:
 
     def slide(self, key, share):
         """Puts the slider under a name at a share of its width."""
-        seen = [(names, box) for names, box in nodes()]
-        x1, y1, _, y2 = next(box for names, box in seen if self.words[key] in map(bare, names))
+        for _ in range(12):
+            seen = [(names, box) for names, box in nodes()]
+            named = [box for names, box in seen if self.words[key] in map(bare, names)]
+            if named:
+                break
+            time.sleep(2)
+        else:
+            raise LookupError(f"no {self.words[key]} to slide")
+        x1, y1, _, y2 = named[0]
         right = max(
             box[2] for names, box in seen for name in names if re.fullmatch(r"[+\-−]?\d+[.,]\d+", bare(name)) and box[1] < y2 and box[3] > y1
         )
@@ -329,13 +337,19 @@ def main():
         settle()
         scenes = Scenes(language, results / language)
         for scene in (scenes.form, scenes.read, scenes.photo, scenes.markdown, scenes.markup, scenes.dark):
-            try:
-                shell("cmd uimode night no")
-                scene()
-            except LookupError as problem:
-                print(f"{language}, {scene.__name__}: {problem}", flush=True)
-                scenes.take(f"failed-{scene.__name__}")
-                failed = True
+            for left in (2, 1, 0):
+                try:
+                    shell("cmd uimode night no")
+                    settle()
+                    scene()
+                    break
+                except LookupError as problem:
+                    print(f"{language}, {scene.__name__}: {problem}", flush=True)
+                    said = shell("logcat -d -b main,system,crash | grep -E 'FATAL|panicked|Killing|Force|died|ANR|WIN DEATH' | tail -12", check=False)
+                    print(said, flush=True)
+                    if not left:
+                        scenes.take(f"failed-{scene.__name__}")
+                        failed = True
         print(f"{language}: {len(list(scenes.results.glob('*.png')))} pictures", flush=True)
     sys.exit(failed)
 
