@@ -1,0 +1,7 @@
+1-form: A garden plot application, filled in and signed, with a sentence highlighted
+2-markup: A bar chart in a PDF report, with one month circled in red and a note beside it
+3-photo: A picture of a sailboat at sunset, with sliders for its color
+4-markdown: A planting plan in Markdown, with checkboxes and a table
+5-pages: The pages of a PDF report as small pictures
+6-markdown-editing: The planting plan being edited, with buttons for bold, italic and lists
+6-split: A PDF report and a planting plan open side by side

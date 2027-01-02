@@ -1,0 +1,27 @@
+prev opens PDFs, pictures, Markdown and plain text, and lets you change them too.
+
+PDFs
+
+Highlight text, draw, and add shapes, text boxes and notes. Your markup is saved as standard PDF annotations, so other PDF apps can show and edit it. You can fill in a form and sign it with a signature you keep in prev.
+
+Pages can be reordered, rotated, cropped or deleted, and you can add pages from another PDF. When you redact something, prev removes the text and images underneath from the file. Search finds words in scanned pages once you turn on text recognition, which reads more than 100 languages on your own device.
+
+For long reading, pages can turn to warm paper or light text on a dark page. prev also remembers where you stopped.
+
+Photos and drawings
+
+Crop, rotate and resize pictures, and adjust exposure, contrast, color and sharpness. prev opens JPEG, PNG, HEIC, WebP, TIFF, SVG and other formats, including RAW photos from many cameras.
+
+Markdown and text
+
+Write Markdown as formatted text, with headings, lists, tables and checkboxes. You can also edit the source, or a plain text file.
+
+Assistant
+
+If you add an AI model of your own, from a provider you choose or a server you run, you can ask it about the open file or have it make changes for you. The model gets your messages and the parts of the file it asks to read. Until you add one, the assistant does nothing.
+
+Privacy
+
+prev has no accounts or ads, and it does not track you. Files stay on your device unless you share them or use the assistant with an online model.
+
+prev speaks 38 languages.

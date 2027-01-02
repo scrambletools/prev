@@ -198,9 +198,14 @@ class Scenes:
 
     def report(self):
         self.give("Annual-report.pdf")
-        self.take("2-report")
         self.press("pdf-markup")
-        self.take("5-markup")
+        self.take("2-markup")
+
+    def pages(self):
+        self.give("Annual-report.pdf")
+        self.press("app-toolbar-more")
+        self.press("pdf-tab-pages")
+        self.take("5-pages")
 
     def photo(self):
         shell("cmd uimode night yes")
@@ -214,8 +219,9 @@ class Scenes:
     def markdown(self):
         self.give("Planting-plan.md")
         self.take("4-markdown")
-        self.press("menu-edit")
-        self.take("6-markdown-editing")
+        if not device.desktop:
+            self.press("menu-edit")
+            self.take("6-markdown-editing")
 
     def split(self):
         self.give("Annual-report.pdf")
@@ -224,7 +230,7 @@ class Scenes:
         press("Planting-plan.md")
         shell("input keycombination 113 73")
         time.sleep(4)
-        self.take("8-split")
+        self.take("6-split")
 
 
 def main():
@@ -250,7 +256,7 @@ def main():
         settle()
         scenes = Scenes(language, results / language)
         own = [scenes.split] if device.desktop else []
-        for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, *own):
+        for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, scenes.pages, *own):
             try:
                 scene()
             except LookupError as problem:
