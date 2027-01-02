@@ -42,6 +42,7 @@ class Device:
         self.data = f"/data/user/{self.user}/{APP}"
         self.density = int(re.findall(r"\d+", shell("wm density"))[-1])
         self.width, self.height = map(int, re.findall(r"\d+", shell("wm size"))[-2:])
+        self.wide = min(self.width, self.height) * 160 // self.density >= 700
         self.pointer = "input mouse tap" if self.desktop else "input tap"
 
     def start(self, *arguments):
@@ -131,10 +132,10 @@ def speak(language):
     shell("settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1")
 
 
-def settle():
+def settle(more=""):
     folder = f"{device.data}/files/.config"
     with tempfile.NamedTemporaryFile("w", suffix=".toml") as file:
-        file.write('system-accent = false\naccent-color = "#757575"\nauto-hide-toolbar = true\n')
+        file.write('system-accent = false\naccent-color = "#757575"\nauto-hide-toolbar = true\n' + more)
         file.flush()
         adb("push", file.name, "/data/local/tmp/prev.toml")
     shell(
@@ -196,16 +197,51 @@ class Scenes:
         self.give("Plot-application.pdf")
         self.take("1-form")
 
-    def report(self):
+    def read(self):
+        self.give("Garden-report.pdf")
+        if device.desktop:
+            self.split("Plot-application.pdf")
+        elif device.wide:
+            self.press("app-toolbar-more")
+            self.press("pdf-tab-pages")
+        self.pages(0.7 if device.wide and not device.desktop else 1)
+        self.take("2-read")
+
+    def markup(self):
         self.give("Annual-report.pdf")
         self.press("pdf-markup")
-        self.take("2-markup")
+        self.take("5-markup")
 
-    def pages(self):
-        self.give("Annual-report.pdf")
-        self.press("app-toolbar-more")
-        self.press("pdf-tab-pages")
-        self.take("5-pages")
+    def dark(self):
+        shell(f"am force-stop {APP}; cmd uimode night yes")
+        settle('appearance = "dark"\npage-colors = "dark"\n')
+        self.give("Garden-report.pdf")
+        self.pages(2)
+        self.take("6-dark")
+        shell(f"am force-stop {APP}; cmd uimode night no")
+        settle()
+
+    def split(self, other):
+        shell("input keycombination 113 48")
+        time.sleep(4)
+        press(other)
+        shell("input keycombination 113 73")
+        time.sleep(4)
+
+    def pages(self, count):
+        """Goes on by pages as wide as the screen, without a fling."""
+        if device.desktop:
+            for _ in range(count):
+                shell("input keyevent 93")
+                time.sleep(2)
+            return
+        left = round(count * device.width * 792 / 612)
+        x, low, high = device.width * 2 // 3, device.height * 4 // 5, device.height // 4
+        while left > 0:
+            far = min(left, low - high)
+            moves = "".join(f"input motionevent MOVE {x} {low - far * step // 8}; " for step in range(1, 9))
+            shell(f"input motionevent DOWN {x} {low}; {moves}sleep 0.5; input motionevent UP {x} {low - far}")
+            left -= far
 
     def photo(self):
         shell("cmd uimode night yes")
@@ -219,18 +255,6 @@ class Scenes:
     def markdown(self):
         self.give("Planting-plan.md")
         self.take("4-markdown")
-        if not device.desktop:
-            self.press("menu-edit")
-            self.take("6-markdown-editing")
-
-    def split(self):
-        self.give("Annual-report.pdf")
-        shell("input keycombination 113 48")
-        time.sleep(4)
-        press("Planting-plan.md")
-        shell("input keycombination 113 73")
-        time.sleep(4)
-        self.take("6-split")
 
 
 def main():
@@ -242,11 +266,11 @@ def main():
     device = Device()
     print(f"user {device.user}, {'a computer' if device.desktop else 'a phone or tablet'}", flush=True)
     adb("install", "-r", apk)
-    wide = min(device.width, device.height) * 160 // device.density >= 700
-    picture = [] if device.desktop else [DOCUMENTS / "prepared" / ("tablet" if wide else "phone") / "Evening sail.jpg"]
+    picture = [] if device.desktop else [DOCUMENTS / "prepared" / ("tablet" if device.wide else "phone") / "Evening sail.jpg"]
     shell(f"mkdir -p {device.downloads}")
     for file in [*DOCUMENTS.glob("*.*"), *DOCUMENTS.glob("prepared/*.pdf"), *picture]:
         adb("push", str(file), f"{device.downloads}/{file.name.replace(' ', '-')}")
+    adb("push", str(DOCUMENTS / "Annual report.pdf"), f"{device.downloads}/Garden-report.pdf")
     shell(f"chown -R media_rw:media_rw {device.downloads}; chmod 664 {device.downloads}/*")
     shell(f"content call --user {device.user} --uri content://media --method scan_volume --arg external_primary")
     failed = False
@@ -255,8 +279,7 @@ def main():
         shell(f"pm clear --user {device.user} {APP}")
         settle()
         scenes = Scenes(language, results / language)
-        own = [scenes.split] if device.desktop else []
-        for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, scenes.pages, *own):
+        for scene in (scenes.form, scenes.read, scenes.photo, scenes.markdown, scenes.markup, scenes.dark):
             try:
                 scene()
             except LookupError as problem:
