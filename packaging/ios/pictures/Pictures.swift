@@ -12,23 +12,24 @@ final class Pictures: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    func settle(_ appearance: String) throws {
+    func settle(_ appearance: String, _ pages: String) throws {
         let lines = """
             appearance = "\(appearance)"
             language = "\(given["PICTURES_LANGUAGE"]!)"
             system-accent = false
             accent-color = "#757575"
             auto-hide-toolbar = true
+            page-colors = "\(pages)"
 
             """
         try lines.write(toFile: given["PICTURES_SETTINGS"]!, atomically: true, encoding: .utf8)
         XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light
     }
 
-    func open(_ file: String?, _ appearance: String = "light") throws {
+    func open(_ file: String, _ appearance: String = "light", pages: String = "original") throws {
         app.terminate()
-        try settle(appearance)
-        app.launchArguments = file.map { [folder + "/" + $0] } ?? []
+        try settle(appearance, pages)
+        app.launchArguments = [folder + "/" + file]
         app.launch()
         sleep(7)
         XCTAssertEqual(app.state, .runningForeground)
@@ -75,8 +76,13 @@ final class Pictures: XCTestCase {
         try take("4-markdown")
     }
 
-    func testStart() throws {
-        try open(nil)
-        try take("6-start")
+    func testDarkPages() throws {
+        try open("Annual report.pdf", "dark", pages: "dark")
+        let far = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        for _ in 0..<(pad ? 2 : 3) {
+            far.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            sleep(2)
+        }
+        try take("6-dark-pages")
     }
 }

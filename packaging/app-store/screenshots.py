@@ -52,8 +52,8 @@ shutil.copytree(HERE / "documents", folder, ignore=shutil.ignore_patterns("signa
 agent = None
 
 
-def start(appearance):
-    """Starts prev anew in this appearance."""
+def start(appearance, pages="original"):
+    """Starts prev anew in this appearance, with these page colors."""
     global agent
     if agent:
         agent.close()
@@ -65,6 +65,7 @@ language = "{language}"
 system-accent = false
 accent-color = "#757575"
 auto-hide-toolbar = true
+page-colors = "{pages}"
 overlay-transparency = 5.0
 allowed-agents = ["{NAME}"]
 [ask-before]
@@ -173,6 +174,13 @@ call("adjust_color", contrast=0.15, saturation=1.2, temperature=0.15)
 call("show_panel", panel="adjust_color")
 call("set_zoom", percent=51)
 take("3-adjust-photos")
+
+start("dark", "dark")
+show("Annual report.pdf")
+call("set_view_mode", mode="two_pages")
+call("set_zoom", fit="page")
+call("scroll_to", page=4, x=306, y=384)
+take("6-dark-pages")
 
 agent.close()
 shutil.rmtree(folder)
