@@ -61,6 +61,9 @@ All notable changes to prev. Versions follow
   font, at the same place, over the same fill and border, with lines that
   break where they stay. On phones it was typed in another font, and boxes
   grew as wide as their longest line once the typing ended.
+- Text an input method is composing, such as Japanese, shows in its place
+  in a PDF's text box, in the box's own font. Underlines show while typing
+  too, and a pasted tab is as wide as on the page.
 - A settings file prev can't write, such as one kept read-only, is still
   read. After an update that added a setting, prev could start with its
   defaults instead.

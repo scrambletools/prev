@@ -5,6 +5,9 @@
 
 use crate::annotation::{Align, Font, Rgb, Style, TextRun};
 
+/// How many spaces the page draws for a tab.
+pub const TAB: usize = 4;
+
 /// The XHTML for `runs`, as `/RC` holds it: line breaks as `<br/>`, each
 /// styled run a `<span>`, and every character past ASCII a numeric
 /// reference, so the PDF string needs no encoding.

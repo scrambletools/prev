@@ -15,6 +15,7 @@ use prev_pdf::annotation::{Rgb, TextRun};
 pub struct Look {
     font: Font,
     color: Option<Color>,
+    pub underline: bool,
 }
 
 /// What the highlighter draws: each line's runs as byte ranges in it.
@@ -25,7 +26,7 @@ pub struct Lines {
 
 impl Lines {
     /// `runs` split at the line breaks of their text, in `font`.
-    pub fn new(runs: &[TextRun], font: Font) -> Self {
+    pub fn new(runs: &[TextRun], font: Font, opacity: f32) -> Self {
         let mut lines = vec![Vec::new()];
         let mut column = 0;
         for run in runs {
@@ -43,7 +44,8 @@ impl Lines {
                     },
                     ..font
                 },
-                color: run.color.map(to_color),
+                color: run.color.map(|color| to_color(color).scale_alpha(opacity)),
+                underline: run.underline,
             };
             for (index, part) in run.text.split('\n').enumerate() {
                 if index > 0 {
@@ -177,7 +179,7 @@ mod tests {
                 ..TextRun::default()
             },
         ];
-        let lines = Lines::new(&runs, Font::DEFAULT);
+        let lines = Lines::new(&runs, Font::DEFAULT, 1.0);
         assert_eq!(lines.lines.len(), 2);
         // "café " is six bytes.
         assert_eq!(lines.lines[0][0].0, 0..6);

@@ -1091,6 +1091,7 @@ impl PdfWindow {
             )?;
             let editor = text_editor(&edit.content)
                 .id(self.text_editor_id.clone())
+                .compose_in_place(true)
                 .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
             if annotation.kind == Kind::FreeText {
                 let shown = colors::annotation(viewer.colors, annotation);
@@ -1099,7 +1100,7 @@ impl PdfWindow {
                 let font = page_face(annotation.style.font);
                 let opacity = shown.style.opacity.clamp(0.0, 1.0);
                 let text_color = ui::faded(to_color(shown.style.text_color), opacity);
-                let lines = crate::pdf::rich_editor::Lines::new(&runs, font);
+                let lines = crate::pdf::rich_editor::Lines::new(&runs, font, opacity);
                 let editor = editor
                     .key_binding(|press| {
                         // Ctrl+B and Ctrl+I style the selection, as in a
@@ -1123,7 +1124,9 @@ impl PdfWindow {
                     .highlight_with::<crate::pdf::rich_editor::RunHighlighter>(
                         lines,
                         crate::pdf::rich_editor::format,
-                    );
+                    )
+                    .underline(|look| look.underline)
+                    .tab_width(prev_pdf::rich::TAB as u16);
                 // The editor's text sits where the page draws it: inside twice the border.
                 let inset = 2.0 * text_border(&annotation.style) * scale;
                 let width = annotation.rect.width() * scale - 2.0 * inset;
@@ -1708,8 +1711,8 @@ mod tests {
         }
     }
 
-    /// Shows a box while it is typed in and once it is finished.
-    fn typed_and_finished(name: &str, text: &str, zoom: f32, annotation: Annotation) {
+    /// A page with `annotation`, its text replaced with `text` and still being typed in.
+    fn typing(text: &str, zoom: f32, annotation: Annotation) -> Stage<PdfWindow> {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("pages.pdf");
         std::fs::write(&path, test_support::blank_pdf()).unwrap();
@@ -1724,7 +1727,7 @@ mod tests {
         let back = PdfMessage::ScrollBy { dx: -x, dy: -y };
         let task = stage.play.update(Message::Viewer(back));
         stage.run(vec![task]);
-        let (rect, id) = (annotation.rect, annotation.id.clone());
+        let rect = annotation.rect;
         let add = AgentEdit::Add {
             page: 0,
             annotation,
@@ -1757,6 +1760,34 @@ mod tests {
             &mut stage,
             EditMessage::TextAction(text_editor::Action::Edit(paste)),
         );
+        stage
+    }
+
+    fn keep(picture: &::image::RgbaImage, name: &str) {
+        if let Some(folder) = std::env::var_os("PREV_PICTURES") {
+            let file = std::path::Path::new(&folder).join(format!("{name}.png"));
+            picture.save(file).unwrap();
+        }
+    }
+
+    fn red(picture: &::image::RgbaImage, x: u32, y: u32) -> bool {
+        let pixel = picture.get_pixel(x, y);
+        pixel[0] > 180 && pixel[1] < 110
+    }
+
+    /// Shows a box while it is typed in and once it is finished.
+    fn typed_and_finished(
+        name: &str,
+        text: &str,
+        zoom: f32,
+        underlined: bool,
+        annotation: Annotation,
+    ) {
+        let (rect, id) = (annotation.rect, annotation.id.clone());
+        let mut stage = typing(text, zoom, annotation);
+        if underlined {
+            edited(&mut stage, EditMessage::TextRun(RunChange::Underline));
+        }
         let typed = viewer(&stage)
             .edit
             .text
@@ -1767,12 +1798,7 @@ mod tests {
         let mut shots = Vec::new();
         for step in ["typed", "finished"] {
             let picture = stage.picture(&Theme::Light, 1.0);
-            if let Some(folder) = std::env::var_os("PREV_PICTURES") {
-                let file = format!("{name}-{step}.png");
-                picture
-                    .save(std::path::Path::new(&folder).join(file))
-                    .unwrap();
-            }
+            keep(&picture, &format!("{name}-{step}"));
             shots.push(picture);
             edited(&mut stage, EditMessage::Deselect);
         }
@@ -1790,48 +1816,53 @@ mod tests {
         let border = 2.0 * text_border(&finished.style);
         let (left, top) = on_screen(typed.x0 + border, typed.y0 + border);
         let (right, bottom) = on_screen(typed.x1 - border, typed.y1 - border);
-        // The rows of each line of text with ink, and how far right it goes.
+        assert_eq!(finished.runs.iter().any(|run| run.underline), underlined);
+        // Each line of text's first row with ink, how far right it goes, and its underline.
         let size = finished.style.font_size * 1.2;
         let count = ((typed.y1 - typed.y0 - 2.0 * border) / size).round() as usize;
         let lines = |picture: &::image::RgbaImage| {
             let height = (bottom - top) / count as f32;
-            let red = |x: &u32, y: u32| {
-                let pixel = picture.get_pixel(*x, y);
-                pixel[0] > 180 && pixel[1] < 110
-            };
             // The caret stands at the end of the last line.
             (0..count - 1)
                 .map(|line| {
                     let from = top + line as f32 * height;
                     let rows = from as u32..(from + height) as u32;
                     let across = left as u32..right as u32;
-                    let inked = |y: &u32| across.clone().any(|x| red(&x, *y));
+                    let inked = |y: &u32| across.clone().any(|x| red(picture, x, *y));
                     let first = rows.clone().find(inked).expect("a line of text");
                     let edge = rows
-                        .filter_map(|y| across.clone().rfind(|x| red(x, y)))
+                        .clone()
+                        .filter_map(|y| across.clone().rfind(|x| red(picture, *x, y)))
                         .max();
-                    (first, edge.unwrap())
+                    let ink = |y: &u32| across.clone().filter(|x| red(picture, *x, *y)).count();
+                    let under = rows.filter(|_| underlined).max_by_key(ink);
+                    [first, edge.unwrap(), under.unwrap_or(0)]
                 })
                 .collect::<Vec<_>>()
         };
         assert!(count > 2, "{name} has {count} lines");
         let (typed, finished) = (lines(&shots[0]), lines(&shots[1]));
         for (typed, finished) in typed.iter().zip(&finished) {
-            let off = (typed.0.abs_diff(finished.0), typed.1.abs_diff(finished.1));
-            assert!(off.0 <= 2 && off.1 <= 2, "{name}: {typed:?}, {finished:?}");
+            let mut pairs = typed.iter().zip(finished);
+            assert!(
+                pairs.all(|(typed, finished)| typed.abs_diff(*finished) <= 2),
+                "{name}: {typed:?}, {finished:?}"
+            );
         }
     }
 
     #[test]
     fn a_text_box_looks_the_same_typed_and_finished() {
         let text =
-            "The quick brown fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
+            "The\tquick brown fox jumps over the lazy dog, AVAST WAVE. 0123456789 (and so on)";
         let boxes = [
-            (Font::Helvetica, Align::Left, 1.7, true),
-            (Font::Times, Align::Center, 1.0, false),
-            (Font::Courier, Align::Right, 1.0, true),
+            (Font::Helvetica, Align::Left, 1.7, true, false),
+            (Font::Helvetica, Align::Left, 1.7, false, true),
+            (Font::Times, Align::Center, 1.0, false, false),
+            (Font::Times, Align::Right, 2.0, false, true),
+            (Font::Courier, Align::Right, 1.0, true, false),
         ];
-        for (font, align, zoom, filled) in boxes {
+        for (font, align, zoom, filled, underline) in boxes {
             let rect = Rect::new(60.0, 60.0, 230.0, 90.0);
             let mut annotation = Annotation::new(new_id(), Kind::FreeText, rect);
             annotation.contents = "Before".into();
@@ -1841,8 +1872,44 @@ mod tests {
             annotation.style.text_color = Rgb::new(1.0, 0.0, 0.0);
             annotation.style.color = filled.then_some(Rgb::new(1.0, 1.0, 0.7));
             annotation.style.line_width = 2.0;
-            let name = format!("box-{font:?}-{zoom}");
-            typed_and_finished(&name, text, zoom, annotation);
+            let name = format!("box-{font:?}-{zoom}-{underline}");
+            typed_and_finished(&name, text, zoom, underline, annotation);
         }
+    }
+    #[test]
+    fn composed_text_shows_in_its_place() {
+        use iced::advanced::input_method::Event as Ime;
+        let rect = Rect::new(60.0, 60.0, 260.0, 90.0);
+        let mut annotation = Annotation::new(new_id(), Kind::FreeText, rect);
+        annotation.contents = "Before".into();
+        annotation.style.font_size = 14.0;
+        annotation.style.text_color = Rgb::new(1.0, 0.0, 0.0);
+        annotation.style.color = None;
+        let mut stage = typing("Typed ", 1.7, annotation);
+        let word = "composed";
+        let end = word.len();
+        let composing = [Ime::Opened, Ime::Preedit(word.into(), Some(end..end))];
+        stage.send(composing.map(iced::Event::InputMethod).into());
+        let text = |stage: &Stage<PdfWindow>| {
+            let typing = viewer(stage).edit.text.as_ref().expect("typing");
+            typing.content.text()
+        };
+        assert_eq!(text(&stage).trim_end(), "Typed");
+        let composing = stage.picture(&Theme::Light, 1.0);
+        keep(&composing, "composing");
+        let done = [Ime::Preedit(String::new(), None), Ime::Commit(word.into())];
+        stage.send(done.map(iced::Event::InputMethod).into());
+        assert_eq!(text(&stage).trim_end(), "Typed composed");
+        let composed = stage.picture(&Theme::Light, 1.0);
+        keep(&composed, "composed");
+        let (width, height) = composed.dimensions();
+        let ink = |picture, other| {
+            (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .filter(|(x, y)| red(picture, *x, *y) && !red(other, *x, *y))
+                .count()
+        };
+        assert_eq!(ink(&composed, &composing), 0);
+        assert!(ink(&composing, &composed) > 20, "no underline");
     }
 }

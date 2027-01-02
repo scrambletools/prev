@@ -85,6 +85,19 @@ impl TextEdit {
         })
     }
 
+    /// The page draws a tab as spaces, so a pasted one becomes them.
+    fn as_drawn(&self, action: text_editor::Action) -> text_editor::Action {
+        match action {
+            text_editor::Action::Edit(text_editor::Edit::Paste(text))
+                if self.annotation.kind == Kind::FreeText && text.contains('\t') =>
+            {
+                let text = text.replace('\t', &" ".repeat(prev_pdf::rich::TAB));
+                text_editor::Action::Edit(text_editor::Edit::Paste(Arc::new(text)))
+            }
+            action => action,
+        }
+    }
+
     fn fit(&mut self) {
         if self.annotation.kind == Kind::FreeText {
             self.annotation.rect = self.room;
@@ -2356,7 +2369,7 @@ impl PdfViewer {
             EditMessage::TextAction(action) => {
                 if let Some(edit) = self.edit.text.as_mut() {
                     let edits = action.is_edit();
-                    edit.content.perform(action);
+                    edit.content.perform(edit.as_drawn(action));
                     if edits {
                         edit.runs = prev_pdf::rich::retext(&edit.runs, &edit.content.text());
                         edit.fit();

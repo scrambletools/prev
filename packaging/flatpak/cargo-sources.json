@@ -2,7 +2,7 @@
     {
         "type": "git",
         "url": "https://github.com/scrambletools/scramble-ui",
-        "commit": "7c472116fc3bb91c8be9dbdb54dfe39acbef8693",
+        "commit": "547065737dff6429deed4d4309f4be2501401cb6",
         "dest": "flatpak-cargo/git/scramble-ui-d0ced5d"
     },
     {
@@ -10124,7 +10124,7 @@
     },
     {
         "type": "inline",
-        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/scrambletools/scramble-ui\"]\ngit = \"https://github.com/scrambletools/scramble-ui\"\nreplace-with = \"vendored-sources\"\nrev = \"7c472116fc3bb91c8be9dbdb54dfe39acbef8693\"\n\n[source.\"https://github.com/santuzius/android-activity\"]\ngit = \"https://github.com/santuzius/android-activity\"\nreplace-with = \"vendored-sources\"\ntag = \"iced_android-v0.1.2\"\n",
+        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/scrambletools/scramble-ui\"]\ngit = \"https://github.com/scrambletools/scramble-ui\"\nreplace-with = \"vendored-sources\"\nrev = \"547065737dff6429deed4d4309f4be2501401cb6\"\n\n[source.\"https://github.com/santuzius/android-activity\"]\ngit = \"https://github.com/santuzius/android-activity\"\nreplace-with = \"vendored-sources\"\ntag = \"iced_android-v0.1.2\"\n",
         "dest": "cargo",
         "dest-filename": "config"
     }

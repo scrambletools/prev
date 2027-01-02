@@ -505,7 +505,7 @@ fn paragraphs(runs: &[TextRun]) -> Vec<Vec<(char, usize)>> {
                 '\n' | '\r' | '\u{2028}' | '\u{2029}' => paragraphs.push(Vec::new()),
                 '\t' => {
                     if let Some(last) = paragraphs.last_mut() {
-                        last.extend([(' ', index); 4]);
+                        last.extend([(' ', index); crate::rich::TAB]);
                     }
                 }
                 character if character.is_control() => {}
