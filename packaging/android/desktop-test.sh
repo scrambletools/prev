@@ -1,0 +1,166 @@
+#!/bin/bash
+# Tries the desktop interface on a running emulator of a computer with Android, and keeps pictures and its log:
+#
+#   packaging/android/desktop-test.sh APK RESULTS
+set -euo pipefail
+
+apk=$1
+results=$2
+documents="$(cd "$(dirname "$0")/../app-store/documents" && pwd)"
+app=${APP:-run.prev.trial}
+wait=${WAIT:-3}
+mkdir -p "$results"
+failed=0
+
+shot() { adb exec-out screencap -p >"$results/$1.png"; }
+ok() { echo "$1: ok"; }
+bad() {
+    echo "$1" >&2
+    shot "failed-$(tr -c 'a-z0-9\n' - <<<"${1,,}" | cut -c1-40)"
+    failed=1
+}
+look() {
+    adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/screen.xml 2>/dev/null || true
+}
+# The middle of what a screen reader finds under a name, or nothing.
+place() {
+    look | python3 -c '
+import re, sys
+for node in re.findall("<node[^>]*>", sys.stdin.read()):
+    names = re.findall(" (?:text|content-desc)=\"([^\"]*)\"", node)
+    if any(re.fullmatch(sys.argv[1], name) for name in names):
+        x1, y1, x2, y2 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break' "$1"
+}
+# Waits for something with the name.
+finds() {
+    for _ in 1 2 3 4 5 6; do
+        [ -n "$(place "$2")" ] && { ok "$1"; return; }
+        sleep "$wait"
+    done
+    bad "$1: no $2"
+    look | grep -oE ' (text|content-desc)="[^"]+"' | sort -u | head -60 | tr '\n' ' ' >&2
+    echo >&2
+}
+lacks() {
+    for _ in 1 2 3; do
+        [ -z "$(place "$2")" ] && { ok "$1"; return; }
+        sleep "$wait"
+    done
+    bad "$1: $2 is still there"
+}
+click() {
+    local at
+    at=$(place "$1")
+    [ -n "$at" ] || { bad "no $1 to click"; return 0; }
+    # shellcheck disable=SC2086
+    adb shell input mouse tap $at
+    sleep "$wait"
+}
+keys() { adb shell input keycombination "$@"; sleep "$wait"; }
+key() { adb shell input keyevent "$@"; sleep "$wait"; }
+runs() { adb shell pidof "$app$1" >/dev/null; }
+# Waits until the process of a window runs, or no longer does.
+window() {
+    for _ in 1 2 3 4 5 6; do
+        if [ "$2" = open ] && runs "$1" || [ "$2" = closed ] && ! runs "$1"; then ok "$3"; return; fi
+        sleep "$wait"
+    done
+    bad "$3: the window$1 is not $2"
+}
+launch() { adb shell am start -W -n "$app/run.prev.MainActivity" >/dev/null; sleep "$wait"; }
+stop() { adb shell am force-stop "$app"; sleep 1; }
+give() {
+    local id
+    id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" |
+        sed -n "s/.*_id=\([0-9]*\), _display_name=$1\r*$/\1/p" | tail -1)
+    [ -n "$id" ] || { echo "Android does not list $1" >&2; exit 1; }
+    adb shell am start -W -a android.intent.action.VIEW -t "$2" \
+        --grant-read-uri-permission --grant-write-uri-permission --grant-persistable-uri-permission \
+        -d "content://media/external/file/$id" -n "$app/run.prev.MainActivity" >/dev/null
+    sleep "$wait"
+    sleep "$wait"
+}
+head_of() { adb shell head -c "$1" "/sdcard/Download/$2"; }
+ctrl=113 shift=59
+
+adb shell pm list features | grep -E 'type.pc|freeform|touchscreen' || true
+adb shell wm size
+adb shell wm density
+adb install -r "$apk"
+adb shell pm clear "$app" >/dev/null
+adb logcat -c
+adb logcat >"$results/log.txt" &
+log=$!
+trap 'kill $log 2>/dev/null || true' EXIT
+for file in "Planting plan.md" "Evening sail.jpg" "Annual report.pdf"; do
+    adb push "$documents/$file" "/sdcard/Download/${file// /-}" >/dev/null
+done
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null
+
+launch
+sleep 5
+finds "the desktop's start page" "Settings.*"
+shot 01-start
+keys $ctrl 55
+finds "the settings by their shortcut" "Appearance"
+shot 02-settings
+key 111
+lacks "Escape closes the settings" "Appearance"
+
+give Annual-report.pdf application/pdf
+finds "a PDF" "Annual-report.pdf|.*Inspector.*"
+shot 03-pdf
+keys $ctrl 48
+finds "a new tab" "New tab.*"
+shot 04-tabs
+finds "the recent file in it" "Annual-report.pdf"
+keys $ctrl 51
+window "" open "closing the tab keeps the window"
+
+give Planting-plan.md text/markdown
+window :window1 open "a second window"
+shot 05-second-window
+click ".*Edit source.*|.*[Ss]ource.*"
+shot 06-source
+adb shell input text Typed
+sleep 5
+shot 07-typed
+start=$(head_of 2000 Planting-plan.md | tr -d '\r')
+if grep -q Typed <<<"$start"; then ok saving; else bad "saving: the file starts with ${start:0:60}"; fi
+keys $ctrl 51
+window :window1 closed "closing the second window"
+window "" open "the first window stays"
+shot 08-first-window
+
+key 141
+shot 09-full-screen
+key 141
+shot 10-window-again
+
+give Evening-sail.jpg image/jpeg
+window :window1 open "an image in a window"
+shot 11-image
+keys $ctrl 51
+window :window1 closed "closing the image"
+
+keys $ctrl 45
+window "" closed "quitting"
+launch
+sleep 3
+finds "recent files" "Evening-sail.jpg"
+shot 12-recent
+click "Annual-report.pdf"
+finds "a recent file opened" ".*Inspector.*"
+shot 13-recent-opened
+
+sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
+grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
+if [ -n "${PICTURES_IN_LOG:-}" ]; then
+    grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -150 || true
+    echo "pictures, in base64:"
+    2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
+fi
+exit $failed

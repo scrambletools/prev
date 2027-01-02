@@ -6,6 +6,12 @@
 #[allow(unsafe_code)]
 mod platform;
 
+/// What a computer that runs Android has beyond a phone: windows, and files dragged between them.
+#[cfg_attr(target_os = "android", path = "laptop.rs")]
+#[cfg_attr(not(target_os = "android"), path = "no_laptop.rs")]
+#[allow(unsafe_code)]
+pub mod laptop;
+
 use std::path::{Path, PathBuf};
 
 use scramble_system::files::File;

@@ -16,17 +16,87 @@
         android:supportsRtl="true"
         android:theme="@style/App">
         <activity
-            android:name="tools.scramble.ui.ScrambleActivity"
+            android:name="run.prev.Window"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateHidden">
             <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
         </activity>
+        <activity
+            android:name="run.prev.Window$More1"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window1"
+            android:taskAffinity="run.prev.window1"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More2"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window2"
+            android:taskAffinity="run.prev.window2"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More3"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window3"
+            android:taskAffinity="run.prev.window3"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More4"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window4"
+            android:taskAffinity="run.prev.window4"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More5"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window5"
+            android:taskAffinity="run.prev.window5"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More6"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window6"
+            android:taskAffinity="run.prev.window6"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
+        <activity
+            android:name="run.prev.Window$More7"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":window7"
+            android:taskAffinity="run.prev.window7"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
+        </activity>
         <activity-alias
             android:name="run.prev.MainActivity"
             android:exported="true"
-            android:targetActivity="tools.scramble.ui.ScrambleActivity">
+            android:targetActivity="run.prev.Window">
             <meta-data android:name="android.app.lib_name" android:value="prev_mobile" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -12,7 +12,12 @@ use prev::ui::assistant::{self, Ask, Assistant, Model, Panel, PanelMessage, Plac
 use super::{Message, Prev, TabId, settings_view};
 
 pub(super) fn models(used: Option<String>) -> Assistant {
-    Assistant::new(APP, assistant::file(prev_store::APP.is_production()), used)
+    let file = if prev::dialog::ON_PHONE {
+        prev_store::settings::default_path().map(|path| path.with_file_name("assistant.toml"))
+    } else {
+        assistant::file(prev_store::APP.is_production())
+    };
+    Assistant::new(APP, file, used)
 }
 
 impl Prev {

@@ -129,7 +129,7 @@ impl ImageWindow {
 
     /// Whether the file can't take the edits, and no export holds them.
     pub(super) fn edits_unexported(&self) -> bool {
-        if self.touch.is_none() || !(self.read_only || self.save_format().is_none()) {
+        if !self.read_only && (self.touch.is_none() || self.save_format().is_some()) {
             return false;
         }
         let editor = self.shown().and_then(|shown| shown.editor.as_ref());

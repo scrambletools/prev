@@ -10,6 +10,7 @@ use scramble_system::files::File;
 
 use crate::device;
 use crate::filetype::{self, FileKind};
+use crate::original;
 use crate::ui::Icon;
 
 static REMEMBERING: AtomicBool = AtomicBool::new(true);
@@ -33,6 +34,72 @@ fn changed() {
 pub struct Recent {
     pub path: PathBuf,
     pub kind: FileKind,
+}
+
+/// A file as the start window lists it.
+#[derive(Debug, Clone)]
+pub enum Listed {
+    Here(Recent),
+    /// Android and iOS give prev no path to open.
+    Elsewhere(PhoneRecent),
+}
+
+impl Listed {
+    pub fn path(&self) -> &Path {
+        match self {
+            Self::Here(recent) => &recent.path,
+            Self::Elsewhere(recent) => &recent.file.path,
+        }
+    }
+
+    pub fn icon(&self) -> Icon {
+        match self {
+            Self::Here(recent) => crate::look::kind_icon(recent.kind),
+            Self::Elsewhere(recent) => recent.icon(),
+        }
+    }
+
+    pub fn name(&self) -> String {
+        match self {
+            Self::Here(recent) => {
+                let name = recent.path.file_name().unwrap_or_default();
+                name.to_string_lossy().into_owned()
+            }
+            Self::Elsewhere(recent) => recent.name.clone(),
+        }
+    }
+
+    pub fn folder(&self) -> Option<&Path> {
+        match self {
+            Self::Here(recent) => recent.path.parent(),
+            Self::Elsewhere(_) => None,
+        }
+    }
+
+    /// Where prev can open it. Waits for the disk.
+    pub fn reach(&self) -> Result<PathBuf, String> {
+        match self {
+            Self::Here(recent) => Ok(recent.path.clone()),
+            Self::Elsewhere(recent) => {
+                let Some(file) = recent.regain() else {
+                    forget_on_phone(recent);
+                    let name = recent.name.as_str();
+                    return Err(crate::fl!("phone-recent-gone", name = name));
+                };
+                original::take(&file).map_err(|error| error.to_string())
+            }
+        }
+    }
+}
+
+/// The latest `count` files for the start window.
+pub fn listed(count: usize) -> Vec<Listed> {
+    if crate::dialog::ON_PHONE {
+        let recent = latest_on_phone(count).into_iter();
+        recent.map(Listed::Elsewhere).collect()
+    } else {
+        latest(count).into_iter().map(Listed::Here).collect()
+    }
 }
 
 /// Sets whether files and places are remembered; turning it off forgets them.
@@ -64,6 +131,12 @@ fn passes_soon(path: &Path) -> bool {
 
 /// Puts `path` at the top of the recent files, unless it will not last.
 pub fn opened(path: &Path) {
+    if let Some(file) = original::file_of(path) {
+        if !original::is_from_library(&file) {
+            std::thread::spawn(move || opened_on_phone(&file));
+        }
+        return;
+    }
     if !remembering() || passes_soon(path) {
         return;
     }
@@ -81,7 +154,7 @@ pub fn opened(path: &Path) {
 /// Keeps where the PDF at `path` was left. Waits for the disk, for a window that is closing.
 pub fn left_at(path: &Path, place: Place) {
     if remembering() {
-        change(|store| store.left_at(path, place));
+        change(|store| store.left_at(&original::known_as(path), place));
     }
 }
 

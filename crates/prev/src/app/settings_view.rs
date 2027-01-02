@@ -40,7 +40,7 @@ impl Prev {
             selected: self.settings_tab == which,
             on_press: Message::SettingsTab(which),
         };
-        let tabs = vec![
+        let mut tabs = vec![
             tab(
                 Icon::Tune,
                 prev::fl!("settings-tab-general"),
@@ -67,6 +67,9 @@ impl Prev {
                 SettingsTab::Storage,
             ),
         ];
+        if self.one_window {
+            tabs.pop();
+        }
         let mut content = match self.settings_tab {
             SettingsTab::General => self.general_settings(),
             SettingsTab::Appearance => self.appearance_settings(),
@@ -119,7 +122,7 @@ impl Prev {
         ]
         .spacing(12);
         // macOS lets no sandboxed app change the default app.
-        if !prev_store::sandbox::active() {
+        if !prev_store::sandbox::active() && !self.one_window {
             general = general
                 .push(component::section(prev::fl!("settings-default-app")))
                 .push(self.default_app_view());
@@ -144,7 +147,7 @@ impl Prev {
                 Message::VimModeToggled,
             ),
         ]);
-        if self.updater.shown() {
+        if self.updater.shown() && !self.one_window {
             general = general.push(
                 column![
                     component::section(self.updater.title()),
@@ -263,6 +266,9 @@ impl Prev {
     /// Outside control: whether agents may control prev, and what prev
     /// asks about first.
     fn agent_settings(&self) -> iced::widget::Column<'_, Message> {
+        if self.one_window {
+            return column![self.ask_before_view()];
+        }
         column![
             switch_row(
                 prev::fl!("settings-allow-outside-control"),

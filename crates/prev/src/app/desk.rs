@@ -24,6 +24,10 @@ impl Desk for Prev {
         Message::Tool(later)
     }
 
+    fn offers(&self, name: &str) -> bool {
+        !(self.one_window && super::laptop::LEFT_OUT.contains(&name))
+    }
+
     fn windows(&self) -> Vec<TabId> {
         self.tabs.keys().copied().collect()
     }

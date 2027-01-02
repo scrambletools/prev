@@ -28,6 +28,8 @@ pub(super) struct Tab {
     pub(super) notice: Option<String>,
     /// The assistant panel, when open, with the tab's chat.
     pub(super) assistant: Option<ui::assistant::Panel>,
+    /// How often the document was written when its copy was last saved on.
+    pub(super) writes: u64,
 }
 
 /// A window on the desktop.
@@ -376,6 +378,7 @@ impl Prev {
                 content,
                 notice: None,
                 assistant: None,
+                writes: 0,
             },
         );
         (tab, Task::batch([opened, self.join(tab, window)]))
@@ -414,6 +417,27 @@ impl Prev {
             self.with_pdf(tab, |pdf| pdf.set_device_scale(scale)),
             self.with_images(tab, |images| images.set_device_scale(scale)),
         ])
+    }
+
+    /// Where files go with one window: in it, or in windows of other processes.
+    pub(super) fn keep_to_window(
+        &mut self,
+        paths: Vec<PathBuf>,
+        spot: Spot,
+    ) -> (Vec<PathBuf>, Spot) {
+        let Some(id) = self.windows.keys().next().copied() else {
+            return (paths, spot);
+        };
+        if spot.window.is_some() {
+            return (paths, spot);
+        }
+        let start = self.is_start_window(id);
+        let paths = if spot.together {
+            paths
+        } else {
+            self.open_elsewhere(paths, start)
+        };
+        (paths, self.spot_among_tabs(id))
     }
 
     // Moving about.
@@ -658,6 +682,9 @@ impl Prev {
         if !self.has_company(tab) {
             return Task::none();
         }
+        if self.one_window {
+            return self.move_to_window(tab);
+        }
         let size = self
             .window_of(tab)
             .and_then(|id| self.windows.get(&id))
@@ -666,6 +693,25 @@ impl Prev {
         let left = self.leave(tab);
         let (id, opened) = self.open_window(tab, size);
         Task::batch([left, opened, self.join(tab, id)])
+    }
+
+    /// Opens the files of `tab` in another window, and closes it here once its edits are in them.
+    fn move_to_window(&mut self, tab: TabId) -> Task<Message> {
+        if self
+            .images_mut(tab)
+            .is_some_and(|images| !images.request_close())
+        {
+            return self.show(tab);
+        }
+        let (task, settled) = self.settle(tab);
+        if let Some((path, place)) = self.place_to_keep(tab) {
+            recents::left_at(&path, place);
+        }
+        let paths = self.copied_in(tab);
+        if !settled || paths.is_empty() || !super::copies::open_in_window(&paths) {
+            return Task::batch([task, self.show(tab)]);
+        }
+        Task::batch([task, self.drop_tab(tab)])
     }
 
     /// Brings every window's tabs into the window of `tab`, which stays in
@@ -743,6 +789,10 @@ impl Prev {
         let Some(id) = self.window_of(tab) else {
             return Task::none();
         };
+        let (task, settled) = self.settle(tab);
+        if !settled {
+            return Task::batch([task, self.show(tab)]);
+        }
         if !self.has_company(tab) {
             return window::close(id);
         }
@@ -761,12 +811,14 @@ impl Prev {
     /// Closes window `id` with its tabs, unless markup in one would be
     /// lost: then those ask first, and the first of them shows.
     pub(super) fn close_window(&mut self, id: window::Id) -> Task<Message> {
-        let asking = self.asking_to_close(|tab| tab.window == id);
+        let mut asking = self.asking_to_close(|tab| tab.window == id);
+        let (task, unsettled) = self.settle_all(|tab| tab.window == id);
+        asking.extend(unsettled);
         if let Some(window) = self.windows.get_mut(&id) {
             window.closing = !asking.is_empty();
         }
         match asking.first() {
-            Some(tab) => self.show(*tab),
+            Some(tab) => Task::batch([task, self.show(*tab)]),
             None => window::close(id),
         }
     }
@@ -816,6 +868,9 @@ impl Prev {
         self.tab_gone(tab);
         if let Some((path, place)) = self.place_to_keep(tab) {
             recents::left_at(&path, place);
+        }
+        for path in self.copied_in(tab) {
+            self.let_copy_go(&path);
         }
         keep::closed(tab);
         let flush = self.tabs.remove(&tab).and_then(|tab| match tab.content {
@@ -877,6 +932,9 @@ impl Prev {
                         about: path.map_or_else(
                             || prev::fl!("tab-new"),
                             |path| {
+                                if self.copies.contains_key(&path) {
+                                    return self.base_title(*tab);
+                                }
                                 prev_store::paths::abbreviate_home(&path)
                                     .display()
                                     .to_string()

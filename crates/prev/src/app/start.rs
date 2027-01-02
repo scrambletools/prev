@@ -17,6 +17,8 @@ pub enum External {
     #[cfg(target_os = "macos")]
     RecentChanged,
     Drag(prev::dnd::DragEvent),
+    /// The person closed the only window, which Android does without asking.
+    Closed,
     /// A request on the control channel, for `prev --mcp` and other
     /// clients.
     Control(scramble_control::Call),
@@ -38,6 +40,7 @@ pub fn run(paths: Vec<PathBuf>) -> iced::Result {
         .settings(iced::Settings {
             fonts: ui::font::files()
                 .chain([prev::pdf::signature::FONT_FILE, prev::icons::FONT_FILE].map(Into::into))
+                .chain(ui::mobile::fonts())
                 .collect(),
             default_font: ui::font::TEXT,
             default_text_size: ui::font::DEFAULT_SIZE.into(),

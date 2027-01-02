@@ -400,6 +400,7 @@ pub struct MarkdownWindow {
     /// The pictures the App Sandbox denies prev, as nobody opened them.
     images_denied: std::collections::HashSet<String>,
     notice: Option<String>,
+    writes: u64,
     effects: Vec<Effect>,
     watching: Arc<AtomicBool>,
     size: usize,
@@ -754,6 +755,7 @@ impl MarkdownWindow {
             images_requested: Default::default(),
             images_denied: Default::default(),
             notice: None,
+            writes: 0,
             effects: Vec::new(),
             watching: Arc::clone(&watching),
             size: NORMAL_SIZE,
@@ -863,6 +865,11 @@ impl MarkdownWindow {
             .then(|| self.save())
     }
 
+    /// Counts the times the file was written, for a file elsewhere that follows it.
+    pub fn writes(&self) -> u64 {
+        self.writes
+    }
+
     pub fn is_unsaved(&self) -> bool {
         self.source.as_ref().is_some_and(source::Source::unsaved)
     }
@@ -880,6 +887,7 @@ impl MarkdownWindow {
         };
         let result = source.writer.write(&self.path, &text, revision, keep);
         source.saved(revision, &result);
+        self.writes += u64::from(result.is_ok());
     }
 
     /// Starts a save of the editor's text, without the empty paragraph Enter leaves for the caret.
@@ -1047,8 +1055,9 @@ impl MarkdownWindow {
                 if let Some(source) = &mut self.source {
                     source.saved(revision, &result);
                 }
-                if let Err(error) = result {
-                    self.notice = Some(error);
+                match result {
+                    Ok(()) => self.writes += 1,
+                    Err(error) => self.notice = Some(error),
                 }
                 Task::batch([self.load_versions(), self.schedule()])
             }

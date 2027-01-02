@@ -9,6 +9,9 @@ pub mod default_app;
 pub mod device;
 pub mod dialog;
 pub mod dnd;
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+mod dnd_android;
 #[cfg(target_os = "macos")]
 mod dnd_macos;
 #[cfg(windows)]
@@ -25,6 +28,7 @@ pub mod look;
 pub mod markdown;
 #[cfg(target_os = "macos")]
 pub mod menu_macos;
+pub mod original;
 pub mod paste;
 pub mod pdf;
 pub mod portal;

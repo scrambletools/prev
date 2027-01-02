@@ -152,7 +152,7 @@ pub async fn given(
 
 fn path(file: File) -> Result<PathBuf, String> {
     if ON_PHONE {
-        phone::local(&file).map_err(|error| error.to_string())
+        crate::original::take(&file).map_err(|error| error.to_string())
     } else {
         Ok(file.path)
     }

@@ -78,10 +78,7 @@ pub fn decode(mime: &str, data: Vec<u8>) -> Dropped {
     }
     if mime == dnd::URI_LIST_MIME {
         let uris = dnd::parse_uri_list(&String::from_utf8_lossy(&data));
-        let paths: Vec<PathBuf> = uris
-            .iter()
-            .filter_map(|uri| scramble_system::files::path_of(uri))
-            .collect();
+        let paths: Vec<PathBuf> = uris.iter().filter_map(|uri| dropped_file(uri)).collect();
         if !paths.is_empty() {
             return Dropped::Files(paths);
         }
@@ -103,6 +100,15 @@ pub fn decode(mime: &str, data: Vec<u8>) -> Dropped {
         }
     }
     Dropped::Nothing
+}
+
+/// Where prev can read a file let go here.
+fn dropped_file(uri: &str) -> Option<PathBuf> {
+    #[cfg(target_os = "android")]
+    if uri.starts_with("content://") {
+        return crate::original::take(&dnd::file(uri)).ok();
+    }
+    scramble_system::files::path_of(uri)
 }
 
 /// Reads a drop of images that join an image window, which takes them as
@@ -130,7 +136,10 @@ fn decode_as_file_in(mime: &str, data: Vec<u8>, folder: &Path) -> Dropped {
     }
     if mime == dnd::URI_LIST_MIME {
         let uris = dnd::parse_uri_list(&String::from_utf8_lossy(&data));
-        if uris.iter().any(|uri| uri.starts_with("file://")) {
+        if uris
+            .iter()
+            .any(|uri| uri.starts_with("file://") || uri.starts_with("content://"))
+        {
             return decode(mime, data);
         }
         let Some(uri) = uris.iter().find(|uri| is_web(uri)) else {
@@ -167,6 +176,9 @@ fn web_name(uri: &str) -> String {
 /// The user's Downloads folder, as `user-dirs.dirs` names it, or
 /// `~/Downloads`, or the home folder.
 fn downloads_dir() -> PathBuf {
+    if crate::dialog::ON_PHONE {
+        return crate::dialog::phone::fresh("dropped").unwrap_or_else(|_| std::env::temp_dir());
+    }
     let home = prev_store::paths::home().unwrap_or_else(std::env::temp_dir);
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)

@@ -17,7 +17,9 @@ use prev::markdown::{self, MarkdownWindow};
 #[cfg(target_os = "macos")]
 use prev::menu_macos::Chosen;
 use prev::pdf::window::{self as pdf_window, Effect, PdfWindow};
-use prev::recents::{self, Recent};
+#[cfg(target_os = "macos")]
+use prev::recents::Recent;
+use prev::recents::{self, Listed};
 use prev::recognition::settings::{self as recognizing, Downloads};
 use prev::shortcuts::{self, Action};
 use prev::tools::{self, Finishing, Running, TabId};
@@ -36,8 +38,10 @@ pub use start::{External, post, run};
 
 pub mod agents;
 mod assistant;
+mod copies;
 mod desk;
 mod keep;
+mod laptop;
 mod settings_view;
 mod split;
 mod start;
@@ -78,9 +82,19 @@ pub(crate) struct Prev {
     windows: BTreeMap<window::Id, Window>,
     /// What the windows show: each window has one tab or more.
     tabs: BTreeMap<TabId, Tab>,
-    recent: Vec<Recent>,
+    recent: Vec<Listed>,
+    /// Whether further windows are processes of their own, as on Android.
+    one_window: bool,
+    /// The files shown that are copies, by the copy's path.
+    copies: BTreeMap<PathBuf, copies::Copy>,
+    /// The room the system's bars take, where it draws over the window.
+    insets: iced::Padding,
+    /// What the system calls the window.
+    named: String,
     settings: Settings,
     settings_path: Option<PathBuf>,
+    /// When the settings file changed last, as far as prev knows.
+    settings_changed: Option<std::time::SystemTime>,
     settings_error: Option<String>,
     assistant: ui::assistant::Assistant,
     system: following::System,
@@ -353,8 +367,22 @@ pub(crate) enum Message {
     WindowFocused(window::Id),
     WindowUnfocused(window::Id),
     /// The recent files, for the start window.
-    RecentFiles(Vec<Recent>),
-    OpenRecent(TabId, PathBuf),
+    RecentFiles(Vec<Listed>),
+    OpenRecent(TabId, Listed),
+    /// Where a recent file without a path can be read now.
+    RecentReached(TabId, Result<PathBuf, String>),
+    /// What a computer that runs Android tells the app.
+    Mobile(ui::mobile::Event),
+    /// Files handed over by the system can be read at these paths.
+    Taken(Result<Vec<PathBuf>, String>),
+    /// A copy was saved on to its file, or why not.
+    CopyKept(PathBuf, Option<String>),
+    DiscardCopy(TabId, PathBuf),
+    SaveCopyAs(PathBuf),
+    CopySaved(
+        PathBuf,
+        Result<Option<scramble_system::files::Saved>, String>,
+    ),
     ClearRecent,
     /// The files for the menu bar and the Dock.
     #[cfg(target_os = "macos")]
@@ -391,10 +419,6 @@ impl Prev {
         let settings_error =
             settings_error.or_else(|| (!key_problems.is_empty()).then(|| key_problems.join("\n")));
         prev_store::sandbox::regain_folders();
-        // Signatures, versions and bookmarks live where the settings say.
-        prev_store::paths::set_locations(settings.locations());
-        recents::set_remembering(settings.remember_files);
-        prev::i18n::set_language(settings.chosen_language());
         let assistant = assistant::models(settings.assistant_model.clone());
         let mut prev = Self {
             drag_origin: None,
@@ -403,7 +427,12 @@ impl Prev {
             windows: BTreeMap::new(),
             tabs: BTreeMap::new(),
             recent: Vec::new(),
+            one_window: prev::device::laptop::is_one(),
+            copies: BTreeMap::new(),
+            insets: iced::Padding::ZERO,
+            named: String::new(),
             settings,
+            settings_changed: settings_path.as_deref().and_then(laptop::changed_at),
             settings_path,
             settings_error,
             assistant,
@@ -426,12 +455,8 @@ impl Prev {
             notices_seen: BTreeMap::new(),
             downloads: Downloads::default(),
         };
+        prev.follow_settings();
         let models = prev.share_models();
-        ui::component::set_floating_bars(prev.settings.auto_hide_toolbar);
-        prev::pdf::colors::choose(prev.settings.page_colors);
-        ui::shape::set_surface(prev.settings.corner_radius);
-        ui::component::set_floating_transparency(prev.settings.overlay_transparency);
-        prev.apply_input_direction();
         #[cfg(target_os = "macos")]
         prev::menu_macos::install();
         prev.refresh_theme();
@@ -444,6 +469,20 @@ impl Prev {
         let task = Task::batch([task, load_menu_recent()]);
         let defaults = Task::perform(default_app::move_old_defaults(), |()| Message::Nothing);
         (prev, Task::batch([task, models, defaults, recognition]))
+    }
+
+    /// Gives the settings to what keeps them outside the app.
+    fn follow_settings(&self) {
+        let settings = &self.settings;
+        // Signatures, versions and bookmarks live where the settings say.
+        prev_store::paths::set_locations(settings.locations());
+        recents::set_remembering(settings.remember_files);
+        prev::i18n::set_language(settings.chosen_language());
+        ui::component::set_floating_bars(settings.auto_hide_toolbar);
+        prev::pdf::colors::choose(settings.page_colors);
+        ui::shape::set_surface(settings.corner_radius);
+        ui::component::set_floating_transparency(settings.overlay_transparency);
+        self.apply_input_direction();
     }
 
     /// Rebuilds the scheme and what moves after a setting or the system's look changed.
@@ -471,7 +510,12 @@ impl Prev {
         self.open_at(paths, spot)
     }
 
-    fn open_at(&mut self, paths: Vec<PathBuf>, mut spot: Spot) -> Task<Message> {
+    fn open_at(&mut self, paths: Vec<PathBuf>, spot: Spot) -> Task<Message> {
+        let (paths, mut spot) = if self.one_window {
+            self.keep_to_window(paths, spot)
+        } else {
+            (paths, spot)
+        };
         let start_windows: Vec<window::Id> = self
             .windows
             .keys()
@@ -493,6 +537,7 @@ impl Prev {
                 }
                 continue;
             }
+            self.follow_copy(&path);
             let kind = filetype::detect_path(&path);
             // Images opened together are one entry.
             let another_image =
@@ -522,7 +567,11 @@ impl Prev {
 
     fn open_images(&mut self, files: Vec<(PathBuf, Source)>, spot: &mut Spot) -> Task<Message> {
         let path = files[0].0.clone();
-        let (images, loading) = ImageWindow::open(files);
+        let read_only = files.iter().any(|(path, _)| self.takes_no_edits(path));
+        let (mut images, loading) = ImageWindow::open(files);
+        if read_only {
+            images.set_read_only();
+        }
         let content = Content::Document(Document {
             path,
             kind: Ok(None),
@@ -590,7 +639,12 @@ impl Prev {
         };
         let text = match document.kind {
             Ok(Some(FileKind::Pdf)) => {
-                let (pdf, opening) = PdfWindow::open(path);
+                let copied = self.copies.contains_key(&path);
+                let known = copied.then(|| prev::original::known_as(&path));
+                let (mut pdf, opening) = PdfWindow::open(path);
+                if let Some(known) = known {
+                    pdf.set_known_as(known);
+                }
                 document.pdf = Some(Box::new(pdf));
                 let (id, placed) = self.place(Content::Document(document), spot);
                 return Task::batch([
@@ -665,11 +719,15 @@ impl Prev {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.update_inner(message);
         let followed = self.follow();
+        let kept = self.keep_copies();
         self.one_side_panel();
         self.hold_updates();
+        if self.one_window {
+            self.dress();
+        }
         #[cfg(target_os = "macos")]
         prev::menu_macos::name_close(self.focused_tab().is_some_and(|tab| self.has_company(tab)));
-        Task::batch([task, followed, self.time_notices()])
+        Task::batch([task, followed, kept, self.time_notices()])
     }
 
     /// Keeps Update and Restart from quitting prev while a window has markup that would be lost.
@@ -698,11 +756,7 @@ impl Prev {
 
     /// Writes the text edits not saved yet and lets prev go.
     fn quit_now(&mut self) -> Task<Message> {
-        for id in self.tabs.keys() {
-            if let Some((path, place)) = self.place_to_keep(*id) {
-                recents::left_at(&path, place);
-            }
-        }
+        self.keep_places();
         for tab in self.tabs.values_mut() {
             if let Content::Document(Document {
                 markdown: Some(document),
@@ -834,6 +888,19 @@ impl Prev {
                 Task::none()
             }
             Message::External(External::OpenPaths(paths)) => self.open_paths(paths),
+            Message::External(External::Closed) => self.closed_by_system(),
+            Message::Mobile(event) => self.told_by_system(event),
+            Message::Taken(taken) => self.taken(taken),
+            Message::CopyKept(path, failed) => {
+                self.copy_kept(&path, failed);
+                Task::none()
+            }
+            Message::DiscardCopy(tab, path) => self.discard_copy(tab, &path),
+            Message::SaveCopyAs(path) => Self::save_copy_as(path),
+            Message::CopySaved(path, saved) => {
+                self.copy_saved(&path, saved);
+                Task::none()
+            }
             Message::External(External::Control(call)) => self.control(call),
             #[cfg(target_os = "macos")]
             Message::External(External::Menu(Chosen::Action(action))) => {
@@ -881,7 +948,23 @@ impl Prev {
                 self.recent = files;
                 Task::none()
             }
-            Message::OpenRecent(tab, path) => self.open_from(tab, vec![path]),
+            Message::OpenRecent(tab, Listed::Here(recent)) => {
+                self.open_from(tab, vec![recent.path])
+            }
+            Message::OpenRecent(tab, listed) => Task::perform(
+                prev::image::editor::spawn(move || listed.reach()),
+                move |reached| {
+                    let stopped = |_| Err(prev::fl!("export-stopped"));
+                    Message::RecentReached(tab, reached.unwrap_or_else(stopped))
+                },
+            ),
+            Message::RecentReached(tab, Ok(path)) => self.open_from(tab, vec![path]),
+            Message::RecentReached(tab, Err(error)) => {
+                if let Some(tab) = self.tabs.get_mut(&tab) {
+                    tab.notice = Some(error);
+                }
+                load_recent()
+            }
             Message::ClearRecent => {
                 recents::clear();
                 self.recent.clear();
@@ -931,6 +1014,9 @@ impl Prev {
             }
             Message::WindowFocused(id) => {
                 self.focused = Some(id);
+                if self.one_window {
+                    self.reread_settings();
+                }
                 // Back from the system's own dialogs or settings, where the
                 // default app may have changed.
                 if self
@@ -1101,6 +1187,7 @@ impl Prev {
                 }
                 ui::title_bar::height(id).map(move |height| Message::TitleBar(id, height))
             }
+            Message::TitleBar(..) if self.one_window => Task::none(),
             Message::TitleBar(id, height) => {
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.title_bar = height;
@@ -1119,6 +1206,7 @@ impl Prev {
                     window::mode(id).map(move |mode| Message::ModeKnown(id, mode)),
                 ])
             }
+            Message::ModeKnown(..) if self.one_window => Task::none(),
             Message::ModeKnown(id, mode) => {
                 if let Some(window) = self.windows.get_mut(&id) {
                     window.fullscreen = mode == window::Mode::Fullscreen;
@@ -1621,7 +1709,7 @@ impl Prev {
         {
             return task;
         }
-        if action == Action::Escape
+        if (action == Action::Escape || self.one_window && action == Action::Back)
             && let Some(window) = self.windows.get_mut(&id)
             && (window.settings_open || window.menu_open)
         {
@@ -1679,12 +1767,16 @@ impl Prev {
             }
             Action::Quit => {
                 // Windows with markup that would be lost ask first.
-                let asking = self.asking_to_close(|_| true);
+                let mut asking = self.asking_to_close(|_| true);
+                let (settling, unsettled) = self.settle_all(|_| true);
+                asking.extend(unsettled);
                 match asking
                     .first()
                     .and_then(|tab| Some((*tab, self.window_of(*tab)?)))
                 {
-                    Some((tab, id)) => Task::batch([self.show(tab), window::gain_focus(id)]),
+                    Some((tab, id)) => {
+                        Task::batch([settling, self.show(tab), window::gain_focus(id)])
+                    }
                     None => self.quit_now(),
                 }
             }
@@ -1717,6 +1809,10 @@ impl Prev {
         }
         window.fullscreen = fullscreen;
         self.tell_tabs(id);
+        if self.one_window {
+            prev::device::laptop::fill_screen(fullscreen);
+            return Task::none();
+        }
         window::set_mode(
             id,
             if fullscreen {
@@ -1732,6 +1828,7 @@ impl Prev {
             Some(path) => self.settings.save_to(path).err().map(save_failed),
             None => Some(prev::fl!("settings-no-location")),
         };
+        self.settings_changed = self.settings_path.as_deref().and_then(laptop::changed_at);
     }
 
     pub fn title(&self, id: window::Id) -> String {
@@ -1774,8 +1871,14 @@ impl Prev {
         } else {
             Subscription::none()
         };
+        let mobile = if self.one_window {
+            ui::mobile::events().map(Message::Mobile)
+        } else {
+            Subscription::none()
+        };
         Subscription::batch([
             frames,
+            mobile,
             following::changes().map(Message::System),
             Subscription::run(start::external_events).map(Message::External),
             Subscription::run(ui::input::keyboard_changes).map(Message::KeyboardDirection),
@@ -1783,6 +1886,17 @@ impl Prev {
             window::close_events().map(Message::WindowClosed),
             window::close_requests().map(Message::CloseRequested),
             event::listen_with(|event, status, id| match (event, status) {
+                // Android's own way back: a gesture, a key or a button.
+                (
+                    Event::Keyboard(keyboard::Event::KeyPressed {
+                        key: Key::Named(keyboard::key::Named::BrowserBack),
+                        repeat,
+                        ..
+                    }),
+                    _,
+                ) if cfg!(target_os = "android") => {
+                    (!repeat).then_some(Message::Shortcut(id, Action::Back))
+                }
                 (
                     Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }),
                     event::Status::Ignored,
@@ -1929,7 +2043,15 @@ impl Prev {
         };
         // The question of the tab in front goes over the whole window.
         let prompt = self.agent_prompt(front).unwrap_or_else(full);
-        ui::smooth::smooth(stack![body, settings, prompt])
+        let layers = stack![body, settings, prompt];
+        if self.insets == iced::Padding::ZERO {
+            return ui::smooth::smooth(layers);
+        }
+        // The bar at the top has its room already.
+        let beside = container(layers)
+            .padding(self.insets.top(0))
+            .style(style::chrome);
+        ui::smooth::smooth(beside)
     }
 
     /// What tab `id` of `window` shows, whether it has the window to itself
@@ -1947,6 +2069,14 @@ impl Prev {
         } else {
             let show = Message::Tabs(id, tab_strip::Gesture::Show(pane));
             keep::keep_beside(pane, self.tab_view(pane), show)
+        };
+        let content = match self.not_kept(pane) {
+            Some((path, why)) => {
+                let discard = Message::DiscardCopy(pane, path.clone());
+                let save = Message::SaveCopyAs(path);
+                iced::widget::column![ui::phone::not_saved(why, discard, save), content].into()
+            }
+            None => content,
         };
         let notice = match self.tabs.get(&pane).and_then(|tab| tab.notice.as_ref()) {
             Some(notice) => component::snackbar(full(), notice, Message::DismissNotice(pane)),
@@ -2343,7 +2473,7 @@ fn font_field<'a>(
 /// Reads the recent files away from the interface: one may be on a slow or missing drive.
 fn load_recent() -> Task<Message> {
     Task::perform(
-        prev::image::editor::spawn(|| recents::latest(RECENT_SHOWN)),
+        prev::image::editor::spawn(|| recents::listed(RECENT_SHOWN)),
         |files| Message::RecentFiles(files.unwrap_or_default()),
     )
 }
@@ -2439,6 +2569,10 @@ impl std::fmt::Display for LanguageChoice {
 /// Ends the app, stopping the clipboard worker first.
 fn quit<T>() -> Task<T> {
     prev::dnd::shutdown_clipboard();
+    if prev::device::laptop::is_one() {
+        prev::device::laptop::end();
+        return Task::none();
+    }
     iced::exit()
 }
 
@@ -2453,21 +2587,18 @@ fn with_close<'a>(id: window::Id, content: Element<'a, Message>) -> Element<'a, 
 }
 
 /// The start page's list of recent files, opened from tab `id`.
-fn recent_view(id: TabId, files: &[Recent]) -> Element<'_, Message> {
-    let entry = |file: &Recent| {
-        let glyph = kind_icon(file.kind);
-        let name = file.path.file_name().unwrap_or_default();
-        let folder = file.path.parent().unwrap_or(Path::new(""));
-        let folder = prev_store::paths::abbreviate_home(folder);
+fn recent_view(id: TabId, files: &[Listed]) -> Element<'_, Message> {
+    let entry = |file: &Listed| {
         let line = |line: String, role: Type| ui::styled(line, role).wrapping(text::Wrapping::None);
-        let names = column![
-            line(name.to_string_lossy().into_owned(), Type::BodyMedium),
-            line(folder.display().to_string(), Type::BodySmall).style(style::on_surface_variant),
-        ];
+        let folder = file.folder().map(|folder| {
+            let folder = prev_store::paths::abbreviate_home(folder);
+            line(folder.display().to_string(), Type::BodySmall).style(style::on_surface_variant)
+        });
+        let names = column![line(file.name(), Type::BodyMedium)].push(folder);
         button::custom(
             Kind::Row,
             row![
-                icon::icon(glyph, 24),
+                icon::icon(file.icon(), 24),
                 container(names).width(Fill).clip(true)
             ]
             .spacing(12)
@@ -2476,7 +2607,7 @@ fn recent_view(id: TabId, files: &[Recent]) -> Element<'_, Message> {
         .shape(button::Shape::Square)
         .height(RECENT_ROW_HEIGHT)
         .width(Fill)
-        .on_press(Message::OpenRecent(id, file.path.clone()))
+        .on_press(Message::OpenRecent(id, file.clone()))
         .into()
     };
     let heading = row![
@@ -2495,7 +2626,7 @@ fn recent_view(id: TabId, files: &[Recent]) -> Element<'_, Message> {
 
 /// The start page in tab `id`; `window` is the one it closes with its own
 /// button, unless the tabs over it have one.
-fn start_view(id: TabId, window: Option<window::Id>, recent: &[Recent]) -> Element<'_, Message> {
+fn start_view(id: TabId, window: Option<window::Id>, recent: &[Listed]) -> Element<'_, Message> {
     let hints = [Action::Open, Action::Settings]
         .into_iter()
         .filter_map(|action| Some((action, shortcuts::label(action)?)))
@@ -2621,7 +2752,7 @@ fn platform_settings() -> PlatformSpecific {
 
 #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 fn platform_settings() -> PlatformSpecific {
-    PlatformSpecific::default()
+    PlatformSpecific
 }
 
 /// The window's `wl_surface` pointer on Wayland, or its HWND on Windows:
@@ -2631,6 +2762,8 @@ fn wayland_surface(window: &dyn window::Window) -> Option<usize> {
         RawWindowHandle::Wayland(handle) => Some(handle.surface.as_ptr() as usize),
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as usize),
         RawWindowHandle::AppKit(handle) => Some(handle.ns_view.as_ptr() as usize),
+        #[cfg(target_os = "android")]
+        RawWindowHandle::AndroidNdk(_) => Some(prev::dnd::WINDOW),
         _ => None,
     }
 }

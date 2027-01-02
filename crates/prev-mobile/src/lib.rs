@@ -4,33 +4,32 @@
 #[allow(unsafe_code)]
 mod android;
 mod assistant;
-mod original;
 mod settings;
 mod start;
 
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
+use std::time::Duration;
 
 use iced::futures::channel::oneshot;
 use iced::keyboard::{self, Key, Modifiers, key::Named};
-use iced::widget::{column, container, row};
-use iced::{Element, Event, Fill, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
-use prev::device;
+use iced::widget::{column, container};
+use iced::{Element, Event, Padding, Size, Subscription, Task, Theme, mouse, touch, window};
+use prev::app;
+use prev::device::{self, laptop};
 use prev::dialog::{self, phone as files_here};
 use prev::filetype::{self, FileKind};
 use prev::fl;
 use prev::image::window::{self as image_window, ImageWindow, Source};
 use prev::look;
 use prev::markdown::{self, Editing, MarkdownWindow};
+use prev::original::{Failure, Original, is_from_library, once, takes_edits};
 use prev::pdf::colors;
 use prev::pdf::window::{self as pdf_window, PdfWindow};
 use prev::recents::{self, PhoneRecent};
 use prev::shortcuts::{self, Action};
 use prev::tools::{self, Running, TabId};
 use prev::ui::assistant::{Panel, PanelMessage};
-use prev::ui::button::Kind;
 use prev::ui::following;
-use prev::ui::font::Type;
 use prev::ui::phone;
 use prev::ui::{self, Scheme, dropdown, style};
 use prev_store::versions::{self, VersionStore};
@@ -38,8 +37,6 @@ use scramble_control::Answer;
 use scramble_ui::desktop;
 use scramble_ui::mobile::{self, File, Screen};
 use scramble_ui::system::files::{Dialog, Saved};
-
-use original::{Failure, Original};
 
 const SAMPLE: &[u8] = include_bytes!("../../../packaging/app-store/documents/Annual report.pdf");
 const VERSIONS_KEPT: Duration = Duration::from_secs(90 * 24 * 3600);
@@ -139,6 +136,14 @@ pub fn run() -> iced::Result {
     #[cfg(target_os = "ios")]
     mobile::start();
     let _ = std::fs::remove_dir_all(files_here::copies());
+    if laptop::is_one() {
+        laptop::claim();
+        laptop::on_closed(|| app::post(app::External::Closed));
+        if laptop::number() == 0 {
+            std::thread::spawn(prune);
+        }
+        return app::run(Vec::new());
+    }
     std::thread::spawn(prune);
     #[cfg(target_os = "ios")]
     read_fixed_width();
@@ -1006,7 +1011,12 @@ impl Mobile {
         let Some(failed) = self.failed() else {
             return column![phone::nothing(), window].into();
         };
-        let failed = container(not_saved(failed)).padding(Padding {
+        let failed = container(phone::not_saved(
+            failed,
+            Message::Discard,
+            Message::SaveCopy,
+        ))
+        .padding(Padding {
             bottom: 0.0,
             ..self.insets
         });
@@ -1026,56 +1036,4 @@ impl Mobile {
     fn failed(&self) -> Option<&str> {
         self.copy.as_ref()?.failed.as_deref()
     }
-}
-
-/// Whether the file can hold what is changed in the copy: not one from the photo library, or one the copy is in another format than.
-fn takes_edits(file: &File, copy: &Path) -> bool {
-    let converted = file.media_type.as_deref().is_some_and(|kind| {
-        (kind.starts_with("image/hei") || kind == "image/avif")
-            && copy.extension().is_some_and(|extension| extension == "png")
-    });
-    !is_from_library(file) && !converted
-}
-
-fn is_from_library(file: &File) -> bool {
-    let address = file.path.to_string_lossy();
-    file.path.starts_with(scramble_ui::system::files::copies())
-        || ["media/picker", "photopicker"]
-            .iter()
-            .any(|part| address.contains(part))
-}
-
-/// A name for a document that can't be opened again, so it takes no other one's versions.
-fn once() -> PathBuf {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    PathBuf::from(format!("once/{}", now.unwrap_or_default().as_nanos()))
-}
-
-/// Says that the edits are not in the file, and what can be done.
-fn not_saved(why: &str) -> Element<'_, Message> {
-    // An iPhone asks nothing: the copy goes to prev's folder in Files.
-    let save = if cfg!(target_os = "ios") {
-        fl!("phone-save-copy-files")
-    } else {
-        fl!("phone-save-copy")
-    };
-    container(
-        column![
-            ui::styled(why, Type::BodyMedium).style(style::error_text),
-            row![
-                ui::button(Kind::Text, fl!("phone-discard"))
-                    .height(48.0)
-                    .on_press(Message::Discard),
-                ui::button(Kind::Filled, save)
-                    .height(48.0)
-                    .on_press(Message::SaveCopy),
-            ]
-            .spacing(8),
-        ]
-        .spacing(8),
-    )
-    .width(Fill)
-    .padding(16)
-    .style(style::chrome)
-    .into()
 }

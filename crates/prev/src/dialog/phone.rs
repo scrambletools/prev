@@ -17,7 +17,12 @@ pub fn fresh(kind: &str) -> io::Result<PathBuf> {
 }
 
 pub fn copies() -> PathBuf {
-    std::env::temp_dir().join("opened")
+    let window = crate::device::laptop::number();
+    let name = match window {
+        0 => "opened".to_owned(),
+        _ => format!("opened-{window}"),
+    };
+    std::env::temp_dir().join(name)
 }
 
 /// Copies the file to where prev can read it. Android has the decoders for HEIC and AVIF that prev does not carry.

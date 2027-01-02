@@ -212,3 +212,36 @@ pub fn ask<'a, Message: Clone + 'a>(
     .width(dialog_width(400.0, room.width - insets.left - insets.right));
     dialog(base, body, insets)
 }
+
+/// Says that the edits are not in the file, and what can be done.
+pub fn not_saved<'a, Message: Clone + 'a>(
+    why: &'a str,
+    discard: Message,
+    save_copy: Message,
+) -> Element<'a, Message> {
+    // An iPhone asks nothing: the copy goes to prev's folder in Files.
+    let save = if cfg!(target_os = "ios") {
+        crate::fl!("phone-save-copy-files")
+    } else {
+        crate::fl!("phone-save-copy")
+    };
+    container(
+        column![
+            styled(why, Type::BodyMedium).style(style::error_text),
+            row![
+                button::button(button::Kind::Text, crate::fl!("phone-discard"))
+                    .height(48.0)
+                    .on_press(discard),
+                button::button(button::Kind::Filled, save)
+                    .height(48.0)
+                    .on_press(save_copy),
+            ]
+            .spacing(8),
+        ]
+        .spacing(8),
+    )
+    .width(Fill)
+    .padding(16)
+    .style(style::chrome)
+    .into()
+}

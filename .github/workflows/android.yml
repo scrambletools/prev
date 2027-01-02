@@ -92,3 +92,58 @@ jobs:
           path: |
             target/android-results
             emulator.log
+
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: system-images;android-37.1;android-desktop;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+              "ndk;28.2.13676358" "platforms;android-36" >/dev/null || true
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >>"$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - run: packaging/android/bundle.sh --emulator
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$sdk/sdkmanager" --install emulator platform-tools >/dev/null || true
+          yes | "$sdk/sdkmanager" --channel=3 --install "$IMAGE" >/dev/null || true
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n desktop -k "$IMAGE" -d desktop_medium
+          config=$ANDROID_AVD_HOME/desktop.avd/config.ini
+          sed -i '/^hw.screen=/d; /^hw.keyboard=/d' "$config"
+          printf 'hw.screen=no-touch\nhw.keyboard=yes\n' >>"$config"
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd desktop -no-window -no-audio -no-boot-anim -no-snapshot \
+              -gpu software -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator,Vulkan >emulator.log 2>&1 &
+      - if: inputs.pictures
+        run: sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
+      - name: Try it
+        env:
+          PICTURES_IN_LOG: ${{ inputs.pictures && '1' || '' }}
+        run: |
+          timeout 400 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          sleep 20
+          packaging/android/desktop-test.sh target/android/*.apk target/android-results
+      - if: failure()
+        run: tail -40 emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prev-android-desktop-results
+          path: |
+            target/android-results
+            emulator.log
