@@ -22,4 +22,4 @@ pub fn fill_screen(_: bool) {}
 
 pub fn end() {}
 
-pub fn on_closed(_: fn()) {}
+pub fn on_closed(_: fn() -> bool) {}

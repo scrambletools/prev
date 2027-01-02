@@ -87,9 +87,10 @@ impl Prev {
             return super::quit();
         };
         let task = self.close_window(id);
-        if self.windows.get(&id).is_some_and(|window| window.closing) {
-            laptop::open_again();
+        if !self.windows.get(&id).is_some_and(|window| window.closing) {
+            return self.quit_now();
         }
+        laptop::open_again();
         task
     }
 

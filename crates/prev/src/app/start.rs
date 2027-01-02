@@ -1,6 +1,7 @@
 //! Starts the interface, and takes what other threads tell it.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use prev::ui::{self, inbox::Inbox};
 
@@ -25,6 +26,13 @@ pub enum External {
 }
 
 static EXTERNAL_EVENTS: Inbox<External> = Inbox::new();
+
+static LISTENS: AtomicBool = AtomicBool::new(false);
+
+/// Whether the app runs far enough to hear `post`.
+pub fn listens() -> bool {
+    LISTENS.load(Ordering::Relaxed)
+}
 
 /// Sends `event` to the app from any thread.
 pub fn post(event: External) {
@@ -54,5 +62,6 @@ pub fn run(paths: Vec<PathBuf>) -> iced::Result {
 }
 
 pub(super) fn external_events() -> impl iced::futures::Stream<Item = External> {
+    LISTENS.store(true, Ordering::Relaxed);
     EXTERNAL_EVENTS.stream()
 }

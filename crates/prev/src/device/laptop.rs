@@ -14,7 +14,7 @@ use crate::dialog::phone;
 /// The windows `Window.java` has beyond the first.
 const MORE: u32 = 7;
 
-static CLOSED: OnceLock<fn()> = OnceLock::new();
+static CLOSED: OnceLock<fn() -> bool> = OnceLock::new();
 
 pub(crate) fn class<'a>(env: &mut JNIEnv<'a>, context: &JObject) -> Java<JClass<'a>> {
     java::class(env, context, "run.prev.Window")
@@ -134,25 +134,26 @@ pub fn fill_screen(fills: bool) {
 
 /// Closes the window and ends its process, as winit can't start twice in one.
 pub fn end() {
-    let ends = |env: &mut JNIEnv, context: &JObject| {
-        let class = class(env, context)?;
-        let what = [JValue::Object(context)];
-        env.call_static_method(class, "end", "(Landroid/content/Context;)V", &what)?;
-        Ok(())
-    };
-    if !java::on_main(ends) {
-        java::with_context(ends);
+    if !java::on_main(ended) {
+        java::with_context(ended);
     }
 }
 
-/// Calls `handler` when the person closes the window.
-pub fn on_closed(handler: fn()) {
+fn ended(env: &mut JNIEnv, context: &JObject) -> Java<()> {
+    let class = class(env, context)?;
+    let what = [JValue::Object(context)];
+    env.call_static_method(class, "end", "(Landroid/content/Context;)V", &what)?;
+    Ok(())
+}
+
+/// Calls `handler` when the person closes the window, unless it returns false as nothing runs in it yet.
+pub fn on_closed(handler: fn() -> bool) {
     let _ = CLOSED.set(handler);
 }
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_run_prev_Window_closed(_: JNIEnv, _: JObject) {
-    if let Some(handler) = CLOSED.get() {
-        handler();
+    if is_one() && !CLOSED.get().is_some_and(|handler| handler()) {
+        java::with_context(ended);
     }
 }

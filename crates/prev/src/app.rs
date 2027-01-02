@@ -34,7 +34,7 @@ use prev_store::settings::{self, Appearance, SYSTEM_LANGUAGE, Settings};
 use raw_window_handle::RawWindowHandle;
 use scramble_control::Answer;
 
-pub use start::{External, post, run};
+pub use start::{External, listens, post, run};
 
 pub mod agents;
 mod assistant;

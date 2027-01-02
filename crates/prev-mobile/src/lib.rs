@@ -138,7 +138,10 @@ pub fn run() -> iced::Result {
     let _ = std::fs::remove_dir_all(files_here::copies());
     if laptop::is_one() {
         laptop::claim();
-        laptop::on_closed(|| app::post(app::External::Closed));
+        laptop::on_closed(|| {
+            app::post(app::External::Closed);
+            app::listens()
+        });
         if laptop::number() == 0 {
             std::thread::spawn(prune);
         }

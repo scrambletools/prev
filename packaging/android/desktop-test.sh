@@ -138,11 +138,15 @@ finds "the Markdown in it" ".*Edit source.*|.*[Ss]ource.*"
 shot 05-second-window
 click ".*Edit source.*|.*[Ss]ource.*"
 shot 06-source
+adb shell log -t prev-test typing
 adb shell input text Typed
 sleep 5
+adb shell input text Again
+sleep 5
+adb shell log -t prev-test typed
 shot 07-typed
 start=$(head_of 2000 Planting-plan.md | tr -d '\r')
-if grep -q Typed <<<"$start"; then ok saving; else bad "saving: the file starts with ${start:0:60}"; fi
+if grep -q TypedAgain <<<"$start"; then ok saving; else bad "saving: the file starts with ${start:0:60}"; fi
 keys $ctrl 51
 window :window1 closed "closing the second window"
 window "" open "the first window stays"
@@ -197,15 +201,14 @@ shot 14-files
 read -r x y <<<"$(place "Evening-sail.jpg")"
 echo "from ${x:-?} ${y:-?} to the window at ${x1:-?} ${y1:-?} ${x2:-?} ${y2:-?}"
 if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
-    adb shell input mouse tap "$x" "$y"
-    sleep "$wait"
-    adb shell input mouse motionevent DOWN "$x" "$y"
-    for step in 1 2 3 4 5 6 7 8; do
-        adb shell input mouse motionevent MOVE $((x + (x1 + 30 - x) * step / 8)) $((y + ((y1 + y2) / 2 - y) * step / 8))
-    done
+    # A finger's drag, as this mouse presses no button that the Files app knows.
+    adb shell log -t prev-test dragging
+    adb shell input touchscreen draganddrop "$x" "$y" $((x1 + 30)) $(((y1 + y2) / 2)) 4000 &
+    sleep 3
     shot 14-dragged
-    adb shell input mouse motionevent UP $((x1 + 30)) $(((y1 + y2) / 2))
+    wait $!
     sleep "$wait"
+    adb shell log -t prev-test dragged
     shot 14-dropped
     adb shell am start --user "$user" -n "$app/run.prev.MainActivity" >/dev/null
     finds "a file dragged in from another app" ".*Crop.*"
@@ -226,8 +229,10 @@ finds "a file chosen in it" ".*Rotate.*|.*Crop.*|.*Inspector.*"
 sed -n 's/.* \(name: ".*"\|backend: [A-Z].*\),\r*$/drawn with \1/p' "$results/log.txt" | sort -u
 grep -E "FATAL EXCEPTION|panicked at|Fatal signal|ANR in $app|a call to Java" "$results/log.txt" && failed=1
 if [ -n "${PICTURES_IN_LOG:-}" ]; then
-    grep -iE "DragState|DragDrop|drag and drop|Failed to free" "$results/log.txt" | cut -c1-240 | tail -30 || true
-    grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -150 || true
+    for part in typing/typed dragging/dragged; do
+        sed -n "/prev-test: ${part%/*}/,/prev-test: ${part#*/}/p" "$results/log.txt" | grep -v RustStd | cut -c1-200 | head -250
+    done || true
+    grep -E "RustStd|AndroidRuntime|prev *:|ActivityManager.*$app|START u0" "$results/log.txt" | cut -c1-260 | tail -60 || true
     echo "pictures, in base64:"
     2>/dev/null montage -label '%t' "$results"/*.png -resize 900x -geometry +4+4 -tile 3x -quality 70 jpg:- | base64 -w 4000
 fi
