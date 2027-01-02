@@ -9,6 +9,10 @@ on:
       - .github/workflows/app-store.yml
       - packaging/macos/**
       - packaging/app-store/**
+      - '!packaging/app-store/listing/**'
+      - '!packaging/app-store/macos/**'
+      - '!packaging/app-store/ios/**'
+      - '!packaging/app-store/documents/**'
       - scripts/fetch-tessdata.sh
       - crates/prev-store/src/sandbox.rs
       - Cargo.lock
