@@ -22,6 +22,6 @@ If you add an AI model of your own, from a provider you choose or a server you r
 
 Privacy
 
-prev has no accounts or ads, and it does not track you. Files stay on your device unless you share them or use the assistant with an online model.
+prev has no accounts or ads, and it does not track you. It sends your files nowhere unless you share them or use the assistant with a model on another computer.
 
 prev speaks 38 languages.
