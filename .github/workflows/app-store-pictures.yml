@@ -12,7 +12,7 @@ on:
         description: Languages of i18n/, with spaces between them
         default: en
       intel:
-        description: Take the Mac's on an Intel Mac, when GitHub is short of the others
+        description: Take them on an Intel Mac, when GitHub is short of the others
         type: boolean
         default: false
 
@@ -62,13 +62,13 @@ jobs:
 
   ios:
     if: inputs.devices != 'Mac'
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim
+          targets: ${{ inputs.intel && 'x86_64-apple-ios' || 'aarch64-apple-ios-sim' }}
       - uses: Swatinem/rust-cache@v2
       - run: packaging/ios/bundle.sh --simulator
       - run: brew install xcodegen

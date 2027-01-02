@@ -17,9 +17,12 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-case $kind in
-    simulator) triple=aarch64-apple-ios-sim; sdk=iphonesimulator; platform=iPhoneSimulator; pdfium=ios-simulator-arm64 ;;
-    device) triple=aarch64-apple-ios; sdk=iphoneos; platform=iPhoneOS; pdfium=ios-device-arm64 ;;
+machine=arm64
+[ "$kind" != simulator ] || machine=$(uname -m)
+case $kind-$machine in
+    simulator-x86_64) triple=x86_64-apple-ios; sdk=iphonesimulator; platform=iPhoneSimulator; pdfium=ios-simulator-x64 ;;
+    simulator-arm64) triple=aarch64-apple-ios-sim; sdk=iphonesimulator; platform=iPhoneSimulator; pdfium=ios-simulator-arm64 ;;
+    device-arm64) triple=aarch64-apple-ios; sdk=iphoneos; platform=iPhoneOS; pdfium=ios-device-arm64 ;;
     *) echo "usage: bundle.sh --simulator|--device [--out DIR]" >&2; exit 2 ;;
 esac
 
@@ -80,7 +83,7 @@ cat >"$app/Info.plist" <<EOF
     <key>DTXcodeBuild</key><string>$xcode_build</string>
     <key>DTCompiler</key><string>com.apple.compilers.llvm.clang.1_0</string>
     <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
-    <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
+    <key>UIRequiredDeviceCapabilities</key><array><string>$machine</string><string>metal</string></array>
     <key>UILaunchScreen</key><dict/>
     <key>UIApplicationSupportsIndirectInputEvents</key><true/>
     <key>UIApplicationSceneManifest</key>
