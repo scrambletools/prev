@@ -28,7 +28,6 @@ tablets. What differs comes from the systems:
 | Recent files | Every file opened from Files or another app | Not those of an app that lets prev read its file only once |
 | Saving to the file itself | Works for files opened from Files or another app | Mail and some other apps let prev only read a file, so prev offers to save a copy after the first edit |
 | Accent color | Chosen in prev | Android's own, unless prev's settings turn that off |
-| Enter on the keyboard while typing lines | Says return | Shows a check mark, and starts a line all the same, until scramble-ui can say otherwise |
 | Sharing text from another app | Only files reach prev | Only files. prev is not offered for plain text files there, as Android can't tell them from words someone selected |
 | A model server without HTTPS | Works on the home network | Left out on purpose: Android asks for HTTPS everywhere |
 | Settings on a new phone | Come with an iCloud backup | Start anew |
