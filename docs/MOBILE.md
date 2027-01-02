@@ -26,6 +26,9 @@ tablets. What differs comes from the systems:
 | Saving an exported file | Goes to prev's folder in Files | Android asks where. Several pictures at once go to `Download/prev`; Android 9 asks where to put one archive |
 | Saving a picture to the photo library | Save Image in the share sheet | Export it to a folder of pictures, as Android's share sheet has nothing to save it with |
 | Recent files | Every file opened from Files or another app | Not those of an app that lets prev read its file only once |
+| Saving to the file itself | Works for files opened from Files or another app | Mail and some other apps let prev only read a file, so prev offers to save a copy after the first edit |
+| Accent color | Chosen in prev | Android's own, unless prev's settings turn that off |
+| Enter on the keyboard while typing lines | Says return | Shows a check mark, and starts a line all the same, until scramble-ui can say otherwise |
 | Sharing text from another app | Only files reach prev | Only files. prev is not offered for plain text files there, as Android can't tell them from words someone selected |
 | A model server without HTTPS | Works on the home network | Not yet: scramble-ui allows only HTTPS there |
 | Settings on a new phone | Come with an iCloud backup | Start anew |
