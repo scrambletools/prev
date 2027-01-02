@@ -7,6 +7,7 @@
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as xml
 from pathlib import Path
@@ -16,6 +17,7 @@ ROOT = HERE.parent.parent
 DOCUMENTS = HERE.parent / "app-store/documents"
 APP = "run.prev"
 REGIONS = {"he": "he-IL", "nb": "nb-NO", "zh-CN": "zh-Hans-CN", "zh-TW": "zh-Hant-TW", "en": "en-US"}
+PHOTO = {"image-contrast": 0.56, "image-saturation": 0.6, "image-temperature": 0.57}
 TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".md": "text/markdown"}
 
 
@@ -38,6 +40,8 @@ class Device:
         self.user = int(shell("am get-current-user"))
         self.downloads = f"/data/media/{self.user}/Download"
         self.data = f"/data/user/{self.user}/{APP}"
+        self.density = int(re.findall(r"\d+", shell("wm density"))[-1])
+        self.width, self.height = map(int, re.findall(r"\d+", shell("wm size"))[-2:])
         self.pointer = "input mouse tap" if self.desktop else "input tap"
 
     def start(self, *arguments):
@@ -96,6 +100,7 @@ def demo(command, *values):
 
 
 def tidy():
+    demo("exit")
     demo("enter")
     demo("clock", "-e hhmm 1000")
     demo("battery", "-e level 100 -e plugged false")
@@ -125,11 +130,14 @@ def speak(language):
 
 def settle():
     folder = f"{device.data}/files/.config"
-    lines = 'system-accent = false\\naccent-color = \\"#757575\\"\\nauto-hide-toolbar = true\\n'
+    with tempfile.NamedTemporaryFile("w", suffix=".toml") as file:
+        file.write('system-accent = false\naccent-color = "#757575"\nauto-hide-toolbar = true\n')
+        file.flush()
+        adb("push", file.name, "/data/local/tmp/prev.toml")
     shell(
-        f"owner=$(stat -c %u:%g {device.data}); mkdir -p {folder}; printf '{lines}' > {folder}/prev.toml;"
-        f" cp {folder}/prev.toml {folder}/prev-dev.toml; chown -R $owner {device.data}/files;"
-        f" chcon -R $(stat -c %C {device.data}) {device.data}/files"
+        f"owner=$(stat -c %u:%g {device.data}); mkdir -p {folder};"
+        f" for name in prev prev-dev; do cat /data/local/tmp/prev.toml > {folder}/$name.toml; done;"
+        f" chown -R $owner {device.data}/files; chcon -R $(stat -c %C {device.data}) {device.data}/files"
     )
 
 
@@ -167,8 +175,16 @@ class Scenes:
         if device.desktop:
             shell("input keycombination 117 70")
             time.sleep(4)
-            width, height = map(int, re.findall(r"\d+", shell("wm size"))[:2])
-            tap(width // 2, height * 97 // 100 - 200)
+            tap(device.width // 2, device.height * 92 // 100)
+
+    def slide(self, key, share):
+        """Puts the slider under a name at a share of its width."""
+        seen = [(names, box) for names, box in nodes()]
+        x1, y1, _, y2 = next(box for names, box in seen if self.words[key] in map(bare, names))
+        right = max(
+            box[2] for names, box in seen for name in names if re.fullmatch(r"[+\-−]?\d+[.,]\d+", bare(name)) and box[1] < y2 and box[3] > y1
+        )
+        tap(round(x1 + (right - x1) * share), (y1 + y2) // 2 + 30 * device.density // 160)
 
     def press(self, key):
         press(self.words[key])
@@ -187,6 +203,8 @@ class Scenes:
         shell("cmd uimode night yes")
         self.give("Evening-sail.jpg")
         self.press("image-adjust-color-tool")
+        for key, share in PHOTO.items():
+            self.slide(key, share)
         self.take("3-photo")
         shell("cmd uimode night no")
 
@@ -195,14 +213,6 @@ class Scenes:
         self.take("4-markdown")
         self.press("menu-edit")
         self.take("6-markdown-editing")
-
-    def start(self):
-        shell(f"am force-stop {APP}")
-        device.start()
-        time.sleep(5)
-        tidy()
-        self.fill()
-        self.take("7-start")
 
     def split(self):
         self.give("Annual-report.pdf")
@@ -223,8 +233,7 @@ def main():
     device = Device()
     print(f"user {device.user}, {'a computer' if device.desktop else 'a phone or tablet'}", flush=True)
     adb("install", "-r", apk)
-    size, density = (re.findall(r"\d+", shell(f"wm {what}"))[:2] for what in ("size", "density"))
-    wide = min(map(int, size)) * 160 // int(density[0]) >= 700
+    wide = min(device.width, device.height) * 160 // device.density >= 700
     picture = [] if device.desktop else [DOCUMENTS / "prepared" / ("tablet" if wide else "phone") / "Evening sail.jpg"]
     shell(f"mkdir -p {device.downloads}")
     for file in [*DOCUMENTS.glob("*.*"), *DOCUMENTS.glob("prepared/*.pdf"), *picture]:
@@ -237,7 +246,7 @@ def main():
         shell(f"pm clear --user {device.user} {APP}")
         settle()
         scenes = Scenes(language, results / language)
-        own = [scenes.split] if device.desktop else [scenes.start]
+        own = [scenes.split] if device.desktop else []
         for scene in (scenes.form, scenes.report, scenes.photo, scenes.markdown, *own):
             try:
                 scene()
