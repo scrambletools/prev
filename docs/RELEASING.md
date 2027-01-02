@@ -117,17 +117,19 @@ Builds without it are development builds.
 
 This has not been done with a real release yet.
 
-1. Wait for the Release run on the version's tag to succeed. The draft then
-   has every file but the Android one, and `SHA256SUMS`.
+1. Tell the policy project when you tag. It uploads no newer test build to
+   Google Play until the release is out. Wait for the Release run on the
+   version's tag to succeed. The draft then has every file but the Android
+   one, and `SHA256SUMS`.
 2. Run the workflow Google Play package on the tag,
    `gh workflow run google-play.yml --ref vX.Y.Z`. The run's number is the
    bundle's version code, so it is higher than every earlier test build's.
-   Make no other Android test build until the release is published, or the
-   test build's code would be the higher one.
+   The signed bundle is kept for 30 days. Never rebuild it or re-run that
+   run once it has passed: Google Play needs this same bundle again for the
+   release, and refuses another with a version code it has had.
 3. Send the policy project the version and both runs, Release and Google Play
-   package, the same day: the signed bundle is kept for only 1 day. It uploads
-   the bundle to Google Play's internal testing, and that upload's run keeps the
-   APK that Google signed as `android-apk` for 7 days.
+   package. It uploads the bundle to Google Play's internal testing, and that
+   upload's run keeps the APK that Google signed as `android-apk` for 7 days.
 4. Add that APK to the draft as `prev-X.Y.Z-android.apk`, and its line to
    `SHA256SUMS`, leaving the other lines as they are. `update.json` and its
    signature stay as they are: they name only the files prev updates itself
@@ -291,7 +293,8 @@ which holds up nothing else.
 The store's prev is `run.prev`; the trial to install by hand is
 `run.prev.trial`, so a phone can hold both. The workflow Google Play package
 is run by hand, for a release on its tag, tries the bundle in an emulator and keeps
-`google-play-package`, signed with prev's upload key, for a day. Its number
+`google-play-package`, signed with prev's upload key, for a day, or
+30 days from a version's tag. Its number
 in Google Play is the run's number. Google Play signs what people install
 with a key of its own. Nothing is uploaded from here.
 
