@@ -323,7 +323,8 @@ class Scenes:
         self.give("Planting-plan.md")
         if device.desktop:
             for _ in range(3):
-                self.press("pdf-zoom-in")
+                self.press("markdown-larger-text")
+            tap(device.width * 97 // 100, device.height // 2)
         self.take("4-markdown")
 
 
