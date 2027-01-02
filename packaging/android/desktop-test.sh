@@ -154,6 +154,8 @@ shot 07-typed
 start=$(head_of 2000 Planting-plan.md | tr -d '\r')
 if grep -q TypedAgain <<<"$start"; then ok saving; else bad "saving: the file starts with ${start:0:60}"; fi
 keys $ctrl 51
+# A busy emulator loses keys.
+runs :window1 && { sleep 20; runs :window1 && keys $ctrl 51; }
 window :window1 closed "closing the second window"
 window "" open "the first window stays"
 shot 08-first-window
@@ -222,7 +224,7 @@ if [ -n "${y:-}" ] && [ -n "${y2:-}" ]; then
     # The Files app drags only with a button pressed, which `input mouse` does not say.
     adb shell log -t prev-test dragging
     python3 - "$x" "$y" $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) "$results/14-dragged.png" <<'PYTHON' || true
-import json, struct, subprocess, sys, tempfile, time
+import json, re, subprocess, sys, tempfile, time
 
 x, y, to_x, to_y = map(int, sys.argv[1:5])
 SETS = {"UI_SET_EVBIT": ["EV_KEY", "EV_REL"], "UI_SET_KEYBIT": ["BTN_LEFT", "BTN_RIGHT"], "UI_SET_RELBIT": ["REL_X", "REL_Y"]}
@@ -273,59 +275,21 @@ class Mouse:
         lines.seek(0)
         return subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=lines)
 
-def screen():
-    data = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, check=True).stdout
-    width, height = struct.unpack("<II", data[:8])
-    return width, data[len(data) - width * height * 4:]
-
 mouse = Mouse()
 mouse.corner()
-mouse.wait(10000)
 mouse.move(150, 150)
-mouse.wait(12000)
-runs = mouse.start()
-time.sleep(11)
-width, before = screen()
-time.sleep(10)
-_, after = screen()
-runs.wait()
-changed = []
-for row in range(80, 1000):
-    start = row * width * 4
-    if before[start:start + 2000] != after[start:start + 2000]:
-        changed += [(column, row) for column in range(500)
-                    if before[start + column * 4:start + column * 4 + 4] != after[start + column * 4:start + column * 4 + 4]]
-if not changed:
-    sys.exit("the pointer is not seen")
-left, top = min(place[0] for place in changed), min(place[1] for place in changed)
-print("the pointer came to", left, top)
+mouse.start().wait()
 
-# The longest run of one color in it, which finds it again.
-def pixels(data, column, row, count):
-    start = (row * width + column) * 4
-    return data[start:start + count * 4]
-
-best = (0, 0, 0)
-for column, row in changed:
-    color = pixels(after, column, row, 1)
-    count = 1
-    while pixels(after, column + count, row, 1) == color and count < 60:
-        count += 1
-    if count < 60:
-        best = max(best, (count, column, row))
-count, column, row = best
-lines = [(line, pixels(after, column - 2, row + line, count + 4)) for line in (-3, 0, 3)]
-print("its longest line is", count, "at", column - left, row - top)
-
+# Where Android last saw the mouse, which looks different over different things.
 def pointer():
-    _, now = screen()
-    at = now.find(lines[1][1])
-    while at >= 0:
-        here, there = at // 4 % width, at // 4 // width
-        if at % 4 == 0 and all(pixels(now, here, there + line, count + 4) == said for line, said in lines):
-            return here + 2 - (column - left), there - (row - top)
-        at = now.find(lines[1][1], at + 4)
-    return None
+    said = subprocess.run(["adb", "shell", "dumpsys", "input"], capture_output=True, text=True).stdout
+    places = [re.findall(r"pointers=\[0: \(([\d.]+), ([\d.]+)\)", line)
+              for line in said.splitlines() if "source=MOUSE" in line]
+    places = [place[0] for place in places if place]
+    if not places:
+        print("\n".join(line[:400] for line in said.splitlines() if re.search("MOUSE|[Cc]ursor|[Pp]ointerX", line)))
+        sys.exit("Android does not say where the mouse is")
+    return tuple(round(float(part)) for part in places[-1])
 
 def steer(mouse_at, goal):
     for _ in range(8):
@@ -338,11 +302,9 @@ def steer(mouse_at, goal):
         mouse.start().wait()
         time.sleep(2)
         mouse_at = pointer()
-        if mouse_at is None:
-            sys.exit("the pointer is not found again")
     sys.exit("the pointer does not get there")
 
-steer(pointer() or (left, top), (x, y))
+steer(pointer(), (x, y))
 mouse = Mouse()
 mouse.button(1)
 mouse.button(0)
