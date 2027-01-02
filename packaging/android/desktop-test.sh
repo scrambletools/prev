@@ -234,6 +234,8 @@ class Mouse:
         self.say(command="register", name="Mouse", vid=0x18d1, pid=0x1234, bus="usb",
                  configuration=[{"type": kind, "data": codes} for kind, codes in SETS.items()])
         self.wait(5000)
+
+    def corner(self):
         for _ in range(3):
             self.by(-4000, -4000)
             self.wait(200)
@@ -254,7 +256,6 @@ class Mouse:
         self.inject("EV_KEY", "BTN_LEFT", down)
         self.wait(500)
 
-    # In strokes as long as the one that is measured, as Android moves it farther the longer it goes on.
     def move(self, x, y):
         strokes = -(-max(abs(x), abs(y)) // 150)
         steps = strokes * 15
@@ -278,6 +279,7 @@ def screen():
     return width, data[len(data) - width * height * 4:]
 
 mouse = Mouse()
+mouse.corner()
 mouse.wait(10000)
 mouse.move(150, 150)
 mouse.wait(12000)
@@ -296,16 +298,57 @@ for row in range(80, 1000):
 if not changed:
     sys.exit("the pointer is not seen")
 left, top = min(place[0] for place in changed), min(place[1] for place in changed)
-scale = (left + top) / 300
-print("the pointer came to", left, top, "so", scale, "for each unit")
+print("the pointer came to", left, top)
 
+# The longest run of one color in it, which finds it again.
+def pixels(data, column, row, count):
+    start = (row * width + column) * 4
+    return data[start:start + count * 4]
+
+best = (0, 0, 0)
+for column, row in changed:
+    color = pixels(after, column, row, 1)
+    count = 1
+    while pixels(after, column + count, row, 1) == color and count < 60:
+        count += 1
+    if count < 60:
+        best = max(best, (count, column, row))
+count, column, row = best
+lines = [(line, pixels(after, column - 2, row + line, count + 4)) for line in (-3, 0, 3)]
+print("its longest line is", count, "at", column - left, row - top)
+
+def pointer():
+    _, now = screen()
+    at = now.find(lines[1][1])
+    while at >= 0:
+        here, there = at // 4 % width, at // 4 // width
+        if at % 4 == 0 and all(pixels(now, here, there + line, count + 4) == said for line, said in lines):
+            return here + 2 - (column - left), there - (row - top)
+        at = now.find(lines[1][1], at + 4)
+    return None
+
+def steer(mouse_at, goal):
+    for _ in range(8):
+        far = (goal[0] - mouse_at[0], goal[1] - mouse_at[1])
+        print("the pointer is at", *mouse_at, "and goes to", *goal)
+        if max(map(abs, far)) < 30:
+            return
+        mouse = Mouse()
+        mouse.move(round(far[0] / 2.2), round(far[1] / 2.2))
+        mouse.start().wait()
+        time.sleep(2)
+        mouse_at = pointer()
+        if mouse_at is None:
+            sys.exit("the pointer is not found again")
+    sys.exit("the pointer does not get there")
+
+steer(pointer() or (left, top), (x, y))
 mouse = Mouse()
-mouse.move(round(x / scale), round(y / scale))
 mouse.button(1)
 mouse.button(0)
 mouse.wait(2000)
 mouse.button(1)
-mouse.move(round((to_x - x) / scale), round((to_y - y) / scale))
+mouse.move(round((to_x - x) / 2.4), round((to_y - y) / 2.4))
 mouse.wait(8000)
 mouse.button(0)
 mouse.wait(4000)
