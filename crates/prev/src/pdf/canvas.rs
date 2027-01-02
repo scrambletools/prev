@@ -556,7 +556,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 let color = style.color?;
                 Some(overlay::color(color, style.opacity.clamp(0.0, 1.0)))
             };
-            if let Some(typed) = viewer.typed_box(page) {
+            if let Some(typed) = viewer.typed_box(page).filter(|typed| !typed.on_page) {
                 match (typed.without, typed.before) {
                     (Some((without, area)), _) => draw(renderer, without, area),
                     (None, Some(before)) => {
@@ -776,7 +776,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 && let Some(mapping) = mapping_for(*page)
             {
                 let shown = colors::annotation(viewer.colors, typed.shown);
-                overlay::text_box_border(&mut frame, &shown, &mapping);
+                if !typed.on_page {
+                    overlay::text_box_border(&mut frame, &shown, &mapping);
+                }
                 overlay::selection_around(&mut frame, &shown, &mapping, viewer.device_scale);
             }
             if let Some(lift) = viewer.lift_images(*page)
@@ -794,7 +796,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for PageCanvas<'_, Message>
                 Some((_, moved)) if moved.id == annotation.id => moved,
                 _ => annotation,
             };
-            if viewer.edit.text.is_none() {
+            if viewer.edit.text.is_none() && viewer.typed_box(page).is_none() {
                 overlay::selection(&mut frame, shown, &mapping, viewer.device_scale);
             }
         }

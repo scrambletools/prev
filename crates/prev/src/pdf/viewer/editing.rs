@@ -67,9 +67,19 @@ pub struct TypedBox<'a> {
     /// Where the page still has it, if it shows anything there.
     pub before: Option<Rect>,
     pub without: Option<(&'a ImageHandle, Rect)>,
+    /// The page still shows the box as it was.
+    pub on_page: bool,
 }
 
 impl TextEdit {
+    /// Whether the page still shows the box itself, until there is an image of the page without it.
+    pub fn on_page(&self) -> bool {
+        self.annotation.kind == Kind::FreeText
+            && !self.fresh
+            && !self.unliftable
+            && self.lift.is_none()
+    }
+
     /// Whether any of the selected text, or of all of it when none is
     /// selected, has a color other than the box's.
     pub fn has_own_color(&self) -> bool {
@@ -199,6 +209,8 @@ pub struct Editing {
     pub(super) drag: Option<Drag>,
     pub history: History,
     pub text: Option<TextEdit>,
+    /// The text box last typed in, shown until the page has it.
+    typed: Option<TextEdit>,
     pub field: Option<FieldEdit>,
     /// A drop-down field whose choices are showing.
     pub choice: Option<(usize, Field)>,
@@ -396,6 +408,10 @@ fn draft_margin(annotation: &Annotation) -> f32 {
 }
 
 impl Editing {
+    pub(super) fn forget_typed(&mut self) {
+        self.typed = None;
+    }
+
     /// Drops images kept for a drag, when page numbers change.
     pub(super) fn forget_kept_lift(&mut self) {
         self.lift_kept = None;
@@ -423,6 +439,7 @@ impl Default for Editing {
             field: None,
             choice: None,
             area: None,
+            typed: None,
             lift: None,
             lift_kept: None,
             swipes: Vec::new(),
@@ -1058,13 +1075,30 @@ impl PdfViewer {
         {
             return None;
         }
-        let (lift, task) = self.render_lift(edit.page, &edit.before);
+        let (page, before) = (edit.page, &edit.before);
+        let kept = self.edit.lift_kept.take_if(|kept| {
+            kept.page == page
+                && kept.id == before.id
+                && kept.original == before.rect
+                && kept.images.is_some()
+                && fits(kept)
+        });
+        if kept.is_some() {
+            self.edit.text.as_mut()?.lift = kept;
+            return None;
+        }
+        let (lift, task) = self.render_lift(page, before);
         self.edit.text.as_mut()?.lifting = Some(lift);
         Some(task)
     }
 
+    /// The text being typed, or just typed and not on the page yet.
+    pub fn typed_text(&self) -> Option<&TextEdit> {
+        self.edit.text.as_ref().or(self.edit.typed.as_ref())
+    }
+
     pub fn typed_box(&self, page: usize) -> Option<TypedBox<'_>> {
-        let edit = self.edit.text.as_ref().filter(|edit| edit.page == page)?;
+        let edit = self.typed_text().filter(|edit| edit.page == page)?;
         if edit.annotation.kind != Kind::FreeText {
             return None;
         }
@@ -1078,6 +1112,7 @@ impl PdfViewer {
             shown: &edit.annotation,
             before: shows.then_some(before.rect),
             without,
+            on_page: edit.on_page(),
         })
     }
 
@@ -1418,6 +1453,13 @@ impl PdfViewer {
 
     /// Ends the lift once the page shows the annotation in its new place.
     pub(super) fn settle_lift(&mut self) {
+        if let Some(typed) = &self.edit.typed
+            && let Some(lift) = &typed.lift
+            && self.generation(typed.page) > lift.generation
+            && self.page_tiles_ready(typed.page)
+        {
+            self.edit.typed = None;
+        }
         let Some(lift) = &self.edit.lift else {
             return;
         };
@@ -1775,6 +1817,7 @@ impl PdfViewer {
             return false;
         }
         self.edit.selected = Some((page, annotation.id.clone()));
+        self.edit.typed = None;
         self.edit.text = Some(TextEdit {
             page,
             before: annotation.clone(),
@@ -1816,7 +1859,9 @@ impl PdfViewer {
         if text.trim().is_empty() && (edit.fresh || before.kind == Kind::FreeText) {
             // Empty text boxes and new empty notes go away, as in Preview.
             self.edit.selected = None;
-            return self.remove(edit.page, before);
+            let page = edit.page;
+            self.edit.typed = edit.lift.is_some().then_some(edit);
+            return self.remove(page, before);
         }
         // The editor kept the runs in step; the trimmed end goes from
         // them as from the text.
@@ -1839,7 +1884,13 @@ impl PdfViewer {
             after.rect = edit.room;
             after.rect = with_room(&after);
         }
-        self.change(edit.page, before, after, None, None)
+        let page = edit.page;
+        if edit.lift.is_some() {
+            edit.runs = after.runs.clone();
+            edit.annotation = after.clone();
+            self.edit.typed = Some(edit);
+        }
+        self.change(page, before, after, None, None)
     }
 
     /// The page something pasted at `at`, in document space, goes on: the
@@ -1986,6 +2037,7 @@ impl PdfViewer {
         let edited = match result {
             Ok(edited) => edited,
             Err(error) => {
+                self.edit.typed = None;
                 self.requests.push(Request::Notice(crate::fl!(
                     "markup-change-failed",
                     error = error

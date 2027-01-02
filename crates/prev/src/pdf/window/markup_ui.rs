@@ -1083,22 +1083,28 @@ impl PdfWindow {
                 .height(Fill)
                 .into()
         };
-        if let Some(edit) = &viewer.edit.text {
+        if let Some(edit) = viewer.typed_text() {
+            let typing = viewer.edit.text.is_some();
             let annotation = &edit.annotation;
             let origin = to_view(
                 edit.page,
                 prev_pdf::geometry::Point::new(annotation.rect.x0, annotation.rect.y0),
             )?;
-            let editor = text_editor(&edit.content)
+            let mut editor = text_editor(&edit.content)
                 .id(self.text_editor_id.clone())
-                .compose_in_place(true)
-                .on_action(|action| Message::Edit(EditMessage::TextAction(action)));
+                .compose_in_place(true);
+            if typing {
+                editor = editor.on_action(|action| Message::Edit(EditMessage::TextAction(action)));
+            }
             if annotation.kind == Kind::FreeText {
                 let shown = colors::annotation(viewer.colors, annotation);
                 let runs = colors::runs(viewer.colors, &edit.runs);
                 let paper = colors::page(viewer.colors);
                 let font = page_face(annotation.style.font);
-                let opacity = shown.style.opacity.clamp(0.0, 1.0);
+                let opacity = match edit.on_page() {
+                    true => 0.0,
+                    false => shown.style.opacity.clamp(0.0, 1.0),
+                };
                 let text_color = ui::faded(to_color(shown.style.text_color), opacity);
                 let lines = crate::pdf::rich_editor::Lines::new(&runs, font, opacity);
                 let editor = editor
@@ -1162,6 +1168,10 @@ impl PdfWindow {
                     .width(Fill)
                     .height(Fill)
                     .clip(true);
+                if !typing {
+                    // Another parent, so the editor starts without focus or caret.
+                    return Some(container(field).into());
+                }
                 return Some(match &self.touch {
                     Some(_) => field.into(),
                     None => {
@@ -1711,8 +1721,7 @@ mod tests {
         }
     }
 
-    /// A page with `annotation`, its text replaced with `text` and still being typed in.
-    fn typing(text: &str, zoom: f32, annotation: Annotation) -> Stage<PdfWindow> {
+    fn with_box(zoom: f32, annotation: Annotation) -> Stage<PdfWindow> {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("pages.pdf");
         std::fs::write(&path, test_support::blank_pdf()).unwrap();
@@ -1727,39 +1736,44 @@ mod tests {
         let back = PdfMessage::ScrollBy { dx: -x, dy: -y };
         let task = stage.play.update(Message::Viewer(back));
         stage.run(vec![task]);
-        let rect = annotation.rect;
         let add = AgentEdit::Add {
             page: 0,
             annotation,
         };
         edited(&mut stage, EditMessage::Agent(Box::new(add)));
         stage.point_at(1.0, 1.0);
-        let place = viewer(&stage).layout.to_document(0, rect.center()).unwrap();
-        for clicks in [1, 2] {
-            for message in [
-                PdfMessage::Press {
-                    x: place.0,
-                    y: place.1,
-                    clicks,
-                },
-                PdfMessage::Release {
-                    x: place.0,
-                    y: place.1,
-                },
-            ] {
-                let task = stage.play.update(Message::Viewer(message));
-                stage.run(vec![task]);
-            }
-        }
+        stage
+    }
+
+    fn click(stage: &mut Stage<PdfWindow>, rect: Rect, clicks: u8) -> Vec<Task<Message>> {
+        let (x, y) = viewer(stage).layout.to_document(0, rect.center()).unwrap();
+        [
+            PdfMessage::Press { x, y, clicks },
+            PdfMessage::Release { x, y },
+        ]
+        .map(|message| stage.play.update(Message::Viewer(message)))
+        .into()
+    }
+
+    fn type_over(stage: &mut Stage<PdfWindow>, text: &str) {
         let paste = text_editor::Edit::Paste(Arc::new(text.into()));
-        edited(
-            &mut stage,
-            EditMessage::TextAction(text_editor::Action::SelectAll),
-        );
-        edited(
-            &mut stage,
-            EditMessage::TextAction(text_editor::Action::Edit(paste)),
-        );
+        for action in [
+            text_editor::Action::SelectAll,
+            text_editor::Action::Edit(paste),
+        ] {
+            edited(stage, EditMessage::TextAction(action));
+        }
+    }
+
+    /// A page with `annotation`, its text replaced with `text` and still being typed in.
+    fn typing(text: &str, zoom: f32, annotation: Annotation) -> Stage<PdfWindow> {
+        let rect = annotation.rect;
+        let mut stage = with_box(zoom, annotation);
+        for clicks in [1, 2] {
+            let tasks = click(&mut stage, rect, clicks);
+            stage.run(tasks);
+        }
+        type_over(&mut stage, text);
         stage
     }
 
@@ -1911,5 +1925,74 @@ mod tests {
         };
         assert_eq!(ink(&composed, &composing), 0);
         assert!(ink(&composing, &composed) > 20, "no underline");
+    }
+    #[test]
+    fn a_text_box_never_goes_blank_as_typing_starts_and_ends() {
+        let rect = Rect::new(60.0, 60.0, 260.0, 100.0);
+        let mut annotation = Annotation::new(new_id(), Kind::FreeText, rect);
+        annotation.contents = "Some words in a box".into();
+        annotation.style.font_size = 14.0;
+        annotation.style.text_color = Rgb::new(1.0, 0.0, 0.0);
+        annotation.style.color = None;
+        let behind = Rect::new(40.0, 40.0, 280.0, 160.0);
+        let mut behind = Annotation::new(new_id(), Kind::Square, behind);
+        behind.style.color = Some(Rgb::new(1.0, 1.0, 0.7));
+        behind.style.fill = Some(Rgb::new(1.0, 1.0, 0.7));
+        for hurried in [false, true] {
+            let mut stage = with_box(1.7, behind.clone());
+            let add = AgentEdit::Add {
+                page: 0,
+                annotation: annotation.clone(),
+            };
+            edited(&mut stage, EditMessage::Agent(Box::new(add)));
+            // Drawing it once says where the page is.
+            stage.picture(&Theme::Light, 1.0);
+            let inside = {
+                let (viewer, origin) = (viewer(&stage), stage.play.canvas_bounds.get());
+                let corner = |x, y| {
+                    let point = prev_pdf::geometry::Point::new(x, y);
+                    let (x, y) = viewer.layout.to_document(0, point).unwrap();
+                    let (x, y) = (x - viewer.view.x + origin.x, y - viewer.view.y + origin.y);
+                    (x as u32, y as u32)
+                };
+                let (from, to) = (corner(66.0, 66.0), corner(254.0, 94.0));
+                (from.0..to.0, from.1..to.1)
+            };
+            let looks = |stage: &mut Stage<PdfWindow>| {
+                let picture = stage.picture(&Theme::Light, 1.0);
+                let places = || {
+                    let (across, down) = inside.clone();
+                    down.flat_map(move |y| across.clone().map(move |x| (x, y)))
+                };
+                let white = places().filter(|(x, y)| picture.get_pixel(*x, *y)[2] > 220);
+                let ink = places().filter(|(x, y)| red(&picture, *x, *y));
+                (ink.count(), white.count())
+            };
+            let (ink, white) = looks(&mut stage);
+            assert!(ink > 200 && white == 0, "{ink}, {white}");
+            let mut tasks = click(&mut stage, rect, 1);
+            if !hurried {
+                stage.run(std::mem::take(&mut tasks));
+            }
+            tasks.extend(click(&mut stage, rect, 2));
+            let mut seen = Vec::new();
+            stage.run_seen(tasks, |stage| seen.push(looks(stage)));
+            assert!(viewer(&stage).edit.text.is_some());
+            let steady = |seen: &[(usize, usize)], ink: usize| {
+                seen.iter()
+                    .all(|(now, white)| *now > ink * 3 / 4 && *white == 0)
+            };
+            assert!(steady(&seen, ink), "{ink} before, then {seen:?}");
+
+            let longer = "Some words in a box, and now there are about twice as many";
+            type_over(&mut stage, longer);
+            let (more, _) = looks(&mut stage);
+            assert!(more > ink * 3 / 2, "{ink}, {more}");
+            let done = stage.play.update(edit(EditMessage::Deselect));
+            let mut seen = Vec::new();
+            stage.run_seen(vec![done], |stage| seen.push(looks(stage)));
+            assert!(steady(&seen, more), "{more} typed, then {seen:?}");
+            assert!(viewer(&stage).typed_text().is_none());
+        }
     }
 }

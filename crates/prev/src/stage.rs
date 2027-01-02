@@ -150,6 +150,12 @@ impl<P: Play> Stage<P> {
 
     /// Runs tasks, and those their answers lead to, until none are left.
     pub fn run(&mut self, tasks: Vec<Task<P::Message>>) {
+        self.run_seen(tasks, |_| {});
+    }
+
+    /// As `run`, with a look at every state on the way.
+    pub fn run_seen(&mut self, tasks: Vec<Task<P::Message>>, mut look: impl FnMut(&mut Self)) {
+        look(self);
         let mut running = stream::SelectAll::new();
         running.extend(
             tasks
@@ -160,6 +166,7 @@ impl<P: Play> Stage<P> {
             match action {
                 Action::Output(message) => {
                     running.extend(iced_runtime::task::into_stream(self.play.update(message)));
+                    look(self);
                 }
                 Action::Widget(mut operation) => {
                     let mut interface = UserInterface::build(

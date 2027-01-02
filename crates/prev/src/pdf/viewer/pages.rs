@@ -483,6 +483,7 @@ impl PdfViewer {
         self.edit.lift = None;
         self.edit.forget_kept_lift();
         self.edit.text = None;
+        self.edit.forget_typed();
         self.edit.field = None;
         self.edit.choice = None;
         self.selected_pages = self
