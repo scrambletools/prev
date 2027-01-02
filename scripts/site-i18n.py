@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CATALOGS = SITE / "i18n"
 APP_I18N = ROOT / "i18n"
-PAGES = ["index.html", "guide.html", "specs.html"]
+PAGES = ["index.html", "guide.html", "specs.html", "privacy.html"]
 ORIGIN = "https://prev.run"
 # Languages that read right to left.
 RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
@@ -541,6 +541,8 @@ def build_page(page, language, names, source_texts, release, shown, warn):
             count=1,
             flags=re.S,
         )
+    if note and page == "privacy.html":
+        out = re.sub(r"</h1>", lambda m: f'</h1>\n  <p class="small">{note}</p>', out, count=1)
     return fill_release(out, release, shown, warn)
 
 
